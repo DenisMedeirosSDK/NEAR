@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 0 concluída, aguardando o merge do pull request. **Próxima etapa:** 1.1.
+**Fase atual:** 1. **Próxima etapa:** 1.1.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -48,8 +48,8 @@ Se a etapa ficou grande, divida em commits menores que compilem e passem nos tes
 | Cada etapa concluída | Commit no branch `fase-N` |
 | A partir da 0.5 | Push depois de cada commit, porque só o CI prova que funciona em Linux |
 | CI vermelho | Consertar antes de começar a próxima etapa |
-| Fim da fase | Pull request para `main`; **o merge é decisão do usuário** |
-| Depois do merge | Tag `fase-N` em `main` |
+| Fim da fase | Pull request para `main`; quando todo o CI estiver verde, merge no GitHub (merge commit, sem squash) |
+| Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N` e enviá-la |
 
 Nunca usar `push --force` em `main` nem reescrever commit já enviado.
 
@@ -173,7 +173,9 @@ Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase
 3. Da fase 3 em diante, `near bench` sem regressão.
 4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
 5. Commit de fechamento, push e pull request para `main`.
-6. Depois do merge feito pelo usuário, tag `fase-N`.
+6. Com o CI do pull request verde, merge no GitHub; depois, `main` local atualizado e tag `fase-N` criada e enviada. Só então criar o branch da fase seguinte, a partir desse `main`.
+
+O usuário autorizou o merge automático ao fim de cada fase (2026-12-20). Se o CI não estiver verde ou houver conflito, não force: conserte no branch da fase ou pergunte.
 
 ---
 

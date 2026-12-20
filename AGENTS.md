@@ -42,7 +42,7 @@ Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a
 3. Verifique com `python tools/near.py`: `build`, `test` e `check` já existem; `sim` com dump e `shot` (olhe a imagem) chegam nas fases 1 e 2. Veja FERRAMENTAL, seção 4. Antes do commit, rode `test` nos presets `dev` e `clang`; mudanças em memória ou threads pedem também `asan`.
 4. Bug corrigido deixa um teste que falhava antes.
 5. Otimização traz número antes e depois.
-6. Ao concluir uma etapa do plano, marque-a e faça **um commit**, seguindo PLANO, seção 1. Nunca com build ou teste quebrado. O merge em `main` é do usuário.
+6. Ao concluir uma etapa do plano, marque-a e faça **um commit**, seguindo PLANO, seção 1. Nunca com build ou teste quebrado. Ao fim da fase, pull request, merge e tag seguem PLANO, seção 5: o usuário autorizou o merge quando o CI estiver verde.
 7. Relate o que foi feito e o que falhou, sem arredondar.
 
 Algumas bibliotecas são mais novas que o treinamento da maioria dos modelos (EnTT 4.0, por exemplo). Confira o header antes de usar a API de memória.
