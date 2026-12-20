@@ -8,6 +8,7 @@ add_executable(near_tests
     core/id_hash_test.cpp
     core/log_test.cpp
     core/math_test.cpp
+    core/memory_test.cpp
     support/death.cpp
     support/temp_dir.cpp
 )

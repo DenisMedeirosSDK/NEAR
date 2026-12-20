@@ -1,5 +1,6 @@
 #include "support/death.h"
 
+#include "core/arena.h"
 #include "core/assert.h"
 #include "core/log.h"
 #include "support/temp_dir.h"
@@ -30,8 +31,15 @@ void assert_with_queued_log() {
     NR_ASSERT(lives >= 0, "lives is {}", lives);
 }
 
+void arena_overflow() {
+    nr::Arena arena(64, "frame");
+    arena.allocate(32, 1);
+    arena.allocate(100, 1);
+}
+
 const std::map<std::string_view, void (*)()> kCases = {
     {"assert_with_queued_log", assert_with_queued_log},
+    {"arena_overflow", arena_overflow},
 };
 
 } // namespace
