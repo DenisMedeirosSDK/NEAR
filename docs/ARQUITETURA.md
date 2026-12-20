@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-20):** fase 0 concluída: build, CI e `engine/core`. O restante deste documento ainda é projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-20):** fases 0 e 1 concluídas: build, CI, `engine/core`, `data`, `sim` e `physics`, com simulação headless, eventos, cenas, snapshot e replay determinísticos. Janela, render, rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -148,7 +148,8 @@ Evento é uma `struct` pequena que informa que algo **já aconteceu**: `Collisio
 - Sem classe base virtual, sem `clone()` e sem callback imediato. A entrega imediata esconde quem chamou quem, muda o resultado conforme a ordem de inscrição e quebra o replay.
 - Evento não é ordem. Para mandar algo acontecer, chame a função ou escreva no componente.
 - Áudio, partículas e HUD consomem eventos da simulação e nunca escrevem nela.
-- `--dump-events` grava tudo em JSONL: dá para ver o fluxo do jogo em texto.
+- `--dump-events` grava tudo em JSONL: dá para ver o fluxo do jogo em texto. Cada evento tem a ordem de emissão no tick (`seq`), comum a todos os tipos.
+- Referências a entidades em eventos, cenas e dumps são nomes (`"door_01"`). Entidades destruídas continuam nomeáveis até o fim do tick seguinte, para os eventos sobre elas (um corpo do Jolt sai um passo depois da entidade).
 
 ### 4.5 Máquinas de estado
 
@@ -182,7 +183,7 @@ struct Health { float current = 100.f; float max = 100.f; };
 NR_REFLECT(Health, current, max)
 ```
 
-Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicação. A lista de componentes existentes fica em um único arquivo, explícita. A reflexão nativa do C++26 já existe no GCC 16, mas não no toolset MSVC instalado; quando houver suporte nos compiladores usados, troca-se o interior da macro sem tocar nos usos.
+Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicação. A lista de componentes e eventos existentes fica em um único arquivo, explícita: `game/sim/schema.cpp`. A reflexão nativa do C++26 já existe no GCC 16, mas não no toolset MSVC instalado; quando houver suporte nos compiladores usados, troca-se o interior da macro sem tocar nos usos.
 
 ---
 
@@ -206,9 +207,10 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 ```
 
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
+- **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
-- Só se grava o que difere do padrão ou do prefab.
-- A escrita é **canônica** (ordem de chaves, indentação e casas decimais fixas) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
+- Só se grava o que difere do padrão ou do prefab. Entidades em ordem alfabética, componentes na ordem do schema, campos na ordem da declaração.
+- A escrita é **canônica** (campos na ordem da declaração, indentação de 2 espaços, números na forma exata mais curta: `0.1`, nunca `0.10000000149011612`) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
 - `version` permite migração automática.
 
 ---
@@ -259,7 +261,10 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 - A fronteira existe para manter headers do Jolt fora do projeto, centralizar o determinismo e poder testar. **Não é uma abstração para trocar de motor**: sem interface virtual e sem mínimo denominador comum. Se o jogo precisar de algo do Jolt, exponha.
 - O Jolt usa o job system da engine, por um adaptador de `JobSystemWithBarrier`. Um só pool de threads no processo.
 - Personagens usam `CharacterVirtual` com corpo interno, para que sensores e raycasts os enxerguem.
-- Camadas de colisão em uma tabela única: `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`.
+- Camadas de colisão em uma tabela única (`engine/physics/physics.cpp`): `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`. Na cena, `rigid_body.layer` vale `default` (static ou dynamic, conforme o movimento), `character`, `projectile`, `sensor` ou `debris`.
+- Entidade com `rigid_body`, `collider` e `transform` ganha corpo no passo seguinte. Corpo dinâmico escreve posição e rotação no `Transform`; o cinemático segue o `Transform`.
+- Os contatos viram `CollisionBegan` e `CollisionEnded` por par de corpos, em ordem fixa. O Jolt informa como removido o contato de corpo que adormece; para o jogo, ele continua encostado até acordar sem retomar o contato ou sumir.
+- **Snapshot:** a física é uma seção própria (`physics`). Os `BodyID` são escolhidos pela engine (lista livre e números de sequência salvos), não pelo Jolt. Na restauração, um `PhysicsSystem` novo recebe os corpos com os mesmos ids e as configurações da criação, e só então o `RestoreState` do Jolt devolve posições, velocidades, sono e cache de contatos. Assim, corpos criados ou removidos depois do snapshot não deixam resto.
 
 ## 8. Renderização
 

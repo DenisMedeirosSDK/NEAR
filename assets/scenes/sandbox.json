@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "entities": {
+    "crate_01": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2, 3, -3]
+      }
+    },
+    "crate_02": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.8, 4.2, -3.1]
+      }
+    },
+    "crate_03": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.1, 5.4, -2.9]
+      }
+    },
+    "crate_04": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [2, 6, -4]
+      }
+    },
+    "floor": {
+      "transform": {},
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [20, 0.5, 20]
+      }
+    },
+    "fountain": {
+      "transform": {
+        "position": [0, 1, 0]
+      },
+      "spawner": {
+        "interval": 10,
+        "speed": 3,
+        "lifetime": 90
+      }
+    },
+    "player_0": {
+      "prefab": "prefabs/player.json",
+      "transform": {
+        "position": [0, 0, 4]
+      }
+    },
+    "player_1": {
+      "prefab": "prefabs/player.json",
+      "transform": {
+        "position": [4, 0, 4]
+      },
+      "player_controlled": {
+        "slot": 1
+      }
+    },
+    "walker": {
+      "transform": {
+        "position": [-5, 0, 2]
+      },
+      "mover": {
+        "velocity": [1, 0, 0]
+      }
+    }
+  }
+}

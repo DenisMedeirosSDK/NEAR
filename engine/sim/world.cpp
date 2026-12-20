@@ -1,0 +1,190 @@
+#include "sim/world.h"
+
+#include "core/assert.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+namespace nr {
+
+World::World(Schema schema, uint64_t seed)
+    : rng(seed)
+    , schema_(std::move(schema)) {
+    for (const EventType& type : schema_.events.types()) {
+        type.create(registry);
+    }
+}
+
+Entity World::create(std::string name) {
+    NR_ASSERT(!name.empty(), "entities need a name");
+    NR_ASSERT(!names_.contains(name), "entity name '{}' already exists", name);
+    const Entity entity = registry.create();
+    names_.emplace(name, entity);
+    registry.emplace<Name>(entity, std::move(name));
+    return entity;
+}
+
+Entity World::find(std::string_view name) const {
+    const auto it = names_.find(name);
+    return it == names_.end() ? kNoEntity : it->second;
+}
+
+std::string_view World::name_of(Entity entity) const {
+    if (registry.valid(entity)) {
+        if (const auto* name = registry.try_get<Name>(entity)) {
+            return name->value;
+        }
+    }
+    for (const auto* dead_names : {&destroyed_this_tick_, &destroyed_last_tick_}) {
+        const auto dead = std::ranges::find(*dead_names, entity, &std::pair<Entity, std::string>::first);
+        if (dead != dead_names->end()) {
+            return dead->second;
+        }
+    }
+    return {};
+}
+
+std::string_view World::name_of_handle(uint32_t handle) const {
+    return name_of(Entity{handle});
+}
+
+std::optional<uint32_t> World::find_handle(std::string_view name) const {
+    const Entity entity = find(name);
+    return entity == kNoEntity ? std::nullopt : std::optional(entt::to_integral(entity));
+}
+
+void World::clear_events() {
+    for (const EventType& type : schema_.events.types()) {
+        type.clear(registry);
+    }
+    event_sequence_ = 0;
+}
+
+void World::add_state_part(StatePart part) {
+    NR_ASSERT(part.save != nullptr && part.load != nullptr, "state part '{}' needs save and load", part.name);
+    for (const StatePart& existing : parts_) {
+        NR_ASSERT(existing.name != part.name, "state part '{}' added twice", part.name);
+    }
+    parts_.push_back(std::move(part));
+}
+
+void World::begin_tick(std::span<const SlotCommand> commands) {
+    tick += 1;
+    players.previous = players.current;
+    players.current = {};
+    for (const SlotCommand& command : commands) {
+        NR_ASSERT(command.slot < kMaxPlayers, "player slot {} is out of 0..{}", command.slot,
+                  kMaxPlayers - 1);
+        players.current[command.slot] = command.command;
+    }
+    clear_events();
+    destroyed_last_tick_.swap(destroyed_this_tick_);
+    destroyed_this_tick_.clear();
+}
+
+void World::destroy_later(Entity entity) {
+    pending_destroy_.push_back(entity);
+}
+
+void World::spawn_later(std::string_view prefix, json::Value components) {
+    pending_spawn_.push_back({std::string(prefix), std::move(components)});
+}
+
+void World::flush() {
+    for (const Entity entity : pending_destroy_) {
+        if (registry.valid(entity)) { // destroyed twice in the same tick is fine
+            std::string name = registry.get<Name>(entity).value;
+            names_.erase(name);
+            destroyed_this_tick_.emplace_back(entity, std::move(name));
+            registry.destroy(entity);
+        }
+    }
+    pending_destroy_.clear();
+
+    // Swapped out: a component read here could, in a later version, spawn again.
+    std::vector<PendingSpawn> spawns;
+    spawns.swap(pending_spawn_);
+    for (PendingSpawn& spawn : spawns) {
+        const Entity entity = create(std::format("{}_{}", spawn.prefix, spawn_count_++));
+        const Result<void> read = read_components(*this, entity, spawn.components, {"spawn_later", this});
+        NR_ASSERT(read, "spawn of '{}' has invalid components: {}", spawn.prefix,
+                  read ? std::string() : read.error().to_string());
+    }
+}
+
+namespace {
+
+Result<void> read_values(World& world, Entity entity, const json::Value& object,
+                         const data::ReadContext& context, bool from_prefab) {
+    for (const json::Member& member : object.members) {
+        if (member.key == "prefab") {
+            if (from_prefab) {
+                return data::error_at(context, member.at, "a prefab cannot contain another prefab");
+            }
+            continue;
+        }
+        const ComponentType* type = world.components().find(member.key);
+        if (type == nullptr) {
+            return data::error_at(
+                context, member.at,
+                std::format("unknown component '{}'; accepted: {}", member.key, world.components().names()));
+        }
+        if (member.value.is(json::Type::Null)) {
+            type->remove(world.registry, entity);
+        } else if (Result<void> read = type->read(world.registry, entity, member.value, context); !read) {
+            return read;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+Result<void> read_components(World& world, Entity entity, const json::Value& components,
+                             const data::ReadContext& context) {
+    if (!components.is(json::Type::Object)) {
+        return data::expected(context, components, "an object with components");
+    }
+    // The prefab first, wherever it is in the object, so the entity's own values land on top of it.
+    if (const json::Value* prefab = components.find("prefab")) {
+        if (!prefab->is(json::Type::String)) {
+            return data::expected(context, *prefab, "a prefab path such as \"prefabs/crate.json\"");
+        }
+        if (world.assets == nullptr) {
+            return data::error_at(context, prefab->at,
+                                  "prefabs need the assets folder (World::assets is null)");
+        }
+        Result<const json::Value*> base = world.assets->prefab_components(prefab->text);
+        if (!base) {
+            return data::error_at(context, prefab->at, base.error().to_string());
+        }
+        if (Result<void> read = read_values(world, entity, **base, {prefab->text, &world}, true); !read) {
+            return read;
+        }
+        world.registry.emplace_or_replace<PrefabRef>(entity, prefab->text);
+    }
+    return read_values(world, entity, components, context, false);
+}
+
+std::string write_events(const World& world) {
+    std::vector<EventLine> lines;
+    const data::WriteContext context{&world};
+    for (const EventType& type : world.event_types().types()) {
+        type.collect(world.registry, context, type.name, lines);
+    }
+    std::ranges::sort(lines, {}, &EventLine::sequence);
+    std::string text;
+    for (EventLine& line : lines) {
+        json::Value object = json::Value::object();
+        object.add("tick", json::Value::from_int(static_cast<int64_t>(world.tick)));
+        object.add("seq", json::Value::from_int(line.sequence));
+        object.add("type", json::Value::from_string(std::string(line.type)));
+        object.add("data", std::move(line.data));
+        text += json::write(object, json::Style::Compact);
+        text += '\n';
+    }
+    return text;
+}
+
+} // namespace nr

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "components": {
+    "transform": {},
+    "rigid_body": {
+      "restitution": 0.3
+    },
+    "collider": {
+      "shape": "sphere",
+      "radius": 0.3
+    }
+  }
+}

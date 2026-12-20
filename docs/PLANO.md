@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 1. **Próxima etapa:** 1.1.
+**Fase atual:** 2. **Próxima etapa:** 2.1.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -49,7 +49,7 @@ Se a etapa ficou grande, divida em commits menores que compilem e passem nos tes
 | A partir da 0.5 | Push depois de cada commit, porque só o CI prova que funciona em Linux |
 | CI vermelho | Consertar antes de começar a próxima etapa |
 | Fim da fase | Pull request para `main`; quando todo o CI estiver verde, merge no GitHub (merge commit, sem squash) |
-| Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N` e enviá-la |
+| Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N-concluida` e enviá-la |
 
 Nunca usar `push --force` em `main` nem reescrever commit já enviado.
 
@@ -102,15 +102,15 @@ Resultado: o jogo existe e é testável sem GPU nem janela.
 
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
-| [ ] | **1.1** `data`: `NR_REFLECT`, leitura e escrita de JSON canônico | Ida e volta idêntica; campo desconhecido gera erro com arquivo e linha | `feat(data): adiciona reflexão e JSON canônico` |
-| [ ] | **1.2** `sim`: `World` com EnTT, tick fixo, RNG, criação e destruição adiada; `near_headless` e `near sim` | Roda 600 ticks e grava o dump em JSON | `feat(sim): adiciona World, tick fixo e near sim` |
-| [ ] | **1.3** Snapshot binário e hash por tick | Salvar, continuar, restaurar e repetir dá o mesmo hash; dois `World` não se afetam | `feat(sim): adiciona snapshot e hash de estado` |
-| [ ] | **1.4** `PlayerSlot`, `PlayerCommand` quantizado, gravação e execução de replay; `near replay` e `near diff-state` | Replay com 2 slots dá o mesmo hash; divergência proposital aponta tick e componente | `feat(sim): adiciona comandos por jogador e replay` |
-| [ ] | **1.5** Filas de eventos tipadas e `--dump-events` | Ordem dos eventos idêntica entre execuções | `feat(sim): adiciona filas de eventos` |
-| [ ] | **1.6** Cena JSON, prefabs e `near check` de assets | Carregar e salvar não gera diff; referência quebrada é acusada | `feat(sim): adiciona cenas e prefabs` |
-| [ ] | **1.7** `physics`: Jolt com formas básicas, camadas, adaptador de jobs e contatos ordenados | Caixa cai e repousa na altura esperada | `feat(physics): integra Jolt Physics` |
-| [ ] | **1.8** Jolt dentro do snapshot e do hash | Replay com centenas de corpos dá o mesmo hash 100 vezes, com 1 e N threads | `feat(physics): inclui física em snapshot e replay` |
-| [ ] | **1.9** Fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 1` |
+| [x] | **1.1** `data`: `NR_REFLECT`, leitura e escrita de JSON canônico | Ida e volta idêntica; campo desconhecido gera erro com arquivo e linha | `feat(data): adiciona reflexão e JSON canônico` |
+| [x] | **1.2** `sim`: `World` com EnTT, tick fixo, RNG, criação e destruição adiada; `near_headless` e `near sim` | Roda 600 ticks e grava o dump em JSON | `feat(sim): adiciona World, tick fixo e near sim` |
+| [x] | **1.3** Snapshot binário e hash por tick | Salvar, continuar, restaurar e repetir dá o mesmo hash; dois `World` não se afetam | `feat(sim): adiciona snapshot e hash de estado` |
+| [x] | **1.4** `PlayerSlot`, `PlayerCommand` quantizado, gravação e execução de replay; `near replay` e `near diff-state` | Replay com 2 slots dá o mesmo hash; divergência proposital aponta tick e componente | `feat(sim): adiciona comandos por jogador e replay` |
+| [x] | **1.5** Filas de eventos tipadas e `--dump-events` | Ordem dos eventos idêntica entre execuções | `feat(sim): adiciona filas de eventos` |
+| [x] | **1.6** Cena JSON, prefabs e `near check` de assets | Carregar e salvar não gera diff; referência quebrada é acusada | `feat(sim): adiciona cenas e prefabs` |
+| [x] | **1.7** `physics`: Jolt com formas básicas, camadas, adaptador de jobs e contatos ordenados | Caixa cai e repousa na altura esperada | `feat(physics): integra Jolt Physics` |
+| [x] | **1.8** Jolt dentro do snapshot e do hash | Replay com centenas de corpos dá o mesmo hash 100 vezes, com 1 e N threads | `feat(physics): inclui física em snapshot e replay` |
+| [x] | **1.9** Fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 1` |
 
 **Risco:** a 1.8 é a mais delicada do projeto. `RestoreState` do Jolt não desfaz corpos criados ou removidos depois do snapshot, e os ids dos corpos precisam ser os mesmos. Não siga para a fase 2 com hash instável.
 
@@ -173,7 +173,7 @@ Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase
 3. Da fase 3 em diante, `near bench` sem regressão.
 4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
 5. Commit de fechamento, push e pull request para `main`.
-6. Com o CI do pull request verde, merge no GitHub; depois, `main` local atualizado e tag `fase-N` criada e enviada. Só então criar o branch da fase seguinte, a partir desse `main`.
+6. Com o CI do pull request verde, merge no GitHub; depois, `main` local atualizado e tag `fase-N-concluida` criada e enviada (não `fase-N`, que é o nome do branch e deixaria os comandos do git ambíguos). Só então criar o branch da fase seguinte, a partir desse `main`.
 
 O usuário autorizou o merge automático ao fim de cada fase (2026-12-20). Se o CI não estiver verde ou houver conflito, não force: conserte no branch da fase ou pergunte.
 

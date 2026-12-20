@@ -1,0 +1,2425 @@
+{
+  "version": 1,
+  "entities": {
+    "body_000": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 1.5, -4.5]
+      }
+    },
+    "body_001": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 1.5, -3]
+      }
+    },
+    "body_002": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 1.5, -1.5]
+      }
+    },
+    "body_003": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 1.5, 0]
+      }
+    },
+    "body_004": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 1.5, 1.5]
+      }
+    },
+    "body_005": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 1.5, 3]
+      }
+    },
+    "body_006": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 1.5, 4.5]
+      }
+    },
+    "body_007": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 1.5, -4.5]
+      }
+    },
+    "body_008": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 1.5, -3]
+      }
+    },
+    "body_009": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 1.5, -1.5]
+      }
+    },
+    "body_010": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 1.5, 0]
+      }
+    },
+    "body_011": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 1.5, 1.5]
+      }
+    },
+    "body_012": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 1.5, 3]
+      }
+    },
+    "body_013": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 1.5, 4.5]
+      }
+    },
+    "body_014": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 1.5, -4.5]
+      }
+    },
+    "body_015": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 1.5, -3]
+      }
+    },
+    "body_016": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 1.5, -1.5]
+      }
+    },
+    "body_017": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 1.5, 0]
+      }
+    },
+    "body_018": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 1.5, 1.5]
+      }
+    },
+    "body_019": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 1.5, 3]
+      }
+    },
+    "body_020": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 1.5, 4.5]
+      }
+    },
+    "body_021": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 1.5, -4.5]
+      }
+    },
+    "body_022": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 1.5, -3]
+      }
+    },
+    "body_023": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 1.5, -1.5]
+      }
+    },
+    "body_024": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 1.5, 0]
+      }
+    },
+    "body_025": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 1.5, 1.5]
+      }
+    },
+    "body_026": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 1.5, 3]
+      }
+    },
+    "body_027": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 1.5, 4.5]
+      }
+    },
+    "body_028": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 1.5, -4.5]
+      }
+    },
+    "body_029": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 1.5, -3]
+      }
+    },
+    "body_030": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 1.5, -1.5]
+      }
+    },
+    "body_031": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 1.5, 0]
+      }
+    },
+    "body_032": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 1.5, 1.5]
+      }
+    },
+    "body_033": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 1.5, 3]
+      }
+    },
+    "body_034": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 1.5, 4.5]
+      }
+    },
+    "body_035": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 1.5, -4.5]
+      }
+    },
+    "body_036": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 1.5, -3]
+      }
+    },
+    "body_037": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 1.5, -1.5]
+      }
+    },
+    "body_038": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 1.5, 0]
+      }
+    },
+    "body_039": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 1.5, 1.5]
+      }
+    },
+    "body_040": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 1.5, 3]
+      }
+    },
+    "body_041": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 1.5, 4.5]
+      }
+    },
+    "body_042": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 1.5, -4.5]
+      }
+    },
+    "body_043": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 1.5, -3]
+      }
+    },
+    "body_044": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 1.5, -1.5]
+      }
+    },
+    "body_045": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 1.5, 0]
+      }
+    },
+    "body_046": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 1.5, 1.5]
+      }
+    },
+    "body_047": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 1.5, 3]
+      }
+    },
+    "body_048": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 1.5, 4.5]
+      }
+    },
+    "body_049": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 2.8, -4.25]
+      }
+    },
+    "body_050": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 2.8, -2.75]
+      }
+    },
+    "body_051": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 2.8, -1.25]
+      }
+    },
+    "body_052": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 2.8, 0.25]
+      }
+    },
+    "body_053": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 2.8, 1.75]
+      }
+    },
+    "body_054": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 2.8, 3.25]
+      }
+    },
+    "body_055": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 2.8, 4.75]
+      }
+    },
+    "body_056": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 2.8, -4.25]
+      }
+    },
+    "body_057": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 2.8, -2.75]
+      }
+    },
+    "body_058": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 2.8, -1.25]
+      }
+    },
+    "body_059": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 2.8, 0.25]
+      }
+    },
+    "body_060": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 2.8, 1.75]
+      }
+    },
+    "body_061": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 2.8, 3.25]
+      }
+    },
+    "body_062": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 2.8, 4.75]
+      }
+    },
+    "body_063": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 2.8, -4.25]
+      }
+    },
+    "body_064": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 2.8, -2.75]
+      }
+    },
+    "body_065": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 2.8, -1.25]
+      }
+    },
+    "body_066": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 2.8, 0.25]
+      }
+    },
+    "body_067": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 2.8, 1.75]
+      }
+    },
+    "body_068": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 2.8, 3.25]
+      }
+    },
+    "body_069": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 2.8, 4.75]
+      }
+    },
+    "body_070": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 2.8, -4.25]
+      }
+    },
+    "body_071": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 2.8, -2.75]
+      }
+    },
+    "body_072": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 2.8, -1.25]
+      }
+    },
+    "body_073": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 2.8, 0.25]
+      }
+    },
+    "body_074": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 2.8, 1.75]
+      }
+    },
+    "body_075": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 2.8, 3.25]
+      }
+    },
+    "body_076": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 2.8, 4.75]
+      }
+    },
+    "body_077": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 2.8, -4.25]
+      }
+    },
+    "body_078": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 2.8, -2.75]
+      }
+    },
+    "body_079": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 2.8, -1.25]
+      }
+    },
+    "body_080": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 2.8, 0.25]
+      }
+    },
+    "body_081": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 2.8, 1.75]
+      }
+    },
+    "body_082": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 2.8, 3.25]
+      }
+    },
+    "body_083": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 2.8, 4.75]
+      }
+    },
+    "body_084": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 2.8, -4.25]
+      }
+    },
+    "body_085": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 2.8, -2.75]
+      }
+    },
+    "body_086": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 2.8, -1.25]
+      }
+    },
+    "body_087": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 2.8, 0.25]
+      }
+    },
+    "body_088": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 2.8, 1.75]
+      }
+    },
+    "body_089": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 2.8, 3.25]
+      }
+    },
+    "body_090": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 2.8, 4.75]
+      }
+    },
+    "body_091": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 2.8, -4.25]
+      }
+    },
+    "body_092": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 2.8, -2.75]
+      }
+    },
+    "body_093": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 2.8, -1.25]
+      }
+    },
+    "body_094": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 2.8, 0.25]
+      }
+    },
+    "body_095": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 2.8, 1.75]
+      }
+    },
+    "body_096": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 2.8, 3.25]
+      }
+    },
+    "body_097": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 2.8, 4.75]
+      }
+    },
+    "body_098": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 4.1, -4.5]
+      }
+    },
+    "body_099": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 4.1, -3]
+      }
+    },
+    "body_100": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 4.1, -1.5]
+      }
+    },
+    "body_101": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 4.1, 0]
+      }
+    },
+    "body_102": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 4.1, 1.5]
+      }
+    },
+    "body_103": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 4.1, 3]
+      }
+    },
+    "body_104": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 4.1, 4.5]
+      }
+    },
+    "body_105": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 4.1, -4.5]
+      }
+    },
+    "body_106": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 4.1, -3]
+      }
+    },
+    "body_107": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 4.1, -1.5]
+      }
+    },
+    "body_108": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 4.1, 0]
+      }
+    },
+    "body_109": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 4.1, 1.5]
+      }
+    },
+    "body_110": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 4.1, 3]
+      }
+    },
+    "body_111": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 4.1, 4.5]
+      }
+    },
+    "body_112": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 4.1, -4.5]
+      }
+    },
+    "body_113": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 4.1, -3]
+      }
+    },
+    "body_114": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 4.1, -1.5]
+      }
+    },
+    "body_115": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 4.1, 0]
+      }
+    },
+    "body_116": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 4.1, 1.5]
+      }
+    },
+    "body_117": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 4.1, 3]
+      }
+    },
+    "body_118": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 4.1, 4.5]
+      }
+    },
+    "body_119": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 4.1, -4.5]
+      }
+    },
+    "body_120": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 4.1, -3]
+      }
+    },
+    "body_121": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 4.1, -1.5]
+      }
+    },
+    "body_122": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 4.1, 0]
+      }
+    },
+    "body_123": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 4.1, 1.5]
+      }
+    },
+    "body_124": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 4.1, 3]
+      }
+    },
+    "body_125": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 4.1, 4.5]
+      }
+    },
+    "body_126": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 4.1, -4.5]
+      }
+    },
+    "body_127": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 4.1, -3]
+      }
+    },
+    "body_128": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 4.1, -1.5]
+      }
+    },
+    "body_129": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 4.1, 0]
+      }
+    },
+    "body_130": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 4.1, 1.5]
+      }
+    },
+    "body_131": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 4.1, 3]
+      }
+    },
+    "body_132": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 4.1, 4.5]
+      }
+    },
+    "body_133": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 4.1, -4.5]
+      }
+    },
+    "body_134": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 4.1, -3]
+      }
+    },
+    "body_135": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 4.1, -1.5]
+      }
+    },
+    "body_136": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 4.1, 0]
+      }
+    },
+    "body_137": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 4.1, 1.5]
+      }
+    },
+    "body_138": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 4.1, 3]
+      }
+    },
+    "body_139": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 4.1, 4.5]
+      }
+    },
+    "body_140": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 4.1, -4.5]
+      }
+    },
+    "body_141": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 4.1, -3]
+      }
+    },
+    "body_142": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 4.1, -1.5]
+      }
+    },
+    "body_143": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 4.1, 0]
+      }
+    },
+    "body_144": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 4.1, 1.5]
+      }
+    },
+    "body_145": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 4.1, 3]
+      }
+    },
+    "body_146": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 4.1, 4.5]
+      }
+    },
+    "body_147": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 5.4, -4.25]
+      }
+    },
+    "body_148": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 5.4, -2.75]
+      }
+    },
+    "body_149": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 5.4, -1.25]
+      }
+    },
+    "body_150": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 5.4, 0.25]
+      }
+    },
+    "body_151": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 5.4, 1.75]
+      }
+    },
+    "body_152": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 5.4, 3.25]
+      }
+    },
+    "body_153": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 5.4, 4.75]
+      }
+    },
+    "body_154": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 5.4, -4.25]
+      }
+    },
+    "body_155": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 5.4, -2.75]
+      }
+    },
+    "body_156": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 5.4, -1.25]
+      }
+    },
+    "body_157": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 5.4, 0.25]
+      }
+    },
+    "body_158": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 5.4, 1.75]
+      }
+    },
+    "body_159": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 5.4, 3.25]
+      }
+    },
+    "body_160": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 5.4, 4.75]
+      }
+    },
+    "body_161": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 5.4, -4.25]
+      }
+    },
+    "body_162": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 5.4, -2.75]
+      }
+    },
+    "body_163": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 5.4, -1.25]
+      }
+    },
+    "body_164": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 5.4, 0.25]
+      }
+    },
+    "body_165": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 5.4, 1.75]
+      }
+    },
+    "body_166": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 5.4, 3.25]
+      }
+    },
+    "body_167": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 5.4, 4.75]
+      }
+    },
+    "body_168": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 5.4, -4.25]
+      }
+    },
+    "body_169": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 5.4, -2.75]
+      }
+    },
+    "body_170": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 5.4, -1.25]
+      }
+    },
+    "body_171": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 5.4, 0.25]
+      }
+    },
+    "body_172": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 5.4, 1.75]
+      }
+    },
+    "body_173": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 5.4, 3.25]
+      }
+    },
+    "body_174": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 5.4, 4.75]
+      }
+    },
+    "body_175": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 5.4, -4.25]
+      }
+    },
+    "body_176": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 5.4, -2.75]
+      }
+    },
+    "body_177": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 5.4, -1.25]
+      }
+    },
+    "body_178": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 5.4, 0.25]
+      }
+    },
+    "body_179": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 5.4, 1.75]
+      }
+    },
+    "body_180": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 5.4, 3.25]
+      }
+    },
+    "body_181": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 5.4, 4.75]
+      }
+    },
+    "body_182": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 5.4, -4.25]
+      }
+    },
+    "body_183": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 5.4, -2.75]
+      }
+    },
+    "body_184": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 5.4, -1.25]
+      }
+    },
+    "body_185": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 5.4, 0.25]
+      }
+    },
+    "body_186": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 5.4, 1.75]
+      }
+    },
+    "body_187": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 5.4, 3.25]
+      }
+    },
+    "body_188": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 5.4, 4.75]
+      }
+    },
+    "body_189": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 5.4, -4.25]
+      }
+    },
+    "body_190": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 5.4, -2.75]
+      }
+    },
+    "body_191": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 5.4, -1.25]
+      }
+    },
+    "body_192": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 5.4, 0.25]
+      }
+    },
+    "body_193": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 5.4, 1.75]
+      }
+    },
+    "body_194": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 5.4, 3.25]
+      }
+    },
+    "body_195": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 5.4, 4.75]
+      }
+    },
+    "body_196": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 6.7, -4.5]
+      }
+    },
+    "body_197": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 6.7, -3]
+      }
+    },
+    "body_198": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 6.7, -1.5]
+      }
+    },
+    "body_199": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 6.7, 0]
+      }
+    },
+    "body_200": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 6.7, 1.5]
+      }
+    },
+    "body_201": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 6.7, 3]
+      }
+    },
+    "body_202": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 6.7, 4.5]
+      }
+    },
+    "body_203": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 6.7, -4.5]
+      }
+    },
+    "body_204": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 6.7, -3]
+      }
+    },
+    "body_205": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 6.7, -1.5]
+      }
+    },
+    "body_206": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 6.7, 0]
+      }
+    },
+    "body_207": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 6.7, 1.5]
+      }
+    },
+    "body_208": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 6.7, 3]
+      }
+    },
+    "body_209": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 6.7, 4.5]
+      }
+    },
+    "body_210": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 6.7, -4.5]
+      }
+    },
+    "body_211": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 6.7, -3]
+      }
+    },
+    "body_212": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 6.7, -1.5]
+      }
+    },
+    "body_213": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 6.7, 0]
+      }
+    },
+    "body_214": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 6.7, 1.5]
+      }
+    },
+    "body_215": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 6.7, 3]
+      }
+    },
+    "body_216": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 6.7, 4.5]
+      }
+    },
+    "body_217": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 6.7, -4.5]
+      }
+    },
+    "body_218": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 6.7, -3]
+      }
+    },
+    "body_219": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 6.7, -1.5]
+      }
+    },
+    "body_220": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 6.7, 0]
+      }
+    },
+    "body_221": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 6.7, 1.5]
+      }
+    },
+    "body_222": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 6.7, 3]
+      }
+    },
+    "body_223": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 6.7, 4.5]
+      }
+    },
+    "body_224": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 6.7, -4.5]
+      }
+    },
+    "body_225": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 6.7, -3]
+      }
+    },
+    "body_226": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 6.7, -1.5]
+      }
+    },
+    "body_227": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 6.7, 0]
+      }
+    },
+    "body_228": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 6.7, 1.5]
+      }
+    },
+    "body_229": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 6.7, 3]
+      }
+    },
+    "body_230": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 6.7, 4.5]
+      }
+    },
+    "body_231": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 6.7, -4.5]
+      }
+    },
+    "body_232": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 6.7, -3]
+      }
+    },
+    "body_233": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 6.7, -1.5]
+      }
+    },
+    "body_234": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 6.7, 0]
+      }
+    },
+    "body_235": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 6.7, 1.5]
+      }
+    },
+    "body_236": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 6.7, 3]
+      }
+    },
+    "body_237": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 6.7, 4.5]
+      }
+    },
+    "body_238": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 6.7, -4.5]
+      }
+    },
+    "body_239": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 6.7, -3]
+      }
+    },
+    "body_240": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 6.7, -1.5]
+      }
+    },
+    "body_241": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 6.7, 0]
+      }
+    },
+    "body_242": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 6.7, 1.5]
+      }
+    },
+    "body_243": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 6.7, 3]
+      }
+    },
+    "body_244": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 6.7, 4.5]
+      }
+    },
+    "body_245": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 8, -4.25]
+      }
+    },
+    "body_246": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 8, -2.75]
+      }
+    },
+    "body_247": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 8, -1.25]
+      }
+    },
+    "body_248": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 8, 0.25]
+      }
+    },
+    "body_249": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 8, 1.75]
+      }
+    },
+    "body_250": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 8, 3.25]
+      }
+    },
+    "body_251": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 8, 4.75]
+      }
+    },
+    "body_252": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 8, -4.25]
+      }
+    },
+    "body_253": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 8, -2.75]
+      }
+    },
+    "body_254": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 8, -1.25]
+      }
+    },
+    "body_255": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 8, 0.25]
+      }
+    },
+    "body_256": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 8, 1.75]
+      }
+    },
+    "body_257": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 8, 3.25]
+      }
+    },
+    "body_258": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 8, 4.75]
+      }
+    },
+    "body_259": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 8, -4.25]
+      }
+    },
+    "body_260": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 8, -2.75]
+      }
+    },
+    "body_261": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 8, -1.25]
+      }
+    },
+    "body_262": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 8, 0.25]
+      }
+    },
+    "body_263": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 8, 1.75]
+      }
+    },
+    "body_264": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 8, 3.25]
+      }
+    },
+    "body_265": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 8, 4.75]
+      }
+    },
+    "body_266": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 8, -4.25]
+      }
+    },
+    "body_267": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 8, -2.75]
+      }
+    },
+    "body_268": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 8, -1.25]
+      }
+    },
+    "body_269": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 8, 0.25]
+      }
+    },
+    "body_270": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 8, 1.75]
+      }
+    },
+    "body_271": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 8, 3.25]
+      }
+    },
+    "body_272": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 8, 4.75]
+      }
+    },
+    "body_273": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 8, -4.25]
+      }
+    },
+    "body_274": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 8, -2.75]
+      }
+    },
+    "body_275": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 8, -1.25]
+      }
+    },
+    "body_276": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 8, 0.25]
+      }
+    },
+    "body_277": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 8, 1.75]
+      }
+    },
+    "body_278": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 8, 3.25]
+      }
+    },
+    "body_279": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 8, 4.75]
+      }
+    },
+    "body_280": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 8, -4.25]
+      }
+    },
+    "body_281": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 8, -2.75]
+      }
+    },
+    "body_282": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 8, -1.25]
+      }
+    },
+    "body_283": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 8, 0.25]
+      }
+    },
+    "body_284": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 8, 1.75]
+      }
+    },
+    "body_285": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 8, 3.25]
+      }
+    },
+    "body_286": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 8, 4.75]
+      }
+    },
+    "body_287": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 8, -4.25]
+      }
+    },
+    "body_288": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 8, -2.75]
+      }
+    },
+    "body_289": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 8, -1.25]
+      }
+    },
+    "body_290": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 8, 0.25]
+      }
+    },
+    "body_291": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 8, 1.75]
+      }
+    },
+    "body_292": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 8, 3.25]
+      }
+    },
+    "body_293": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 8, 4.75]
+      }
+    },
+    "body_294": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 9.3, -4.5]
+      }
+    },
+    "body_295": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 9.3, -3]
+      }
+    },
+    "body_296": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 9.3, -1.5]
+      }
+    },
+    "body_297": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 9.3, 0]
+      }
+    },
+    "body_298": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 9.3, 1.5]
+      }
+    },
+    "body_299": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.5, 9.3, 3]
+      }
+    },
+    "body_300": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.5, 9.3, 4.5]
+      }
+    },
+    "body_301": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 9.3, -4.5]
+      }
+    },
+    "body_302": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 9.3, -3]
+      }
+    },
+    "body_303": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 9.3, -1.5]
+      }
+    },
+    "body_304": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 9.3, 0]
+      }
+    },
+    "body_305": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 9.3, 1.5]
+      }
+    },
+    "body_306": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-3, 9.3, 3]
+      }
+    },
+    "body_307": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-3, 9.3, 4.5]
+      }
+    },
+    "body_308": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 9.3, -4.5]
+      }
+    },
+    "body_309": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 9.3, -3]
+      }
+    },
+    "body_310": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 9.3, -1.5]
+      }
+    },
+    "body_311": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 9.3, 0]
+      }
+    },
+    "body_312": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.5, 9.3, 1.5]
+      }
+    },
+    "body_313": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 9.3, 3]
+      }
+    },
+    "body_314": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.5, 9.3, 4.5]
+      }
+    },
+    "body_315": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 9.3, -4.5]
+      }
+    },
+    "body_316": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 9.3, -3]
+      }
+    },
+    "body_317": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 9.3, -1.5]
+      }
+    },
+    "body_318": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 9.3, 0]
+      }
+    },
+    "body_319": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 9.3, 1.5]
+      }
+    },
+    "body_320": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0, 9.3, 3]
+      }
+    },
+    "body_321": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0, 9.3, 4.5]
+      }
+    },
+    "body_322": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 9.3, -4.5]
+      }
+    },
+    "body_323": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 9.3, -3]
+      }
+    },
+    "body_324": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 9.3, -1.5]
+      }
+    },
+    "body_325": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 9.3, 0]
+      }
+    },
+    "body_326": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 9.3, 1.5]
+      }
+    },
+    "body_327": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.5, 9.3, 3]
+      }
+    },
+    "body_328": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.5, 9.3, 4.5]
+      }
+    },
+    "body_329": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 9.3, -4.5]
+      }
+    },
+    "body_330": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 9.3, -3]
+      }
+    },
+    "body_331": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 9.3, -1.5]
+      }
+    },
+    "body_332": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 9.3, 0]
+      }
+    },
+    "body_333": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3, 9.3, 1.5]
+      }
+    },
+    "body_334": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 9.3, 3]
+      }
+    },
+    "body_335": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3, 9.3, 4.5]
+      }
+    },
+    "body_336": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 9.3, -4.5]
+      }
+    },
+    "body_337": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 9.3, -3]
+      }
+    },
+    "body_338": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 9.3, -1.5]
+      }
+    },
+    "body_339": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 9.3, 0]
+      }
+    },
+    "body_340": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 9.3, 1.5]
+      }
+    },
+    "body_341": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.5, 9.3, 3]
+      }
+    },
+    "body_342": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.5, 9.3, 4.5]
+      }
+    },
+    "body_343": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 10.6, -4.25]
+      }
+    },
+    "body_344": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 10.6, -2.75]
+      }
+    },
+    "body_345": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 10.6, -1.25]
+      }
+    },
+    "body_346": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 10.6, 0.25]
+      }
+    },
+    "body_347": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 10.6, 1.75]
+      }
+    },
+    "body_348": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-4.25, 10.6, 3.25]
+      }
+    },
+    "body_349": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-4.25, 10.6, 4.75]
+      }
+    },
+    "body_350": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 10.6, -4.25]
+      }
+    },
+    "body_351": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 10.6, -2.75]
+      }
+    },
+    "body_352": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 10.6, -1.25]
+      }
+    },
+    "body_353": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 10.6, 0.25]
+      }
+    },
+    "body_354": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-2.75, 10.6, 1.75]
+      }
+    },
+    "body_355": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 10.6, 3.25]
+      }
+    },
+    "body_356": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-2.75, 10.6, 4.75]
+      }
+    },
+    "body_357": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 10.6, -4.25]
+      }
+    },
+    "body_358": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 10.6, -2.75]
+      }
+    },
+    "body_359": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 10.6, -1.25]
+      }
+    },
+    "body_360": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 10.6, 0.25]
+      }
+    },
+    "body_361": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 10.6, 1.75]
+      }
+    },
+    "body_362": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-1.25, 10.6, 3.25]
+      }
+    },
+    "body_363": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [-1.25, 10.6, 4.75]
+      }
+    },
+    "body_364": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 10.6, -4.25]
+      }
+    },
+    "body_365": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 10.6, -2.75]
+      }
+    },
+    "body_366": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 10.6, -1.25]
+      }
+    },
+    "body_367": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 10.6, 0.25]
+      }
+    },
+    "body_368": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 10.6, 1.75]
+      }
+    },
+    "body_369": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [0.25, 10.6, 3.25]
+      }
+    },
+    "body_370": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [0.25, 10.6, 4.75]
+      }
+    },
+    "body_371": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 10.6, -4.25]
+      }
+    },
+    "body_372": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 10.6, -2.75]
+      }
+    },
+    "body_373": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 10.6, -1.25]
+      }
+    },
+    "body_374": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 10.6, 0.25]
+      }
+    },
+    "body_375": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [1.75, 10.6, 1.75]
+      }
+    },
+    "body_376": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 10.6, 3.25]
+      }
+    },
+    "body_377": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [1.75, 10.6, 4.75]
+      }
+    },
+    "body_378": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 10.6, -4.25]
+      }
+    },
+    "body_379": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 10.6, -2.75]
+      }
+    },
+    "body_380": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 10.6, -1.25]
+      }
+    },
+    "body_381": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 10.6, 0.25]
+      }
+    },
+    "body_382": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 10.6, 1.75]
+      }
+    },
+    "body_383": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [3.25, 10.6, 3.25]
+      }
+    },
+    "body_384": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [3.25, 10.6, 4.75]
+      }
+    },
+    "body_385": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 10.6, -4.25]
+      }
+    },
+    "body_386": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 10.6, -2.75]
+      }
+    },
+    "body_387": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 10.6, -1.25]
+      }
+    },
+    "body_388": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 10.6, 0.25]
+      }
+    },
+    "body_389": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 10.6, 1.75]
+      }
+    },
+    "body_390": {
+      "prefab": "prefabs/ball.json",
+      "transform": {
+        "position": [4.75, 10.6, 3.25]
+      }
+    },
+    "body_391": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [4.75, 10.6, 4.75]
+      }
+    },
+    "floor": {
+      "transform": {},
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [12, 0.5, 12]
+      }
+    },
+    "player_0": {
+      "prefab": "prefabs/player.json",
+      "transform": {
+        "position": [-8, 0, 8]
+      }
+    },
+    "player_1": {
+      "prefab": "prefabs/player.json",
+      "transform": {
+        "position": [8, 0, 8]
+      },
+      "player_controlled": {
+        "slot": 1
+      }
+    },
+    "wall_east": {
+      "transform": {
+        "position": [12.5, 3, 0]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.5, 3, 12]
+      }
+    },
+    "wall_north": {
+      "transform": {
+        "position": [0, 3, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [12, 3, 0.5]
+      }
+    },
+    "wall_south": {
+      "transform": {
+        "position": [0, 3, 12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [12, 3, 0.5]
+      }
+    },
+    "wall_west": {
+      "transform": {
+        "position": [-12.5, 3, 0]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.5, 3, 12]
+      }
+    }
+  }
+}

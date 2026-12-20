@@ -1,0 +1,91 @@
+"""near sim: runs a scene without window or GPU and writes the final state."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import build
+from .common import IS_WINDOWS, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
+
+ASSETS = ROOT / "assets"
+
+
+def headless_exe(preset: str) -> Path:
+    return build.build_dir(preset) / "bin" / ("near_headless.exe" if IS_WINDOWS else "near_headless")
+
+
+def resolve_scene(name: str) -> Path:
+    """Accepts a path, or a name under assets/ or assets/scenes/, with or without .json."""
+    candidates = [Path(name), ASSETS / name, ASSETS / "scenes" / name]
+    candidates += [c.with_name(c.name + ".json") for c in candidates if c.suffix != ".json"]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    scenes = sorted(p.relative_to(ASSETS).as_posix() for p in (ASSETS / "scenes").glob("*.json"))
+    raise NearError(f"scene '{name}' not found; scenes in assets/: {', '.join(scenes) or 'none'}")
+
+
+def run_headless(preset: str, arguments: list[str], log_name: str, timeout: float) -> tuple[Result | None, str]:
+    """Builds and runs near_headless. Returns (failure, stdout); failure is None on success."""
+    env = build.environment()
+    built = build.build_preset(preset, env)
+    if not built.ok:
+        return built, ""
+    log = new_log(log_name)
+    # From the repository root, so the scene paths written into replays are relative to it.
+    result = run([str(headless_exe(preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
+    if result.timed_out:
+        return Result(False, f"near_headless timed out after {result.seconds:.0f} s", log=log), result.output
+    if not result.ok:
+        lines = [line for line in result.output.strip().splitlines() if line.strip()]
+        return Result(False, f"near_headless failed with code {result.code}", lines[-30:], log=log), result.output
+    return None, result.output
+
+
+def _last_line(output: str) -> str:
+    lines = [line for line in output.strip().splitlines() if line.strip()]
+    return lines[-1] if lines else "no output"
+
+
+def sim(args) -> Result:
+    scene = resolve_scene(args.scene)
+    dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "sim" / f"{scene.stem}.json"
+    arguments = ["--scene", rel(scene), "--ticks", str(args.ticks), "--seed", str(args.seed), "--dump", str(dump),
+                 "--bots", str(args.bots)]
+    details = [f"dump: {rel(dump)}"]
+    if args.record:
+        record = Path(args.record).resolve()
+        arguments += ["--record", str(record)]
+        details.append(f"replay: {rel(record)}")
+    if args.threads is not None:
+        arguments += ["--threads", str(args.threads)]
+    if args.dump_events:
+        events = Path(args.dump_events).resolve()
+        arguments += ["--dump-events", str(events)]
+        details.append(f"events: {rel(events)}")
+    failure, output = run_headless(args.preset, arguments, "sim", args.timeout)
+    if failure:
+        return failure
+    return Result(True, f"{rel(scene)}: {_last_line(output)}", details,
+                  {"scene": rel(scene), "dump": rel(dump), "ticks": args.ticks})
+
+
+def replay(args) -> Result:
+    path = Path(args.file).resolve()
+    if not path.is_file():
+        raise NearError(f"replay '{args.file}' not found")
+    dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "replay" / f"{path.stem}.json"
+    arguments = ["--replay", str(path), "--dump", str(dump)]
+    if args.verify:
+        arguments.append("--verify")
+    if args.ticks is not None:
+        arguments += ["--ticks", str(args.ticks)]
+    if args.threads is not None:
+        arguments += ["--threads", str(args.threads)]
+    failure, output = run_headless(args.preset, arguments, "replay", args.timeout)
+    if failure:
+        if args.verify and "diverged at tick" in output:
+            failure.details.append("to see what differs: run the replay with --ticks N on both versions, "
+                                   "then near diff-state on the two dumps")
+        return failure
+    return Result(True, f"{rel(path)}: {_last_line(output)}", [f"dump: {rel(dump)}"], {"dump": rel(dump)})

@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-20):** fase 0 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test` e `check` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
+**Estado (2026-12-20):** fase 1 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `sim`, `replay` e `diff-state` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
 
 ---
 
@@ -23,7 +23,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | Hash / mapa rápido | xxHash / unordered-dense | 0.8.4 / 5.4.0 | 0 |
 | Física | **Jolt Physics** | 5.7.0 | 1 |
 | ECS | EnTT | 4.0.0 | 1 |
-| JSON | nlohmann/json | 3.12.0 | 1 |
+| JSON | Próprio (`engine/data/json.h`) | – | 1 |
 | Janela e input | SDL3 | 3.4.22 | 2 |
 | Vulkan | volk, VMA, vk-bootstrap | 1.4.363 / 3.5.0 / 1.4.363 | 2 |
 | Validation layers | vulkan-validationlayers | 1.4.363 | 2 |
@@ -53,6 +53,7 @@ Animação começa com skinning próprio de glTF. Se faltar mistura e compressã
 | glaze | Muito rápido, mas testa apenas com MSVC 14.50 ou mais novo, e o JSON não roda no runtime final |
 | Conan, FetchContent | Um só gerenciador de dependências |
 | YAML | JSON já atende |
+| nlohmann/json | Não guarda linha e coluna de cada valor (só a posição em bytes, com `JSON_DIAGNOSTIC_POSITIONS`) e escreve `float` como `double` (0.1 vira 0.10000000149011612). Como o header não pode sair de `engine/data`, seria preciso converter para um tipo próprio de qualquer jeito. O parser próprio tem cerca de 400 linhas e testes |
 | GameNetworkingSockets | Criptografia e travessia de NAT são para internet. Na rede local, ENet basta |
 | FMOD, Wwise | Licença comercial e projeto em formato fechado, menos acessível à IA |
 | Box2D, Tiled, LDtk, SDL_ttf | O projeto é só 3D |
@@ -109,7 +110,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 
 - `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
 - Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
-- Use as features `rtti` e `debugrenderer` do `joltphysics`. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
+- Use a feature `rtti` do `joltphysics` (a `debugrenderer` entra na fase 2, com o `near shot --physics`). Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
 - Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
 
@@ -120,7 +121,7 @@ O ciclo da IA é limitado por compilar e testar, então isto é requisito. Meta:
 - ccache quando instalado, e `lld-link` em todos os presets menos `asan` e `ship`.
 - Medido na fase 0: recompilar um `.cpp` leva de 1,5 a 2,2 s; um header incluído em quase tudo, 6 s; `near test` sem mudanças, 2,8 s.
 - PCH por módulo, só com `std` estável. Nada de PCH global.
-- Headers do Vulkan, Jolt, SDL, nlohmann e spdlog **só em `.cpp`** ou em header interno do módulo.
+- Headers do Vulkan, Jolt, SDL e spdlog **só em `.cpp`** ou em header interno do módulo.
 - Forward declaration por padrão; templates pesados instanciados em um único `.cpp`.
 
 ---
@@ -135,13 +136,13 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `setup` | Baixa o vcpkg fixado e configura os presets. **Existe** |
 | `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
-| `check [--fix] [--no-tidy]` | Formatação, clang-tidy e camadas. **Existe**; a validação de `assets/` vem na fase 1 |
+| `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
 | `run [cena]` | Abre o jogo |
-| `sim <cena> --ticks N [--replay R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos |
+| `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
 | `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
-| `replay <arquivo> [--verify]` | Reexecuta e confere os hashes |
-| `diff-state A B` | Mostra quais componentes divergiram e em que tick |
+| `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
+| `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
 | `mv A B` | Move asset e corrige referências |
 

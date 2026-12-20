@@ -6,12 +6,21 @@
   "dependencies": [
     "doctest",
     "enkits",
+    "entt",
     "glm",
     "spdlog",
     {
+      "name": "joltphysics",
+      "features": [
+        "rtti"
+      ]
+    },
+    {
       "name": "tracy",
       "default-features": false,
-      "features": ["on-demand"]
+      "features": [
+        "on-demand"
+      ]
     },
     "xxhash"
   ]

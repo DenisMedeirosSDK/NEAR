@@ -2,7 +2,7 @@
 
 Engine 3D em C++23 feita para que IAs desenvolvam jogos alterando código e arquivos de texto. A engine (`engine/`) e o jogo (`game/`) ficam no mesmo repositório e compilam juntos. Stack: Vulkan 1.3, Jolt Physics, EnTT, SDL3, Slang. Multiplayer local é requisito: até 4 jogadores na mesma tela, e depois rede local.
 
-**Estado atual:** fase 0 concluída. Existem o build (CMake, presets e vcpkg), o módulo `engine/core` (log, assert, erros, matemática, ids, arquivos, arenas, jobs e Tracy), os testes e o CI. Ainda não há simulação, janela nem render. A próxima é a fase 1 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
+**Estado atual:** fase 1 concluída. Além do build, do CI e de `engine/core`, existem `engine/data` (reflexão, JSON canônico, binário), `engine/sim` (`World`, tick fixo, comandos por slot, eventos, cenas e prefabs, snapshot, hash e replay), `engine/physics` (Jolt, também no snapshot) e um jogo mínimo em `game/sim`. `near sim`, `near replay`, `near diff-state` e a validação de `assets/` no `near check` funcionam. Ainda não há janela nem render. A próxima é a fase 2 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
 
 ## Leitura obrigatória
 

@@ -57,7 +57,13 @@ def layer_problems(relative: str, text: str) -> list[str]:
         kind, header = match.groups()
         if kind == '"':
             module = header.split("/")[0]
-            if module in layers.ENGINE and module not in allowed:
+            if module == "game":
+                game_folder = "/".join(header.split("/")[:2])
+                allowed_game = layers.GAME.get(folder, set())
+                if game_folder not in allowed_game:
+                    problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed game "
+                                    f"folders: {', '.join(sorted(allowed_game)) or 'none'}")
+            elif module in layers.ENGINE and module not in allowed:
                 problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed modules: "
                                 f"{', '.join(sorted(allowed)) or 'none'}")
             continue
@@ -116,6 +122,24 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
     return sorted(set(problems))
 
 
+def check_assets(env: dict, fix: bool, log: Path) -> list[str]:
+    """Scenes and prefabs load, and every JSON file in assets/ is canonical. Runs the engine's own loader."""
+    from .sim import ASSETS, headless_exe  # sim imports build; imported here to keep module loading simple
+
+    if not ASSETS.is_dir():
+        return []
+    built = build.build_preset("dev", env)
+    if not built.ok:
+        return [f"checking assets needs the dev preset to build: {built.summary}"]
+    command = [str(headless_exe("dev")), "--check-assets", "assets"] + (["--fix"] if fix else [])
+    result = run(command, env=env, log=log, timeout=300, cwd=ROOT)
+    problems = [line.strip() for line in result.output.splitlines()
+                if line.strip() and not line.startswith("rewrote ") and "asset files checked" not in line]
+    if not result.ok and not problems:
+        problems = [f"asset check failed with code {result.code}: {result.output.strip()[-300:]}"]
+    return problems
+
+
 def check(args) -> Result:
     log = new_log("check")
     files = source_files()
@@ -123,6 +147,8 @@ def check(args) -> Result:
     sections = {"layers": check_layers(files)}
     if not args.no_format:
         sections["format"] = check_format(files, env, args.fix)
+    if not args.no_assets:
+        sections["assets"] = check_assets(env, args.fix, log)
     if not args.no_tidy:
         sections["tidy"] = check_tidy(files, env, log)
     details = [problem for problems in sections.values() for problem in problems]

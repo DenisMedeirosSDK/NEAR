@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import build, check, cli, common, doctor, toolchain  # noqa: E402
+from nearlib import build, check, cli, common, diff, doctor, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -81,6 +81,19 @@ class ErrorParsingTest(unittest.TestCase):
         self.assertEqual(build.parse_errors("a.cpp(1): warning C4100: unused"), [])
 
 
+class DiffStateTest(unittest.TestCase):
+    def test_reports_fields_entities_and_components(self):
+        a = {"tick": 5, "entities": {"crate": {"transform": {"position": [0, 1, 0], "scale": [1, 1, 1]}},
+                                     "gone": {"mover": {}}}}
+        b = {"tick": 5, "entities": {"crate": {"transform": {"position": [0, 2, 0], "scale": [1, 1, 1]},
+                                               "mover": {"velocity": [1, 0, 0]}}}}
+        lines, components = diff.compare(a, b)
+        self.assertEqual(lines, ["crate.transform.position: [0, 1, 0] -> [0, 2, 0]", "crate.mover: only in B",
+                                 "gone: only in A"])
+        self.assertEqual(components, {"transform", "mover"})
+        self.assertEqual(diff.compare(a, a), ([], set()))
+
+
 class LayerTest(unittest.TestCase):
     def test_simulation_may_not_include_presentation(self):
         problems = check.layer_problems("engine/sim/world.cpp", '#include "render/view.h"\n')
@@ -93,6 +106,14 @@ class LayerTest(unittest.TestCase):
         problems = check.layer_problems("game/sim/player.cpp", text)
         self.assertEqual(len(problems), 1)
         self.assertIn("player.cpp:2: <Jolt/Jolt.h> may only be included in engine/physics", problems[0])
+
+    def test_engine_never_includes_the_game(self):
+        problems = check.layer_problems("engine/sim/world.cpp", '#include "game/sim/tick.h"\n')
+        self.assertEqual(len(problems), 1)
+        self.assertIn("engine/sim may not include \"game/sim/tick.h\"", problems[0])
+        problems = check.layer_problems("game/sim/tick.cpp", '#include "game/present/hud.h"\n')
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(check.layer_problems("apps/near_headless/main.cpp", '#include "game/sim/tick.h"\n'), [])
 
     def test_unknown_module_must_be_declared(self):
         problems = check.layer_problems("engine/magic/thing.cpp", "")
