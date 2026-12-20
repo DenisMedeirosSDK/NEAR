@@ -1,0 +1,41 @@
+#pragma once
+
+// Rigid body physics with Jolt (docs/ARQUITETURA.md, section 7). The rest of the engine sees only these
+// functions and the components in physics/components.h.
+
+#include "core/error.h"
+#include "physics/components.h"
+
+#include <cstdint>
+
+namespace nr {
+class JobSystem;
+class World;
+} // namespace nr
+
+namespace nr::physics {
+
+// Registers Jolt's types and allocator once per process. Call before attach; calling again does nothing.
+void initialize();
+
+// Fixed limits of one World. Going over them is an error with the number to raise, never a silent drop.
+struct Limits {
+    uint32_t max_bodies = 16384;
+    uint32_t max_body_pairs = 16384;
+    uint32_t max_contact_constraints = 8192;
+    uint32_t temp_memory_mb = 16;
+};
+
+// Gives the World a physics system that runs its jobs on `jobs`, which must outlive the World. Stored in the
+// registry's context, so it goes away with the World.
+void attach(World& world, JobSystem& jobs, const Limits& limits = {});
+
+// One fixed step: creates bodies for new entities (in entity order) and removes those of destroyed ones,
+// moves kinematic bodies to their Transform, steps Jolt, writes dynamic bodies back to their Transform, and
+// emits CollisionBegan and CollisionEnded in a fixed order.
+void step(World& world);
+
+// Bodies in the World, for tests and dumps.
+uint32_t body_count(const World& world);
+
+} // namespace nr::physics

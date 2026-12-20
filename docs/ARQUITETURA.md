@@ -149,7 +149,7 @@ Evento é uma `struct` pequena que informa que algo **já aconteceu**: `Collisio
 - Evento não é ordem. Para mandar algo acontecer, chame a função ou escreva no componente.
 - Áudio, partículas e HUD consomem eventos da simulação e nunca escrevem nela.
 - `--dump-events` grava tudo em JSONL: dá para ver o fluxo do jogo em texto. Cada evento tem a ordem de emissão no tick (`seq`), comum a todos os tipos.
-- Referências a entidades em eventos, cenas e dumps são nomes (`"door_01"`). Entidades destruídas no tick continuam nomeáveis até o tick seguinte, para os eventos sobre elas.
+- Referências a entidades em eventos, cenas e dumps são nomes (`"door_01"`). Entidades destruídas continuam nomeáveis até o fim do tick seguinte, para os eventos sobre elas (um corpo do Jolt sai um passo depois da entidade).
 
 ### 4.5 Máquinas de estado
 
@@ -261,7 +261,9 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 - A fronteira existe para manter headers do Jolt fora do projeto, centralizar o determinismo e poder testar. **Não é uma abstração para trocar de motor**: sem interface virtual e sem mínimo denominador comum. Se o jogo precisar de algo do Jolt, exponha.
 - O Jolt usa o job system da engine, por um adaptador de `JobSystemWithBarrier`. Um só pool de threads no processo.
 - Personagens usam `CharacterVirtual` com corpo interno, para que sensores e raycasts os enxerguem.
-- Camadas de colisão em uma tabela única: `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`.
+- Camadas de colisão em uma tabela única (`engine/physics/physics.cpp`): `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`. Na cena, `rigid_body.layer` vale `default` (static ou dynamic, conforme o movimento), `character`, `projectile`, `sensor` ou `debris`.
+- Entidade com `rigid_body`, `collider` e `transform` ganha corpo no passo seguinte. Corpo dinâmico escreve posição e rotação no `Transform`; o cinemático segue o `Transform`.
+- Os contatos viram `CollisionBegan` e `CollisionEnded` por par de corpos, em ordem fixa. O Jolt informa como removido o contato de corpo que adormece; para o jogo, ele continua encostado até acordar sem retomar o contato ou sumir.
 
 ## 8. Renderização
 

@@ -42,6 +42,11 @@ public:
         run(count, min_batch, &invoke<std::remove_reference_t<Fn>>, &fn);
     }
 
+    // Runs fn(data) on some thread, without waiting: for libraries with their own job graph (Jolt). The
+    // caller tracks completion. With no worker threads, or when every task slot is busy, fn runs right here,
+    // so it must be fine to call from inside the caller. Safe to call from any thread of the pool.
+    void submit(void (*fn)(void* data), void* data);
+
 private:
     using RangeFn = void (*)(void* context, uint32_t begin, uint32_t end, uint32_t thread_index);
 
@@ -52,7 +57,10 @@ private:
 
     void run(uint32_t count, uint32_t min_batch, RangeFn fn, void* context);
 
+    struct Slots;
+
     std::unique_ptr<enki::TaskScheduler> scheduler_;
+    std::unique_ptr<Slots> slots_;
 };
 
 } // namespace nr

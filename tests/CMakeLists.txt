@@ -13,6 +13,7 @@ add_executable(near_tests
     core/sanitizer_test.cpp
     data/json_test.cpp
     data/serialize_test.cpp
+    physics/physics_test.cpp
     sim/events_test.cpp
     sim/replay_test.cpp
     sim/scene_test.cpp

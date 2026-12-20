@@ -3,6 +3,7 @@
 #include "data/serialize.h"
 #include "game/sim/components.h"
 #include "game/sim/events.h"
+#include "physics/physics.h"
 
 #include <cmath>
 
@@ -76,6 +77,7 @@ void tick(nr::World& world, std::span<const nr::SlotCommand> commands) {
     apply_commands(world);
     run_spawners(world);
     move(world);
+    nr::physics::step(world);
     expire(world);
     count_actions(world);
     world.flush();

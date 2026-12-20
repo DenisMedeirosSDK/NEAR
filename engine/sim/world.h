@@ -75,7 +75,8 @@ public:
     Entity create(std::string name);
     // kNoEntity when there is none.
     Entity find(std::string_view name) const;
-    // Also answers for entities destroyed in the last tick, so events about them can still name them.
+    // Also answers for entities destroyed in this tick and the previous one, so events about them can still
+    // name them.
     std::string_view name_of(Entity entity) const;
 
     std::string_view name_of_handle(uint32_t handle) const override;
@@ -121,6 +122,9 @@ private:
 
     Schema schema_;
     uint32_t event_sequence_ = 0;
+    // Names of entities destroyed by this tick's flush and by the previous one: events about them, emitted
+    // then or in the next tick (a physics body goes away one step later), still name them.
+    std::vector<std::pair<Entity, std::string>> destroyed_this_tick_;
     std::vector<std::pair<Entity, std::string>> destroyed_last_tick_;
     // Lookup only, never iterated, so its order cannot leak into the simulation.
     std::unordered_map<std::string, Entity, StringHash, std::equal_to<>> names_;

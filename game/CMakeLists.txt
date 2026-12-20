@@ -5,4 +5,4 @@ add_library(near_game_sim STATIC
 )
 add_library(near::game_sim ALIAS near_game_sim)
 target_include_directories(near_game_sim PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_game_sim PUBLIC near::sim PRIVATE near_options)
+target_link_libraries(near_game_sim PUBLIC near::sim near::physics PRIVATE near_options)

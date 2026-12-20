@@ -36,8 +36,13 @@ std::string_view World::name_of(Entity entity) const {
             return name->value;
         }
     }
-    const auto dead = std::ranges::find(destroyed_last_tick_, entity, &std::pair<Entity, std::string>::first);
-    return dead != destroyed_last_tick_.end() ? std::string_view(dead->second) : std::string_view();
+    for (const auto* dead_names : {&destroyed_this_tick_, &destroyed_last_tick_}) {
+        const auto dead = std::ranges::find(*dead_names, entity, &std::pair<Entity, std::string>::first);
+        if (dead != dead_names->end()) {
+            return dead->second;
+        }
+    }
+    return {};
 }
 
 std::string_view World::name_of_handle(uint32_t handle) const {
@@ -66,7 +71,8 @@ void World::begin_tick(std::span<const SlotCommand> commands) {
         players.current[command.slot] = command.command;
     }
     clear_events();
-    destroyed_last_tick_.clear();
+    destroyed_last_tick_.swap(destroyed_this_tick_);
+    destroyed_this_tick_.clear();
 }
 
 void World::destroy_later(Entity entity) {
@@ -82,7 +88,7 @@ void World::flush() {
         if (registry.valid(entity)) { // destroyed twice in the same tick is fine
             std::string name = registry.get<Name>(entity).value;
             names_.erase(name);
-            destroyed_last_tick_.emplace_back(entity, std::move(name));
+            destroyed_this_tick_.emplace_back(entity, std::move(name));
             registry.destroy(entity);
         }
     }

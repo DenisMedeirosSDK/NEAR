@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <span>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -110,3 +111,29 @@ TEST_CASE("profiler: starts, records zones from workers and stops" * doctest::sk
     CHECK_FALSE(nr::profiler::active());
 }
 #endif
+
+TEST_CASE("jobs: submit runs every task once, from any thread, with or without workers") {
+    for (const uint32_t workers : {0u, 3u}) {
+        nr::JobSystem jobs(workers);
+
+        struct Shared {
+            nr::JobSystem* jobs;
+            std::atomic<int> runs{0};
+        } shared{&jobs};
+
+        // Each task submits one more from wherever it runs: 2000 in all, more than the slots, so slots are
+        // reused.
+        auto task = +[](void* data) {
+            auto* s = static_cast<Shared*>(data);
+            s->runs.fetch_add(1);
+            s->jobs->submit(+[](void* d) { static_cast<Shared*>(d)->runs.fetch_add(1); }, s);
+        };
+        for (int i = 0; i < 1000; ++i) {
+            jobs.submit(task, &shared);
+        }
+        while (shared.runs.load() < 2000) {
+            std::this_thread::yield();
+        }
+        CHECK(shared.runs.load() == 2000);
+    }
+}

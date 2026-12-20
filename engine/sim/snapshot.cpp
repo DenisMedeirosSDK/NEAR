@@ -99,6 +99,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     names_.clear();
     pending_destroy_.clear();
     pending_spawn_.clear();
+    destroyed_this_tick_.clear();
     destroyed_last_tick_.clear();
     clear_events(); // events never shape the next tick, so snapshots leave them out
 

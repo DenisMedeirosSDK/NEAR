@@ -303,6 +303,13 @@ Result<void> read(const json::Value& json, T& out, const ReadContext& context) {
                     std::move(result).error().with(std::format("in {}.{}", kInfo.name, member.key)));
             }
         }
+        // Rules across fields: `Result<void> nr_validate(const T&)` next to the type, found by ADL.
+        if constexpr (requires { nr_validate(out); }) {
+            if (const Result<void> valid = nr_validate(out); !valid) {
+                return error_at(context, json.at,
+                                std::format("invalid {}: {}", kInfo.name, valid.error().message));
+            }
+        }
     } else if (Result<void> read = Codec<T>::read(json, out, context); !read) {
         return read;
     }

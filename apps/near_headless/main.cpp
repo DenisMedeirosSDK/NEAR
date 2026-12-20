@@ -5,12 +5,14 @@
 #include "core/assert.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "core/jobs.h"
 #include "core/log.h"
 #include "core/time.h"
 #include "data/json.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
+#include "physics/physics.h"
 #include "sim/replay.h"
 #include "sim/scene.h"
 #include "sim/world.h"
@@ -35,6 +37,7 @@ struct Options {
     std::string scene;
     std::optional<uint64_t> ticks;
     std::optional<uint64_t> seed;
+    std::optional<uint64_t> threads;
     std::string dump;
     uint64_t bots = 0;
     std::string record;
@@ -51,6 +54,7 @@ constexpr std::string_view kUsage =
   --scene FILE    scene to load (JSON)
   --ticks N       ticks to simulate, 60 per second (default 600, or the whole replay)
   --seed S        seed of the World's RNG (default 1, or the replay's)
+  --threads N     worker threads besides the main one (default: one per hardware thread); the result is the same
   --dump FILE     write the final state as JSON
   --bots K        scripted players in slots 0..K-1 (not with --replay)
   --record FILE   write a replay: commands and state hashes of every tick
@@ -97,7 +101,7 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.assets = value;
         } else if (arg == "--check-assets") {
             options.check_assets = value;
-        } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots") {
+        } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots" || arg == "--threads") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
                 std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
@@ -107,6 +111,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
                 options.ticks = number;
             } else if (arg == "--seed") {
                 options.seed = number;
+            } else if (arg == "--threads") {
+                options.threads = number;
             } else {
                 options.bots = *number;
             }
@@ -170,7 +176,12 @@ int run(const Options& options) {
     }
 
     const uint64_t seed = options.seed.value_or(options.replay.empty() ? 1 : played.seed);
+    // Before the World, which uses it until it is gone.
+    nr::JobSystem jobs(options.threads ? static_cast<uint32_t>(std::min<uint64_t>(*options.threads, 255))
+                                       : nr::JobSystem::default_worker_count());
+    nr::physics::initialize();
     nr::World world(game::make_schema(), seed);
+    nr::physics::attach(world, jobs);
     nr::Assets assets(nr::path_from_utf8(options.assets));
     world.assets = &assets;
     if (!report(nr::load_scene_text(world, *scene, scene_path))) {

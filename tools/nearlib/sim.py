@@ -57,6 +57,8 @@ def sim(args) -> Result:
         record = Path(args.record).resolve()
         arguments += ["--record", str(record)]
         details.append(f"replay: {rel(record)}")
+    if args.threads is not None:
+        arguments += ["--threads", str(args.threads)]
     if args.dump_events:
         events = Path(args.dump_events).resolve()
         arguments += ["--dump-events", str(events)]
@@ -78,6 +80,8 @@ def replay(args) -> Result:
         arguments.append("--verify")
     if args.ticks is not None:
         arguments += ["--ticks", str(args.ticks)]
+    if args.threads is not None:
+        arguments += ["--threads", str(args.threads)]
     failure, output = run_headless(args.preset, arguments, "replay", args.timeout)
     if failure:
         if args.verify and "diverged at tick" in output:
