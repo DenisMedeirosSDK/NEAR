@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "entities": {
+    "fountain": {
+      "transform": {
+        "position": [0, 1, 0]
+      },
+      "spawner": {
+        "interval": 10,
+        "speed": 3,
+        "lifetime": 90
+      }
+    },
+    "walker": {
+      "transform": {
+        "position": [-5, 0, 2]
+      },
+      "mover": {
+        "velocity": [1, 0, 0]
+      }
+    }
+  }
+}

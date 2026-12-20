@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 1. **Próxima etapa:** 1.2.
+**Fase atual:** 1. **Próxima etapa:** 1.3.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -103,7 +103,7 @@ Resultado: o jogo existe e é testável sem GPU nem janela.
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
 | [x] | **1.1** `data`: `NR_REFLECT`, leitura e escrita de JSON canônico | Ida e volta idêntica; campo desconhecido gera erro com arquivo e linha | `feat(data): adiciona reflexão e JSON canônico` |
-| [ ] | **1.2** `sim`: `World` com EnTT, tick fixo, RNG, criação e destruição adiada; `near_headless` e `near sim` | Roda 600 ticks e grava o dump em JSON | `feat(sim): adiciona World, tick fixo e near sim` |
+| [x] | **1.2** `sim`: `World` com EnTT, tick fixo, RNG, criação e destruição adiada; `near_headless` e `near sim` | Roda 600 ticks e grava o dump em JSON | `feat(sim): adiciona World, tick fixo e near sim` |
 | [ ] | **1.3** Snapshot binário e hash por tick | Salvar, continuar, restaurar e repetir dá o mesmo hash; dois `World` não se afetam | `feat(sim): adiciona snapshot e hash de estado` |
 | [ ] | **1.4** `PlayerSlot`, `PlayerCommand` quantizado, gravação e execução de replay; `near replay` e `near diff-state` | Replay com 2 slots dá o mesmo hash; divergência proposital aponta tick e componente | `feat(sim): adiciona comandos por jogador e replay` |
 | [ ] | **1.5** Filas de eventos tipadas e `--dump-events` | Ordem dos eventos idêntica entre execuções | `feat(sim): adiciona filas de eventos` |

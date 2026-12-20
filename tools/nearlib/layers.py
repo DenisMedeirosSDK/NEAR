@@ -25,6 +25,15 @@ OTHER = {
     "tests": set(ENGINE),
 }
 
+# Folder -> game folders it may include. The engine never includes the game, and game rules never include
+# presentation.
+GAME = {
+    "game/sim": {"game/sim"},
+    "game/present": {"game/sim", "game/present"},
+    "apps": {"game/sim", "game/present"},
+    "tests": {"game/sim", "game/present"},
+}
+
 # Third-party include prefix -> folders allowed to include it directly.
 THIRD_PARTY = {
     "Jolt/": {"engine/physics"},

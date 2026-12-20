@@ -13,10 +13,11 @@ add_executable(near_tests
     core/sanitizer_test.cpp
     data/json_test.cpp
     data/serialize_test.cpp
+    sim/world_test.cpp
     support/death.cpp
     support/temp_dir.cpp
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(near_tests PRIVATE near_options near::core near::data doctest::doctest)
+target_link_libraries(near_tests PRIVATE near_options near::core near::data near::game_sim doctest::doctest)
 
 add_test(NAME near_tests COMMAND near_tests)

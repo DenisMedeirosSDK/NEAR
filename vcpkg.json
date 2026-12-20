@@ -6,12 +6,15 @@
   "dependencies": [
     "doctest",
     "enkits",
+    "entt",
     "glm",
     "spdlog",
     {
       "name": "tracy",
       "default-features": false,
-      "features": ["on-demand"]
+      "features": [
+        "on-demand"
+      ]
     },
     "xxhash"
   ]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import build, check
+from . import build, check, sim
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -40,6 +40,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-format", action="store_true")
     p.add_argument("--no-tidy", action="store_true", help="skip clang-tidy, the slowest part")
     p.set_defaults(run=check.check)
+
+    p = commands.add_parser("sim", parents=[common], help="simulate a scene without window and dump the state")
+    p.add_argument("scene", help="path, or name under assets/scenes/")
+    p.add_argument("--ticks", type=int, default=600, help="60 per second (default 600)")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--dump", help="JSON with the final state (default .near/out/sim/<scene>.json)")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300)
+    p.set_defaults(run=sim.sim)
     return parser
 
 

@@ -57,7 +57,13 @@ def layer_problems(relative: str, text: str) -> list[str]:
         kind, header = match.groups()
         if kind == '"':
             module = header.split("/")[0]
-            if module in layers.ENGINE and module not in allowed:
+            if module == "game":
+                game_folder = "/".join(header.split("/")[:2])
+                allowed_game = layers.GAME.get(folder, set())
+                if game_folder not in allowed_game:
+                    problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed game "
+                                    f"folders: {', '.join(sorted(allowed_game)) or 'none'}")
+            elif module in layers.ENGINE and module not in allowed:
                 problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed modules: "
                                 f"{', '.join(sorted(allowed)) or 'none'}")
             continue

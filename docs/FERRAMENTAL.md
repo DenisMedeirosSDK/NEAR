@@ -139,7 +139,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `check [--fix] [--no-tidy]` | Formatação, clang-tidy e camadas. **Existe**; a validação de `assets/` vem na fase 1 |
 | `cook` | Cozinha os assets alterados |
 | `run [cena]` | Abre o jogo |
-| `sim <cena> --ticks N [--replay R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos |
+| `sim <cena> --ticks N [--replay R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. **Existe** com `--ticks`, `--seed` e `--dump`; o resto chega nas etapas 1.4 e 1.5 |
 | `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
 | `replay <arquivo> [--verify]` | Reexecuta e confere os hashes |
 | `diff-state A B` | Mostra quais componentes divergiram e em que tick |

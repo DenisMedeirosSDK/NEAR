@@ -94,6 +94,14 @@ class LayerTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("player.cpp:2: <Jolt/Jolt.h> may only be included in engine/physics", problems[0])
 
+    def test_engine_never_includes_the_game(self):
+        problems = check.layer_problems("engine/sim/world.cpp", '#include "game/sim/tick.h"\n')
+        self.assertEqual(len(problems), 1)
+        self.assertIn("engine/sim may not include \"game/sim/tick.h\"", problems[0])
+        problems = check.layer_problems("game/sim/tick.cpp", '#include "game/present/hud.h"\n')
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(check.layer_problems("apps/near_headless/main.cpp", '#include "game/sim/tick.h"\n'), [])
+
     def test_unknown_module_must_be_declared(self):
         problems = check.layer_problems("engine/magic/thing.cpp", "")
         self.assertIn("not in tools/nearlib/layers.py", problems[0])
