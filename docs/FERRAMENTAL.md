@@ -136,7 +136,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `setup` | Baixa o vcpkg fixado e configura os presets. **Existe** |
 | `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
-| `check [--fix] [--no-tidy]` | Formatação, clang-tidy e camadas. **Existe**; a validação de `assets/` vem na fase 1 |
+| `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
 | `run [cena]` | Abre o jogo |
 | `sim <cena> --ticks N [--bots K] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL. **Existe** |

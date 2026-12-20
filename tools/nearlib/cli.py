@@ -35,10 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=build.test)
 
-    p = commands.add_parser("check", parents=[common], help="formatting, clang-tidy and architecture rules")
-    p.add_argument("--fix", action="store_true", help="apply clang-format instead of only reporting")
+    p = commands.add_parser("check", parents=[common], help="formatting, clang-tidy, architecture rules, assets")
+    p.add_argument("--fix", action="store_true", help="rewrite code and asset files into canonical form")
     p.add_argument("--no-format", action="store_true")
     p.add_argument("--no-tidy", action="store_true", help="skip clang-tidy, the slowest part")
+    p.add_argument("--no-assets", action="store_true", help="skip loading the scenes and prefabs in assets/")
     p.set_defaults(run=check.check)
 
     p = commands.add_parser("sim", parents=[common], help="simulate a scene without window and dump the state")

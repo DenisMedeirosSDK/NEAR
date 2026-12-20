@@ -15,13 +15,16 @@
 #include "sim/scene.h"
 #include "sim/world.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <optional>
 #include <print>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -37,10 +40,14 @@ struct Options {
     std::string record;
     std::string replay;
     std::string dump_events;
+    std::string assets = "assets";
+    std::string check_assets;
     bool verify = false;
+    bool fix = false;
 };
 
-constexpr std::string_view kUsage = R"(usage: near_headless (--scene FILE | --replay FILE) [options]
+constexpr std::string_view kUsage =
+    R"(usage: near_headless (--scene FILE | --replay FILE | --check-assets DIR) [options]
   --scene FILE    scene to load (JSON)
   --ticks N       ticks to simulate, 60 per second (default 600, or the whole replay)
   --seed S        seed of the World's RNG (default 1, or the replay's)
@@ -49,7 +56,10 @@ constexpr std::string_view kUsage = R"(usage: near_headless (--scene FILE | --re
   --record FILE   write a replay: commands and state hashes of every tick
   --replay FILE   play the commands of a replay, on its scene and seed
   --verify        with --replay, compare every tick's hash and stop at the first difference
-  --dump-events FILE  write every event of every tick as JSON lines)";
+  --dump-events FILE  write every event of every tick as JSON lines
+  --assets DIR    folder that prefab paths are relative to (default assets)
+  --check-assets DIR  load every scene and prefab under DIR and compare each JSON file with its canonical form
+  --fix           with --check-assets, rewrite files that load but are not canonical)";
 
 std::optional<uint64_t> parse_number(std::string_view text) {
     uint64_t value = 0;
@@ -64,8 +74,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string_view arg = args[i];
-        if (arg == "--verify") {
-            options.verify = true;
+        if (arg == "--verify" || arg == "--fix") {
+            (arg == "--verify" ? options.verify : options.fix) = true;
             continue;
         }
         if (i + 1 >= args.size()) {
@@ -83,6 +93,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.replay = value;
         } else if (arg == "--dump-events") {
             options.dump_events = value;
+        } else if (arg == "--assets") {
+            options.assets = value;
+        } else if (arg == "--check-assets") {
+            options.check_assets = value;
         } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
@@ -101,8 +115,11 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             return std::nullopt;
         }
     }
+    if (!options.check_assets.empty()) {
+        return options;
+    }
     if (options.scene.empty() == options.replay.empty()) {
-        std::println(stderr, "error: give either --scene or --replay\n{}", kUsage);
+        std::println(stderr, "error: give either --scene, --replay or --check-assets\n{}", kUsage);
         return std::nullopt;
     }
     if (options.bots > nr::kMaxPlayers || (options.bots > 0 && !options.replay.empty())) {
@@ -154,6 +171,8 @@ int run(const Options& options) {
 
     const uint64_t seed = options.seed.value_or(options.replay.empty() ? 1 : played.seed);
     nr::World world(game::make_schema(), seed);
+    nr::Assets assets(nr::path_from_utf8(options.assets));
+    world.assets = &assets;
     if (!report(nr::load_scene_text(world, *scene, scene_path))) {
         return 1;
     }
@@ -216,6 +235,65 @@ int run(const Options& options) {
     return 0;
 }
 
+// Every JSON file under the folder: scenes and prefabs must load, and every file must be in canonical form.
+// One problem per line on stdout, as "path:line:column: message" when the position is known.
+int check_assets(const Options& options) {
+    const std::filesystem::path root = nr::path_from_utf8(options.check_assets);
+    std::vector<std::filesystem::path> files;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(root, error)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".json") {
+            files.push_back(entry.path());
+        }
+    }
+    if (error) {
+        std::println(stderr, "error: cannot list {}: {}", options.check_assets, error.message());
+        return 1;
+    }
+    std::ranges::sort(files);
+    const nr::Schema schema = game::make_schema();
+    nr::Assets assets(root);
+    int problems = 0;
+    for (const std::filesystem::path& file : files) {
+        const std::string logical = nr::path_to_utf8(file.lexically_relative(root));
+        const std::string shown = nr::path_to_utf8(root.filename() / file.lexically_relative(root));
+        nr::Result<std::string> text = nr::read_text(file);
+        if (!text) {
+            std::println("{}: {}", shown, text.error().to_string());
+            ++problems;
+            continue;
+        }
+        nr::Result<std::string> canonical = std::unexpected(nr::Error{});
+        if (logical.starts_with("scenes/")) {
+            canonical = nr::format_scene(schema, assets, *text, shown);
+        } else if (logical.starts_with("prefabs/")) {
+            canonical = nr::format_prefab(schema, *text, shown);
+        } else {
+            nr::Result<nr::json::Value> parsed = nr::json::parse(*text, shown);
+            canonical = parsed ? nr::Result<std::string>(nr::json::write(*parsed))
+                               : nr::Result<std::string>(std::unexpected(std::move(parsed).error()));
+        }
+        if (!canonical) {
+            const nr::Error& failure = canonical.error();
+            std::string line = failure.message;
+            for (const std::string& context : failure.context) {
+                line += "; " + context;
+            }
+            std::println("{}", line);
+            ++problems;
+        } else if (*canonical != *text) {
+            if (options.fix && report(nr::write_text_atomic(file, *canonical))) {
+                std::println(stderr, "rewrote {}", shown);
+            } else {
+                std::println("{}: not in canonical form; run: python tools/near.py check --fix", shown);
+                ++problems;
+            }
+        }
+    }
+    std::println(stderr, "{} asset files checked, {} problem(s)", files.size(), problems);
+    return problems == 0 ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -223,7 +301,9 @@ int main(int argc, char** argv) {
     nr::log::init({.console_level = nr::log::Level::Warn, .jsonl_path = {}});
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);
-    const int code = options ? run(*options) : kUsageError;
+    const int code = !options                        ? kUsageError
+                     : options->check_assets.empty() ? run(*options)
+                                                     : check_assets(*options);
     nr::log::shutdown();
     return code;
 }

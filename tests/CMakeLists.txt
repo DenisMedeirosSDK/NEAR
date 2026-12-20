@@ -15,6 +15,7 @@ add_executable(near_tests
     data/serialize_test.cpp
     sim/events_test.cpp
     sim/replay_test.cpp
+    sim/scene_test.cpp
     sim/snapshot_test.cpp
     sim/world_test.cpp
     support/death.cpp

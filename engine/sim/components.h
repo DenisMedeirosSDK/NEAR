@@ -30,6 +30,13 @@ struct Name {
 };
 NR_REFLECT(Name, value)
 
+// The prefab the entity was made from, so saving writes only what differs from it. Like Name, written as a
+// key of the entity ("prefab": "prefabs/crate.json"), not as a component.
+struct PrefabRef {
+    std::string path;
+};
+NR_REFLECT(PrefabRef, path)
+
 } // namespace nr
 
 // Entity references in files and dumps are names ("door_01"), and null when empty.

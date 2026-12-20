@@ -5,6 +5,7 @@
 
 #include "core/assert.h"
 #include "data/json.h"
+#include "sim/assets.h"
 #include "sim/component_table.h"
 #include "sim/components.h"
 #include "sim/events.h"
@@ -63,6 +64,8 @@ public:
     uint64_t tick = 0;
     // Set by begin_tick; the only way players reach the simulation.
     PlayerCommands players;
+    // Where prefabs come from, for scenes and spawns. Not owned; null means "no prefabs".
+    Assets* assets = nullptr;
 
     const ComponentTable& components() const { return schema_.components; }
 
@@ -150,7 +153,9 @@ std::string write_events(const World& world);
 uint64_t hash_snapshot(const Snapshot& snapshot);
 uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section);
 
-// Reads {"transform": {...}, ...} into the entity. Unknown component names are errors.
+// Reads {"prefab": "prefabs/x.json", "transform": {...}, "mover": null, ...} into the entity: the prefab's
+// components first, then the entity's values on top of them; null removes a component the prefab has.
+// Unknown component names are errors.
 Result<void> read_components(World& world, Entity entity, const json::Value& components,
                              const data::ReadContext& context);
 

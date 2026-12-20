@@ -6,6 +6,7 @@ namespace nr {
 
 void ComponentTable::add(ComponentType type) {
     NR_ASSERT(find(type.name) == nullptr, "component '{}' added to the table twice", type.name);
+    NR_ASSERT(type.name != "prefab", "'prefab' is the key of an entity's prefab; rename the component");
     types_.push_back(std::move(type));
 }
 

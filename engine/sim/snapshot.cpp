@@ -11,11 +11,11 @@ namespace nr {
 namespace {
 
 constexpr uint32_t kMagic = 0x4E534E52; // "RNSN"
-constexpr uint32_t kVersion = 2;
+constexpr uint32_t kVersion = 3;
 
 // Layout of the whole table, so a snapshot from another build is refused instead of misread.
 uint64_t schema_hash(const ComponentTable& table) {
-    std::string text = data::layout<Name>();
+    std::string text = data::layout<Name>() + data::layout<PrefabRef>();
     for (const ComponentType& type : table.types()) {
         text += "|" + type.name + "=" + type.layout;
     }
@@ -65,6 +65,7 @@ void World::save(Snapshot& out) const {
         }
     });
     section("name", [&] { save_pool<Name>(registry, writer); });
+    section("prefab", [&] { save_pool<PrefabRef>(registry, writer); });
     for (const ComponentType& type : schema_.components.types()) {
         section(type.name, [&] { type.save(registry, writer); });
     }
@@ -119,6 +120,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
             entities.start_from(entt::entt_traits<Entity>::next(highest));
         }
         load_pool<Name>(registry, reader);
+        load_pool<PrefabRef>(registry, reader);
         for (const ComponentType& type : schema_.components.types()) {
             type.load(registry, reader);
         }

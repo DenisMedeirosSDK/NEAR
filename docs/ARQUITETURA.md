@@ -207,8 +207,9 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 ```
 
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
+- **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
-- Só se grava o que difere do padrão ou do prefab.
+- Só se grava o que difere do padrão ou do prefab. Entidades em ordem alfabética, componentes na ordem do schema, campos na ordem da declaração.
 - A escrita é **canônica** (campos na ordem da declaração, indentação de 2 espaços, números na forma exata mais curta: `0.1`, nunca `0.10000000149011612`) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
 - `version` permite migração automática.
 

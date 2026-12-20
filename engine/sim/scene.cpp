@@ -11,38 +11,56 @@ namespace {
 
 constexpr int64_t kSceneVersion = 1;
 
+std::vector<std::pair<std::string_view, Entity>> sorted_by_name(const World& world) {
+    std::vector<std::pair<std::string_view, Entity>> named;
+    for (const auto [entity, name] : world.registry.view<Name>().each()) {
+        named.emplace_back(name.value, entity);
+    }
+    std::ranges::sort(named);
+    return named;
+}
+
+Result<void> check_header(const json::Value& file, std::string_view kind, std::string_view body,
+                          const data::ReadContext& context) {
+    if (!file.is(json::Type::Object)) {
+        return data::expected(context, file, "an object");
+    }
+    for (const json::Member& member : file.members) {
+        if (member.key != "version" && member.key != body) {
+            return data::error_at(
+                context, member.at,
+                std::format("unknown field '{}' in {}; accepted: version, {}", member.key, kind, body));
+        }
+    }
+    const json::Value* version = file.find("version");
+    if (version == nullptr || !version->integer || version->whole != kSceneVersion) {
+        return data::error_at(context, version != nullptr ? version->at : file.at,
+                              std::format("{} needs \"version\": {}", kind, kSceneVersion));
+    }
+    const json::Value* content = file.find(body);
+    if (content == nullptr || !content->is(json::Type::Object)) {
+        return data::error_at(context, content != nullptr ? content->at : file.at,
+                              std::format("{} needs \"{}\": an object", kind, body));
+    }
+    return {};
+}
+
 } // namespace
 
 Result<void> load_scene(World& world, const json::Value& scene, std::string_view source) {
     const data::ReadContext context{source, &world};
-    if (!scene.is(json::Type::Object)) {
-        return data::expected(context, scene, "a scene object");
+    if (Result<void> header = check_header(scene, "scene", "entities", context); !header) {
+        return header;
     }
-    for (const json::Member& member : scene.members) {
-        if (member.key != "version" && member.key != "entities") {
-            return data::error_at(
-                context, member.at,
-                std::format("unknown field '{}' in scene; accepted: version, entities", member.key));
-        }
-    }
-    const json::Value* version = scene.find("version");
-    if (version == nullptr || !version->integer || version->whole != kSceneVersion) {
-        return data::error_at(context, version ? version->at : scene.at,
-                              std::format("scene needs \"version\": {}", kSceneVersion));
-    }
-    const json::Value* entities = scene.find("entities");
-    if (entities == nullptr || !entities->is(json::Type::Object)) {
-        return data::error_at(context, entities ? entities->at : scene.at,
-                              "scene needs \"entities\": an object of name -> components");
-    }
+    const json::Value& entities = *scene.find("entities");
     // Every entity first, then the components, so references can name entities defined further down.
-    for (const json::Member& entity : entities->members) {
+    for (const json::Member& entity : entities.members) {
         if (world.find(entity.key) != kNoEntity) {
             return data::error_at(context, entity.at, std::format("entity '{}' already exists", entity.key));
         }
         world.create(entity.key);
     }
-    for (const json::Member& entity : entities->members) {
+    for (const json::Member& entity : entities.members) {
         if (Result<void> read = read_components(world, world.find(entity.key), entity.value, context);
             !read) {
             return std::unexpected(std::move(read).error().with(std::format("in entity '{}'", entity.key)));
@@ -59,23 +77,92 @@ Result<void> load_scene_text(World& world, std::string_view text, std::string_vi
     return load_scene(world, *scene, source);
 }
 
-json::Value dump_world(const World& world) {
-    std::vector<std::pair<const std::string*, Entity>> named;
-    for (const auto [entity, name] : world.registry.view<Name>().each()) {
-        named.emplace_back(&name.value, entity);
+json::Value save_scene(const World& world) {
+    const data::WriteContext write_context{&world};
+    json::Value entities = json::Value::object();
+    for (const auto& [name, entity] : sorted_by_name(world)) {
+        json::Value components = json::Value::object();
+        const json::Value* prefab = nullptr;
+        std::string prefab_path;
+        if (const auto* ref = world.registry.try_get<PrefabRef>(entity)) {
+            NR_ASSERT(world.assets != nullptr, "entity '{}' has a prefab but the World has no assets", name);
+            const Result<const json::Value*> loaded = world.assets->prefab_components(ref->path);
+            NR_ASSERT(loaded, "prefab of '{}' became unreadable: {}", name,
+                      loaded ? "" : loaded.error().to_string());
+            prefab = *loaded;
+            prefab_path = ref->path;
+            components.add("prefab", json::Value::from_string(ref->path));
+        }
+        const data::ReadContext read_context{prefab_path, &world};
+        for (const ComponentType& type : world.components().types()) {
+            const json::Value* base = prefab != nullptr ? prefab->find(type.name) : nullptr;
+            if (!type.has(world.registry, entity)) {
+                if (base != nullptr) {
+                    components.add(type.name, json::Value::null()); // removed from what the prefab has
+                }
+                continue;
+            }
+            json::Value value =
+                type.write_relative(world.registry, entity, base, write_context, read_context);
+            // Same as the prefab: nothing to write. Same as the defaults without a prefab: still present, as
+            // {}.
+            if (base == nullptr || !value.is(json::Type::Object) || !value.members.empty()) {
+                components.add(type.name, std::move(value));
+            }
+        }
+        entities.add(std::string(name), std::move(components));
     }
-    std::ranges::sort(named, [](const auto& a, const auto& b) { return *a.first < *b.first; });
+    json::Value scene = json::Value::object();
+    scene.add("version", json::Value::from_int(kSceneVersion));
+    scene.add("entities", std::move(entities));
+    return scene;
+}
 
+Result<std::string> format_scene(const Schema& schema, Assets& assets, std::string_view text,
+                                 std::string_view source) {
+    World world(schema);
+    world.assets = &assets;
+    if (Result<void> loaded = load_scene_text(world, text, source); !loaded) {
+        return std::unexpected(std::move(loaded).error());
+    }
+    return json::write(save_scene(world));
+}
+
+Result<std::string> format_prefab(const Schema& schema, std::string_view text, std::string_view source) {
+    Result<json::Value> file = json::parse(text, source);
+    if (!file) {
+        return std::unexpected(std::move(file).error());
+    }
+    World world(schema);
+    const data::ReadContext context{source, &world};
+    if (Result<void> header = check_header(*file, "prefab", "components", context); !header) {
+        return std::unexpected(std::move(header).error());
+    }
+    const Entity entity = world.create("prefab");
+    if (Result<void> read = read_components(world, entity, *file->find("components"), context); !read) {
+        return std::unexpected(std::move(read).error());
+    }
+    json::Value scene = save_scene(world);
+    json::Value prefab = json::Value::object();
+    prefab.add("version", json::Value::from_int(kSceneVersion));
+    prefab.add("components", std::move(scene.find("entities")->members.front().value));
+    return json::write(prefab);
+}
+
+json::Value dump_world(const World& world) {
     const data::WriteContext context{&world};
     json::Value entities = json::Value::object();
-    for (const auto& [name, entity] : named) {
+    for (const auto& [name, entity] : sorted_by_name(world)) {
         json::Value components = json::Value::object();
+        if (const auto* ref = world.registry.try_get<PrefabRef>(entity)) {
+            components.add("prefab", json::Value::from_string(ref->path));
+        }
         for (const ComponentType& type : world.components().types()) {
             if (type.has(world.registry, entity)) {
                 components.add(type.name, type.write(world.registry, entity, context));
             }
         }
-        entities.add(*name, std::move(components));
+        entities.add(std::string(name), std::move(components));
     }
     Snapshot snapshot;
     world.save(snapshot);

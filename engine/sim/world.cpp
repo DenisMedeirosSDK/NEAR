@@ -99,23 +99,58 @@ void World::flush() {
     }
 }
 
-Result<void> read_components(World& world, Entity entity, const json::Value& components,
-                             const data::ReadContext& context) {
-    if (!components.is(json::Type::Object)) {
-        return data::expected(context, components, "an object with components");
-    }
-    for (const json::Member& member : components.members) {
+namespace {
+
+Result<void> read_values(World& world, Entity entity, const json::Value& object,
+                         const data::ReadContext& context, bool from_prefab) {
+    for (const json::Member& member : object.members) {
+        if (member.key == "prefab") {
+            if (from_prefab) {
+                return data::error_at(context, member.at, "a prefab cannot contain another prefab");
+            }
+            continue;
+        }
         const ComponentType* type = world.components().find(member.key);
         if (type == nullptr) {
             return data::error_at(
                 context, member.at,
                 std::format("unknown component '{}'; accepted: {}", member.key, world.components().names()));
         }
-        if (Result<void> read = type->read(world.registry, entity, member.value, context); !read) {
+        if (member.value.is(json::Type::Null)) {
+            type->remove(world.registry, entity);
+        } else if (Result<void> read = type->read(world.registry, entity, member.value, context); !read) {
             return read;
         }
     }
     return {};
+}
+
+} // namespace
+
+Result<void> read_components(World& world, Entity entity, const json::Value& components,
+                             const data::ReadContext& context) {
+    if (!components.is(json::Type::Object)) {
+        return data::expected(context, components, "an object with components");
+    }
+    // The prefab first, wherever it is in the object, so the entity's own values land on top of it.
+    if (const json::Value* prefab = components.find("prefab")) {
+        if (!prefab->is(json::Type::String)) {
+            return data::expected(context, *prefab, "a prefab path such as \"prefabs/crate.json\"");
+        }
+        if (world.assets == nullptr) {
+            return data::error_at(context, prefab->at,
+                                  "prefabs need the assets folder (World::assets is null)");
+        }
+        Result<const json::Value*> base = world.assets->prefab_components(prefab->text);
+        if (!base) {
+            return data::error_at(context, prefab->at, base.error().to_string());
+        }
+        if (Result<void> read = read_values(world, entity, **base, {prefab->text, &world}, true); !read) {
+            return read;
+        }
+        world.registry.emplace_or_replace<PrefabRef>(entity, prefab->text);
+    }
+    return read_values(world, entity, components, context, false);
 }
 
 std::string write_events(const World& world) {

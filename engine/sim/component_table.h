@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/assert.h"
 #include "core/error.h"
 #include "data/binary.h"
 #include "data/json.h"
@@ -59,6 +60,13 @@ struct ComponentType {
     // On top of the current value when the entity already has the component (prefab, then scene overrides).
     Result<void> (*read)(entt::registry& registry, Entity entity, const json::Value& json,
                          const data::ReadContext& context) = nullptr;
+    // Saving scenes: only the fields that differ from `base` (a prefab's component, or the defaults when
+    // null).
+    json::Value (*write_relative)(const entt::registry& registry, Entity entity, const json::Value* base,
+                                  const data::WriteContext& write_context,
+                                  const data::ReadContext& read_context) = nullptr;
+    // `"mover": null` in a scene removes a component the prefab has.
+    void (*remove)(entt::registry& registry, Entity entity) = nullptr;
     // Snapshots: the whole pool, and the binary layout that must match to load it.
     std::string layout;
     void (*save)(const entt::registry& registry, data::BinaryWriter& out) = nullptr;
@@ -85,6 +93,19 @@ public:
             registry.emplace_or_replace<T>(entity, std::move(value));
             return {};
         };
+        type.write_relative = [](const entt::registry& registry, Entity entity, const json::Value* base,
+                                 const data::WriteContext& write_context,
+                                 const data::ReadContext& read_context) {
+            T defaults{};
+            if (base != nullptr) {
+                // The prefab was read once already when the entity was loaded, so it is valid here.
+                const Result<void> read = data::read(*base, defaults, read_context);
+                NR_ASSERT(read, "prefab component became unreadable: {}",
+                          read ? "" : read.error().to_string());
+            }
+            return data::write(registry.get<T>(entity), &defaults, write_context);
+        };
+        type.remove = [](entt::registry& registry, Entity entity) { registry.remove<T>(entity); };
         type.layout = data::layout<T>();
         type.save = save_pool<T>;
         type.load = load_pool<T>;

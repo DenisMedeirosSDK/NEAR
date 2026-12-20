@@ -2,6 +2,7 @@ find_package(EnTT CONFIG REQUIRED)
 
 near_module(sim
     SOURCES
+        assets.cpp
         component_table.cpp
         components.cpp
         events.cpp
