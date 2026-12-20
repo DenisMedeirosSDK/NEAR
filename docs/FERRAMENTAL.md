@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-20):** fase 0 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test` e `check` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
+**Estado (2026-12-20):** fase 1 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `sim`, `replay` e `diff-state` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
 
 ---
 
