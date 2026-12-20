@@ -42,7 +42,8 @@ void arena_overflow() {
 // Each sanitizer must catch a planted bug; volatile keeps the optimizer from removing it.
 void heap_overflow() {
     volatile int index = 10;
-    int* values = new int[10];
+    // A volatile pointer: otherwise clang removes the whole new/delete pair, and the bug with it.
+    int* volatile values = new int[10];
     values[index] = 1;
     delete[] values;
 }
