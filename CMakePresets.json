@@ -1,0 +1,29 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/.near/build/${presetName}",
+      "toolchainFile": "${sourceDir}/.near/vcpkg/scripts/buildsystems/vcpkg.cmake"
+    },
+    {
+      "name": "dev",
+      "inherits": "base",
+      "displayName": "Optimized, with asserts and symbols. Default for daily work",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "debug",
+      "inherits": "base",
+      "displayName": "No optimization, for stepping through code",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "debug", "configurePreset": "debug" }
+  ]
+}

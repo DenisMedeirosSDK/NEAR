@@ -77,6 +77,17 @@ def _kill_tree(proc: subprocess.Popen) -> None:
             pass
 
 
+def _decode(raw: bytes) -> str:
+    # Line by line: our programs write UTF-8, but MSVC writes in the console code page.
+    lines = []
+    for line in raw.replace(b"\r\n", b"\n").split(b"\n"):
+        try:
+            lines.append(line.decode("utf-8"))
+        except UnicodeDecodeError:
+            lines.append(line.decode("oem" if IS_WINDOWS else "latin-1", errors="replace"))
+    return "\n".join(lines)
+
+
 def run(cmd: list[str], *, env: dict | None = None, cwd: Path = ROOT, timeout: float = 600,
         log: Path | None = None) -> ProcessResult:
     """Runs a process, capturing merged output. Appends to `log` when given."""
@@ -93,7 +104,7 @@ def run(cmd: list[str], *, env: dict | None = None, cwd: Path = ROOT, timeout: f
         timed_out = True
         _kill_tree(proc)
         raw, _ = proc.communicate()
-    output = raw.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    output = _decode(raw)
     if timed_out:
         output += f"\n[near] killed after {timeout:.0f} s\n"
     if log:

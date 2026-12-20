@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import cli, common, doctor, toolchain  # noqa: E402
+from nearlib import build, cli, common, doctor, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -51,6 +51,27 @@ class RunTest(unittest.TestCase):
     def test_unknown_program_explains_the_fix(self):
         with self.assertRaisesRegex(common.NearError, "doctor"):
             common.run(["surely-not-installed"])
+
+
+class ErrorParsingTest(unittest.TestCase):
+    def check(self, line, expected):
+        errors = build.parse_errors(f"[1/2] Building\n{line}\n{line}\nninja: build stopped\n")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(expected, errors[0])
+
+    def test_compilers(self):
+        self.check(r"D:\x\a.cpp(12): error C2065: 'y': undeclared identifier", "a.cpp:12: error C2065: 'y'")
+        self.check(r"D:\x\a.cpp(12,3): fatal error C1083: cannot open", "a.cpp:12: error C1083")
+        self.check(r"D:\x\a.cpp(12,3): error: unknown type", "a.cpp:12: error: unknown type")
+        self.check("/x/a.cpp:12:3: error: unknown type", "a.cpp:12: error: unknown type")
+
+    def test_linkers(self):
+        self.check("a.obj : error LNK2019: unresolved external symbol f", "LNK2019")
+        self.check("lld-link: error: undefined symbol: f", "undefined symbol: f")
+        self.check("a.cpp:(.text+0x5): undefined reference to `f()'", "undefined reference")
+
+    def test_warnings_are_not_errors(self):
+        self.assertEqual(build.parse_errors("a.cpp(1): warning C4100: unused"), [])
 
 
 if __name__ == "__main__":

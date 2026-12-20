@@ -85,7 +85,8 @@ def build_environment() -> dict[str, str]:
             f"'MSVC v143 - VS 2022 C++ x64/x86 build tools (v{MSVC_TOOLSET})'.")
     env.update(_msvc_environment(vs))
     llvm = vs / "VC" / "Tools" / "Llvm" / "x64" / "bin"
-    env["PATH"] = f"{env['PATH']};{llvm}"
+    # First in PATH so that clang-format and clang-tidy have the same version on every Windows machine.
+    env["PATH"] = f"{llvm};{env['PATH']}"
     env["VSLANG"] = "1033"  # English diagnostics when the language pack is present
     return env
 
