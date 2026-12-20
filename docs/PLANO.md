@@ -15,7 +15,7 @@ Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fas
 **Uma etapa concluída = um commit.** Cada linha das tabelas abaixo é uma etapa e traz a mensagem sugerida. O commit é feito quando tudo isto for verdade:
 
 1. A verificação da etapa passou.
-2. `near build` e `near test` passam por inteiro, não só a parte nova. A partir da etapa 0.10, `near check` também.
+2. `near test` passa por inteiro, não só a parte nova, nos presets `dev` e `clang`, e `near check` também. Mudança em memória, threads ou física pede ainda `asan`. É a única prova da etapa: o CI só roda no fechamento da fase.
 3. Os testes da etapa estão no mesmo commit que o código.
 4. A documentação afetada foi atualizada, e a etapa está marcada com `[x]` aqui.
 5. `git status` e `git diff --staged` foram conferidos: nada de `.near/`, binário gerado, segredo ou arquivo alheio à etapa.
@@ -46,9 +46,9 @@ Se a etapa ficou grande, divida em commits menores que compilem e passem nos tes
 | --- | --- |
 | Início da fase | Criar o branch `fase-N` a partir de `main` |
 | Cada etapa concluída | Commit no branch `fase-N` |
-| A partir da 0.5 | Push depois de cada commit, porque só o CI prova que funciona em Linux |
-| CI vermelho | Consertar antes de começar a próxima etapa |
-| Fim da fase | Pull request para `main`; quando todo o CI estiver verde, merge no GitHub (merge commit, sem squash) |
+| Cada commit | Push, como cópia de segurança. Não dispara CI |
+| Dúvida sobre o Linux no meio da fase | `gh workflow run ci --ref fase-N` dispara o CI à mão |
+| Fim da fase | Pull request para `main`, o que dispara o CI. Vermelho: consertar no branch, com commit `fix`. Verde: merge no GitHub (merge commit, sem squash) |
 | Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N-concluida` e enviá-la |
 
 Nunca usar `push --force` em `main` nem reescrever commit já enviado.
@@ -169,7 +169,7 @@ Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase
 ## 5. Fechamento de fase
 
 1. Critérios "Pronto quando" de ARQUITETURA, seção 12, conferidos um a um.
-2. Testes e CI verdes, sem teste desligado.
+2. Testes locais e CI do pull request verdes, sem teste desligado. O CI roda só aqui (FERRAMENTAL, seção 8).
 3. Da fase 3 em diante, `near bench` sem regressão.
 4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
 5. Commit de fechamento, push e pull request para `main`.

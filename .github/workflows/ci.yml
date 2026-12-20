@@ -1,10 +1,14 @@
 name: ci
 
+# Runs once per phase, on the pull request to main, and on demand (gh workflow run ci --ref <branch>). Each step
+# of a phase is proved locally (docs/PLANO.md, section 1); pushes to the phase branch are backups and run nothing.
+# Merging adds no new code, so pushes to main run nothing either.
 on:
-  push:
-    branches: [main, "fase-*"]
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -27,8 +31,7 @@ jobs:
           - { name: linux-gcc, os: ubuntu-26.04, preset: dev }
           - { name: linux-clang, os: ubuntu-26.04, preset: clang }
           - { name: windows-asan, os: windows-2022, preset: asan }
-          - { name: linux-asan, os: ubuntu-26.04, preset: asan }
-          - { name: linux-ubsan, os: ubuntu-26.04, preset: ubsan }
+          - { name: linux-asan-ubsan, os: ubuntu-26.04, preset: asan } # on Linux, asan includes UBSan
           - { name: linux-tsan, os: ubuntu-26.04, preset: tsan }
           - { name: windows-ship, os: windows-2022, preset: ship }
     env:

@@ -40,22 +40,9 @@
     {
       "name": "asan",
       "inherits": "dev",
-      "displayName": "AddressSanitizer: invalid memory access and leaks",
+      "displayName": "AddressSanitizer: invalid memory access and leaks; on Linux also UndefinedBehaviorSanitizer",
       "cacheVariables": {
         "NEAR_SANITIZER": "address"
-      }
-    },
-    {
-      "name": "ubsan",
-      "inherits": "dev",
-      "displayName": "UndefinedBehaviorSanitizer (Linux)",
-      "condition": {
-        "type": "notEquals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Windows"
-      },
-      "cacheVariables": {
-        "NEAR_SANITIZER": "undefined"
       }
     },
     {
@@ -97,15 +84,6 @@
     {
       "name": "asan",
       "configurePreset": "asan"
-    },
-    {
-      "name": "ubsan",
-      "configurePreset": "ubsan",
-      "condition": {
-        "type": "notEquals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Windows"
-      }
     },
     {
       "name": "tsan",

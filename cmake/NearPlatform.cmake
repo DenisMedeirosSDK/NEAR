@@ -1,6 +1,6 @@
 # Included before project(): choices the toolchain needs to know early.
 
-set(NEAR_SANITIZER "" CACHE STRING "address, thread, undefined or empty")
+set(NEAR_SANITIZER "" CACHE STRING "address (with undefined on Linux), thread, undefined or empty")
 set(NEAR_COMPILER "" CACHE STRING "clang or empty for the platform default")
 
 # Explicit on Windows: with LLVM in PATH, CMake silently prefers clang over MSVC.

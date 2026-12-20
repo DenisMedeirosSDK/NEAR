@@ -30,23 +30,34 @@ if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
         /arch:AVX2 /fp:precise
         $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>
         # Clang may fuse a*b+c, which changes results; the simulation must not depend on that.
-        $<$<CXX_COMPILER_ID:Clang>:/clang:-ffp-contract=off>)
+        $<$<CXX_COMPILER_ID:Clang>:/clang:-ffp-contract=off>
+        # Catches locally what GCC's -Wshadow rejects in CI, such as a constructor parameter named like a member.
+        $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>)
     target_compile_definitions(near_options INTERFACE
         NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(near_options INTERFACE
-        -Wall -Wextra -Wshadow -Werror -march=x86-64-v3 -ffp-contract=off)
+        -Wall -Wextra -Wshadow -Werror -march=x86-64-v3 -ffp-contract=off
+        $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>)
 endif()
 
 if(NEAR_SANITIZER)
-    string(TOUPPER "${NEAR_SANITIZER}" _near_sanitizer)
-    target_compile_definitions(near_options INTERFACE NR_SANITIZER_${_near_sanitizer}=1)
+    set(_near_sanitizers ${NEAR_SANITIZER})
+    if(NOT MSVC AND NEAR_SANITIZER STREQUAL "address")
+        # UBSan costs little next to ASan and they combine, so on Linux one build (and one CI job) runs both.
+        list(APPEND _near_sanitizers undefined)
+    endif()
+    foreach(_near_sanitizer IN LISTS _near_sanitizers)
+        string(TOUPPER "${_near_sanitizer}" _near_upper)
+        target_compile_definitions(near_options INTERFACE NR_SANITIZER_${_near_upper}=1)
+    endforeach()
+    list(JOIN _near_sanitizers "," _near_flag)
     if(MSVC)
-        target_compile_options(near_options INTERFACE /fsanitize=${NEAR_SANITIZER})
+        target_compile_options(near_options INTERFACE /fsanitize=${_near_flag})
     else()
         target_compile_options(near_options INTERFACE
-            -fsanitize=${NEAR_SANITIZER} -fno-omit-frame-pointer -fno-sanitize-recover=all)
-        target_link_options(near_options INTERFACE -fsanitize=${NEAR_SANITIZER})
+            -fsanitize=${_near_flag} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+        target_link_options(near_options INTERFACE -fsanitize=${_near_flag})
     endif()
 endif()
 

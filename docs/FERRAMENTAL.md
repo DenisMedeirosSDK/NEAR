@@ -93,9 +93,9 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 | --- | --- | --- |
 | `dev` | Dia a dia, padrão | Otimizado (`/O2`) com asserts, símbolos e Tracy sob demanda |
 | `debug` | Depuração passo a passo | Sem otimização. Usa a CRT de release, como todos os presets, para que cada dependência seja compilada uma só vez |
-| `asan` | Memória | AddressSanitizer, com dependências também instrumentadas (triplet `-asan`) |
-| `clang` | Segunda opinião | clang-cl no Windows, Clang no Linux |
-| `tsan`, `ubsan` | Corridas e comportamento indefinido | Só Linux (CI), sempre com Clang |
+| `asan` | Memória | AddressSanitizer, com dependências também instrumentadas (triplet `-asan`). No Linux inclui o UndefinedBehaviorSanitizer: os dois combinam e cabem num só build |
+| `clang` | Segunda opinião | clang-cl no Windows, Clang no Linux. Liga `-Wshadow-all`, que pega localmente o que o `-Wshadow` do GCC recusa no CI |
+| `tsan` | Corridas | Só Linux (CI), sempre com Clang |
 | `ship` | Distribuição | LTO, sem asserts e sem ferramentas |
 
 Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Headers de terceiros entram como `SYSTEM`. O alvo de CPU é **x86-64-v3** (AVX2 e FMA), o mesmo que o Jolt assume por padrão.
@@ -218,13 +218,19 @@ Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.
 
 ## 8. CI
 
-GitHub Actions, a cada push:
+GitHub Actions, **uma vez por fase**: no pull request para `main` e quando disparado à mão (`gh workflow run ci --ref <branch>`). Os pushes de etapa no branch da fase são cópia de segurança e não disparam nada, nem o merge no `main`, que não traz código novo. Mudanças só em `docs/` ou em `.md` também não disparam. Antes era a cada push: na fase 1 foram 12 execuções de cerca de 33 minutos de runner cada.
 
-1. Windows MSVC `dev`: build, testes e `near check`.
-2. Linux Clang com ASan e UBSan: build e testes.
-3. Linux Clang com TSan: testes de simulação e jobs.
-4. Linux GCC: build.
-5. Cozinha dos assets e compilação dos shaders.
+Cada etapa se prova na máquina local (PLANO, seção 1). O que só o CI pega, o Linux, fica para o pull request; o preset `clang` local com `-Wshadow-all` cobre a diferença que já apareceu.
+
+Jobs:
+
+1. Windows: MSVC `dev`, `asan` e `ship`.
+2. Linux: GCC `dev`, Clang `clang`, Clang `asan` (com UBSan) e Clang `tsan`.
+3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
+4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
+5. A partir da fase 2: compilação dos shaders. A partir da fase 4: cozinha dos assets.
+
+O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam.
 
 Os runners padrão não têm GPU. Testes de imagem rodam em Vulkan por software (lavapipe), com referências próprias, ou na máquina local. Medição de desempenho só vale na máquina de referência.
 
