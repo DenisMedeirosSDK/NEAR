@@ -39,7 +39,7 @@ THIRD_PARTY = {
     "tracy/": {"engine/core"},
     "xxhash.h": {"engine/core"},
     "glm/": {"engine/core"},
-    "nlohmann/": {"engine/data"},
+    "nlohmann/": set(),  # engine/data/json.h is the JSON library
     "entt/": {"engine/sim", "engine/physics", "engine/net", "game", "tests"},
     "doctest/": {"tests"},
 }

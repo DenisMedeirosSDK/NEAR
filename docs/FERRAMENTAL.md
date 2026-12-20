@@ -23,7 +23,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | Hash / mapa rápido | xxHash / unordered-dense | 0.8.4 / 5.4.0 | 0 |
 | Física | **Jolt Physics** | 5.7.0 | 1 |
 | ECS | EnTT | 4.0.0 | 1 |
-| JSON | nlohmann/json | 3.12.0 | 1 |
+| JSON | Próprio (`engine/data/json.h`) | – | 1 |
 | Janela e input | SDL3 | 3.4.22 | 2 |
 | Vulkan | volk, VMA, vk-bootstrap | 1.4.363 / 3.5.0 / 1.4.363 | 2 |
 | Validation layers | vulkan-validationlayers | 1.4.363 | 2 |
@@ -53,6 +53,7 @@ Animação começa com skinning próprio de glTF. Se faltar mistura e compressã
 | glaze | Muito rápido, mas testa apenas com MSVC 14.50 ou mais novo, e o JSON não roda no runtime final |
 | Conan, FetchContent | Um só gerenciador de dependências |
 | YAML | JSON já atende |
+| nlohmann/json | Não guarda linha e coluna de cada valor (só a posição em bytes, com `JSON_DIAGNOSTIC_POSITIONS`) e escreve `float` como `double` (0.1 vira 0.10000000149011612). Como o header não pode sair de `engine/data`, seria preciso converter para um tipo próprio de qualquer jeito. O parser próprio tem cerca de 400 linhas e testes |
 | GameNetworkingSockets | Criptografia e travessia de NAT são para internet. Na rede local, ENet basta |
 | FMOD, Wwise | Licença comercial e projeto em formato fechado, menos acessível à IA |
 | Box2D, Tiled, LDtk, SDL_ttf | O projeto é só 3D |
@@ -120,7 +121,7 @@ O ciclo da IA é limitado por compilar e testar, então isto é requisito. Meta:
 - ccache quando instalado, e `lld-link` em todos os presets menos `asan` e `ship`.
 - Medido na fase 0: recompilar um `.cpp` leva de 1,5 a 2,2 s; um header incluído em quase tudo, 6 s; `near test` sem mudanças, 2,8 s.
 - PCH por módulo, só com `std` estável. Nada de PCH global.
-- Headers do Vulkan, Jolt, SDL, nlohmann e spdlog **só em `.cpp`** ou em header interno do módulo.
+- Headers do Vulkan, Jolt, SDL e spdlog **só em `.cpp`** ou em header interno do módulo.
 - Forward declaration por padrão; templates pesados instanciados em um único `.cpp`.
 
 ---

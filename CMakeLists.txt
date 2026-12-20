@@ -10,4 +10,5 @@ include(NearModule)
 enable_testing()
 
 add_subdirectory(engine/core)
+add_subdirectory(engine/data)
 add_subdirectory(tests)

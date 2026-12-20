@@ -208,7 +208,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
 - Só se grava o que difere do padrão ou do prefab.
-- A escrita é **canônica** (ordem de chaves, indentação e casas decimais fixas) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
+- A escrita é **canônica** (campos na ordem da declaração, indentação de 2 espaços, números na forma exata mais curta: `0.1`, nunca `0.10000000149011612`) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
 - `version` permite migração automática.
 
 ---
