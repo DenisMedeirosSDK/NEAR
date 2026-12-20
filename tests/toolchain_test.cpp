@@ -1,10 +1,8 @@
 // Proves that every supported compiler accepts the C++23 features the project allows.
 #include <doctest/doctest.h>
 
-#include <array>
 #include <expected>
 #include <format>
-#include <mdspan>
 #include <print>
 #include <string>
 
@@ -35,10 +33,6 @@ TEST_CASE("toolchain: C++23 subset works") {
     Counter counter;
     counter.add(2).add(3);
     CHECK(counter.value == 5);
-
-    std::array<int, 6> cells{0, 1, 2, 3, 4, 5};
-    const std::mdspan grid(cells.data(), 2, 3);
-    CHECK(grid[1, 2] == 5);
 
     std::println("toolchain: __cplusplus = {}", __cplusplus);
 }

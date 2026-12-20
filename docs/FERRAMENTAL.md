@@ -80,7 +80,7 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 
 - **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
 - **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
-- **`<flat_map>` não existe no 14.44.** Testados e aprovados em MSVC, MSVC com ASan e clang-cl: `<expected>`, `<print>`, `<mdspan>` e *deducing this*.
+- **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
 
 ---
 

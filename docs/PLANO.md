@@ -94,7 +94,7 @@ Resultado: um clone limpo compila e testa em Windows e Linux com poucos comandos
 | [ ] | **0.10** Presets `asan`, `clang`, `ubsan`, `tsan` e `ship`; `near check` com formatação, clang-tidy e regra de camadas; tudo no CI | Cada sanitizer acusa um erro proposital; `check` recusa uma dependência proibida | `build: adiciona sanitizers e near check` |
 | [ ] | **0.11** Fechamento: medir tempos de build, atualizar o estado nos documentos | Clone limpo em outra pasta passa. Incremental abaixo de 5 s e testes abaixo de 10 s, ou desvio registrado | `docs: conclui a fase 0` |
 
-**Risco a checar na 0.5:** as versões de GCC e Clang do runner precisam aceitar o mesmo C++23 que o MSVC 14.44. `<mdspan>` e `<print>` são os mais prováveis de faltar. Se faltarem, instale um compilador mais novo no CI ou retire o recurso da lista permitida.
+**Resolvido na 0.5:** o GCC 15 do runner não tem `<mdspan>`, que saiu da lista de recursos permitidos. Os demais funcionam.
 
 ### Fase 1: Simulação
 
