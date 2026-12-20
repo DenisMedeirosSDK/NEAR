@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 0. **Próxima etapa:** 0.7.
+**Fase atual:** 0. **Próxima etapa:** 0.8.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -88,7 +88,7 @@ Resultado: um clone limpo compila e testa em Windows e Linux com poucos comandos
 | [x] | **0.4** CMake, presets `dev` e `debug`, vcpkg fixado, triplets, doctest; `near setup`, `build` e `test` | Um teste trivial passa; um teste quebrado de propósito gera código de saída diferente de zero | `build: adiciona CMake, presets e vcpkg` |
 | [x] | **0.5** CI com Windows MSVC, Linux Clang e Linux GCC, com cache do vcpkg | Os três verdes no GitHub | `ci: compila e testa em Windows e Linux` |
 | [x] | **0.6** `core`: `NR_ASSERT`, log em texto e JSONL, `Error` com `std::expected` | Assert encerra com código de erro e sem abrir diálogo | `feat(core): adiciona log, assert e erros` |
-| [ ] | **0.7** `core`: matemática, ids, hash, tempo e arquivos | Testes de convenção: mão direita, reverse-Z, ordem do quatérnio | `feat(core): adiciona matemática, ids e arquivos` |
+| [x] | **0.7** `core`: matemática, ids, hash, tempo e arquivos | Testes de convenção: mão direita, reverse-Z, ordem do quatérnio | `feat(core): adiciona matemática, ids e arquivos` |
 | [ ] | **0.8** `core`: arenas e contador de alocações | Teste detecta uma alocação proposital | `feat(core): adiciona arenas e contador de alocações` |
 | [ ] | **0.9** `core`: jobs com enkiTS e zonas do Tracy | `parallel_for` dá o mesmo resultado com 1 e N threads | `feat(core): adiciona job system e Tracy` |
 | [ ] | **0.10** Presets `asan`, `clang`, `ubsan`, `tsan` e `ship`; `near check` com formatação, clang-tidy e regra de camadas; tudo no CI | Cada sanitizer acusa um erro proposital; `check` recusa uma dependência proibida | `build: adiciona sanitizers e near check` |

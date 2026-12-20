@@ -4,7 +4,10 @@ add_executable(near_tests
     main.cpp
     toolchain_test.cpp
     core/error_test.cpp
+    core/file_test.cpp
+    core/id_hash_test.cpp
     core/log_test.cpp
+    core/math_test.cpp
     support/death.cpp
     support/temp_dir.cpp
 )
