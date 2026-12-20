@@ -48,8 +48,10 @@ jobs:
         run: python tools/near.py doctor
       - name: Build and test
         run: python tools/near.py test --preset ${{ matrix.preset }}
-      - name: Simulate the sandbox scene
-        run: python tools/near.py sim sandbox --preset ${{ matrix.preset }}
+      - name: Simulate the sandbox scene and verify its replay
+        run: |
+          python tools/near.py sim sandbox --bots 2 --record .near/out/ci.replay --preset ${{ matrix.preset }}
+          python tools/near.py replay .near/out/ci.replay --verify --preset ${{ matrix.preset }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

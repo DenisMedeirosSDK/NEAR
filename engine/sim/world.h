@@ -6,6 +6,7 @@
 #include "data/json.h"
 #include "sim/component_table.h"
 #include "sim/components.h"
+#include "sim/input.h"
 #include "sim/rng.h"
 
 #include <entt/entity/registry.hpp>
@@ -47,6 +48,8 @@ public:
     Rng rng;
     // Ticks simulated so far. The state after loading is tick 0.
     uint64_t tick = 0;
+    // Set by begin_tick; the only way players reach the simulation.
+    PlayerCommands players;
 
     const ComponentTable& components() const { return components_; }
 
@@ -92,6 +95,9 @@ private:
     std::vector<PendingSpawn> pending_spawn_;
     uint64_t spawn_count_ = 0;
 };
+
+// Starts a tick: advances the counter and installs the commands. Slots without a command get a neutral one.
+void begin_tick(World& world, std::span<const SlotCommand> commands);
 
 uint64_t hash_snapshot(const Snapshot& snapshot);
 uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section);

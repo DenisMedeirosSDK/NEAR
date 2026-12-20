@@ -32,7 +32,8 @@ def run_headless(preset: str, arguments: list[str], log_name: str, timeout: floa
     if not built.ok:
         return built, ""
     log = new_log(log_name)
-    result = run([str(headless_exe(preset)), *arguments], env=env, log=log, timeout=timeout)
+    # From the repository root, so the scene paths written into replays are relative to it.
+    result = run([str(headless_exe(preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
     if result.timed_out:
         return Result(False, f"near_headless timed out after {result.seconds:.0f} s", log=log), result.output
     if not result.ok:
@@ -41,13 +42,42 @@ def run_headless(preset: str, arguments: list[str], log_name: str, timeout: floa
     return None, result.output
 
 
+def _last_line(output: str) -> str:
+    lines = [line for line in output.strip().splitlines() if line.strip()]
+    return lines[-1] if lines else "no output"
+
+
 def sim(args) -> Result:
     scene = resolve_scene(args.scene)
     dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "sim" / f"{scene.stem}.json"
-    arguments = ["--scene", str(scene), "--ticks", str(args.ticks), "--seed", str(args.seed), "--dump", str(dump)]
+    arguments = ["--scene", rel(scene), "--ticks", str(args.ticks), "--seed", str(args.seed), "--dump", str(dump),
+                 "--bots", str(args.bots)]
+    details = [f"dump: {rel(dump)}"]
+    if args.record:
+        record = Path(args.record).resolve()
+        arguments += ["--record", str(record)]
+        details.append(f"replay: {rel(record)}")
     failure, output = run_headless(args.preset, arguments, "sim", args.timeout)
     if failure:
         return failure
-    summary = output.strip().splitlines()[-1] if output.strip() else "no output"
-    return Result(True, f"{rel(scene)}: {summary}", [f"dump: {rel(dump)}"],
+    return Result(True, f"{rel(scene)}: {_last_line(output)}", details,
                   {"scene": rel(scene), "dump": rel(dump), "ticks": args.ticks})
+
+
+def replay(args) -> Result:
+    path = Path(args.file).resolve()
+    if not path.is_file():
+        raise NearError(f"replay '{args.file}' not found")
+    dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "replay" / f"{path.stem}.json"
+    arguments = ["--replay", str(path), "--dump", str(dump)]
+    if args.verify:
+        arguments.append("--verify")
+    if args.ticks is not None:
+        arguments += ["--ticks", str(args.ticks)]
+    failure, output = run_headless(args.preset, arguments, "replay", args.timeout)
+    if failure:
+        if args.verify and "diverged at tick" in output:
+            failure.details.append("to see what differs: run the replay with --ticks N on both versions, "
+                                   "then near diff-state on the two dumps")
+        return failure
+    return Result(True, f"{rel(path)}: {_last_line(output)}", [f"dump: {rel(dump)}"], {"dump": rel(dump)})

@@ -68,8 +68,9 @@ bool same(const Value& a, const Value& b);
 std::string_view describe(Type type);
 
 // Strict RFC 8259: no comments, no trailing commas, no duplicate keys. `source` names the file in errors:
-// "scenes/arena.json:12:5: expected ',' or '}' after a member".
-Result<Value> parse(std::string_view text, std::string_view source);
+// "scenes/arena.json:12:5: expected ',' or '}' after a member". `first_line` numbers the text when it is one
+// line of a larger file (JSONL).
+Result<Value> parse(std::string_view text, std::string_view source, uint32_t first_line = 1);
 
 enum class Style : uint8_t {
     // Two spaces, one member per line, short arrays of scalars on one line, newline at the end. The format

@@ -104,9 +104,9 @@ TEST_CASE("scene: errors name the file, the line and what is accepted") {
     auto unknown =
         nr::load_scene_text(world, R"({"version": 1, "entities": {"a": {"helth": {}}}})", "s.json");
     REQUIRE_FALSE(unknown);
-    CHECK(unknown.error().to_string() ==
-          "s.json:1:35: unknown component 'helth'; accepted: transform, mover, lifetime, spawner\n"
-          "  in entity 'a'");
+    CHECK(unknown.error().to_string() == "s.json:1:35: unknown component 'helth'; accepted: transform, "
+                                         "mover, lifetime, spawner, player_controlled\n"
+                                         "  in entity 'a'");
 
     nr::World other(game::make_component_table());
     auto version = nr::load_scene_text(other, R"({"version": 2, "entities": {}})", "s.json");

@@ -18,6 +18,22 @@
       "mover": {
         "velocity": [1, 0, 0]
       }
+    },
+    "player_0": {
+      "transform": {
+        "position": [0, 0, 4]
+      },
+      "player_controlled": {
+        "slot": 0
+      }
+    },
+    "player_1": {
+      "transform": {
+        "position": [4, 0, 4]
+      },
+      "player_controlled": {
+        "slot": 1
+      }
     }
   }
 }

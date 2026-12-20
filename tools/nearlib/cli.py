@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import build, check, sim
+from . import build, check, diff, sim
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -46,9 +46,26 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ticks", type=int, default=600, help="60 per second (default 600)")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--dump", help="JSON with the final state (default .near/out/sim/<scene>.json)")
+    p.add_argument("--bots", type=int, default=0, help="scripted players in slots 0..K-1")
+    p.add_argument("--record", help="write a replay with the commands and hashes of every tick")
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=sim.sim)
+
+    p = commands.add_parser("replay", parents=[common], help="play a replay; --verify compares every tick's hash")
+    p.add_argument("file")
+    p.add_argument("--verify", action="store_true", help="stop at the first tick whose state hash differs")
+    p.add_argument("--ticks", type=int, help="stop after N ticks")
+    p.add_argument("--dump", help="JSON with the final state (default .near/out/replay/<replay>.json)")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300)
+    p.set_defaults(run=sim.replay)
+
+    p = commands.add_parser("diff-state", parents=[common], help="show what differs between two state dumps")
+    p.add_argument("a")
+    p.add_argument("b")
+    p.add_argument("--max", type=int, default=40, help="differences to print (default 40)")
+    p.set_defaults(run=diff.diff_state)
     return parser
 
 

@@ -4,11 +4,13 @@
 
 #include "core/assert.h"
 #include "core/file.h"
+#include "core/hash.h"
 #include "core/log.h"
 #include "core/time.h"
 #include "data/json.h"
 #include "game/sim/components.h"
 #include "game/sim/tick.h"
+#include "sim/replay.h"
 #include "sim/scene.h"
 #include "sim/world.h"
 
@@ -27,16 +29,24 @@ constexpr int kUsageError = 2;
 
 struct Options {
     std::string scene;
-    uint64_t ticks = 600;
-    uint64_t seed = 1;
+    std::optional<uint64_t> ticks;
+    std::optional<uint64_t> seed;
     std::string dump;
+    uint64_t bots = 0;
+    std::string record;
+    std::string replay;
+    bool verify = false;
 };
 
-constexpr std::string_view kUsage = R"(usage: near_headless --scene FILE [--ticks N] [--seed S] [--dump FILE]
-  --scene FILE   scene to load (JSON)
-  --ticks N      ticks to simulate, 60 per second (default 600)
-  --seed S       seed of the World's RNG (default 1)
-  --dump FILE    write the final state as JSON)";
+constexpr std::string_view kUsage = R"(usage: near_headless (--scene FILE | --replay FILE) [options]
+  --scene FILE    scene to load (JSON)
+  --ticks N       ticks to simulate, 60 per second (default 600, or the whole replay)
+  --seed S        seed of the World's RNG (default 1, or the replay's)
+  --dump FILE     write the final state as JSON
+  --bots K        scripted players in slots 0..K-1 (not with --replay)
+  --record FILE   write a replay: commands and state hashes of every tick
+  --replay FILE   play the commands of a replay, on its scene and seed
+  --verify        with --replay, compare every tick's hash and stop at the first difference)";
 
 std::optional<uint64_t> parse_number(std::string_view text) {
     uint64_t value = 0;
@@ -51,8 +61,11 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string_view arg = args[i];
-        const bool has_value = i + 1 < args.size();
-        if (!has_value) {
+        if (arg == "--verify") {
+            options.verify = true;
+            continue;
+        }
+        if (i + 1 >= args.size()) {
             std::println(stderr, "error: {} needs a value\n{}", arg, kUsage);
             return std::nullopt;
         }
@@ -61,57 +74,132 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.scene = value;
         } else if (arg == "--dump") {
             options.dump = value;
-        } else if (arg == "--ticks" || arg == "--seed") {
+        } else if (arg == "--record") {
+            options.record = value;
+        } else if (arg == "--replay") {
+            options.replay = value;
+        } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
                 std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
                 return std::nullopt;
             }
-            (arg == "--ticks" ? options.ticks : options.seed) = *number;
+            if (arg == "--ticks") {
+                options.ticks = number;
+            } else if (arg == "--seed") {
+                options.seed = number;
+            } else {
+                options.bots = *number;
+            }
         } else {
             std::println(stderr, "error: unknown option '{}'\n{}", arg, kUsage);
             return std::nullopt;
         }
     }
-    if (options.scene.empty()) {
-        std::println(stderr, "error: --scene is required\n{}", kUsage);
+    if (options.scene.empty() == options.replay.empty()) {
+        std::println(stderr, "error: give either --scene or --replay\n{}", kUsage);
+        return std::nullopt;
+    }
+    if (options.bots > nr::kMaxPlayers || (options.bots > 0 && !options.replay.empty())) {
+        std::println(stderr, "error: --bots takes 0..{} and cannot be used with --replay", nr::kMaxPlayers);
+        return std::nullopt;
+    }
+    if (options.verify && options.replay.empty()) {
+        std::println(stderr, "error: --verify needs --replay");
         return std::nullopt;
     }
     return options;
 }
 
+template <class T>
+bool report(const nr::Result<T>& result) {
+    if (!result) {
+        std::println(stderr, "error: {}", result.error().to_string());
+    }
+    return static_cast<bool>(result);
+}
+
 int run(const Options& options) {
-    nr::Result<std::string> text = nr::read_text(nr::path_from_utf8(options.scene));
-    if (!text) {
-        std::println(stderr, "error: {}", text.error().to_string());
+    nr::Replay played;
+    std::string scene_path = options.scene;
+    if (!options.replay.empty()) {
+        nr::Result<std::string> text = nr::read_text(nr::path_from_utf8(options.replay));
+        if (!report(text)) {
+            return 1;
+        }
+        nr::Result<nr::Replay> replay = nr::read_replay(*text, options.replay);
+        if (!report(replay)) {
+            return 1;
+        }
+        played = std::move(*replay);
+        scene_path = played.scene;
+    }
+    nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(scene_path));
+    if (!report(scene)) {
         return 1;
     }
-    nr::World world(game::make_component_table(), options.seed);
-    if (nr::Result<void> loaded = nr::load_scene_text(world, *text, options.scene); !loaded) {
-        std::println(stderr, "error: {}", loaded.error().to_string());
-        return 1;
-    }
-
-    const nr::Stopwatch watch;
-    for (uint64_t i = 0; i < options.ticks; ++i) {
-        game::tick(world);
-    }
-    const double milliseconds = watch.milliseconds();
-
-    if (!options.dump.empty()) {
-        const std::string dump = nr::json::write(nr::dump_world(world));
-        if (nr::Result<void> written = nr::write_text_atomic(nr::path_from_utf8(options.dump), dump);
-            !written) {
-            std::println(stderr, "error: {}", written.error().to_string());
+    const uint64_t scene_hash = nr::hash_string(*scene);
+    if (!options.replay.empty() && scene_hash != played.scene_hash) {
+        std::println(stderr, "{}: {} changed since the replay was recorded; record it again",
+                     options.verify ? "error" : "warning", scene_path);
+        if (options.verify) {
             return 1;
         }
     }
+
+    const uint64_t seed = options.seed.value_or(options.replay.empty() ? 1 : played.seed);
+    nr::World world(game::make_component_table(), seed);
+    if (!report(nr::load_scene_text(world, *scene, scene_path))) {
+        return 1;
+    }
+
+    const uint64_t ticks = options.ticks.value_or(options.replay.empty() ? 600 : played.ticks.size());
+    nr::Replay recorded{scene_path, scene_hash, seed, {}};
+    nr::Snapshot scratch;
+    std::vector<nr::SlotCommand> commands;
+    const nr::Stopwatch watch;
+    for (uint64_t i = 0; i < ticks; ++i) {
+        commands.clear();
+        const nr::ReplayTick* expected = nullptr;
+        if (!options.replay.empty()) {
+            if (i >= played.ticks.size()) {
+                break;
+            }
+            expected = &played.ticks[i];
+            commands = expected->commands;
+        }
+        for (uint64_t bot = 0; bot < options.bots; ++bot) {
+            const auto slot = static_cast<uint8_t>(bot);
+            commands.push_back({slot, nr::scripted_command(slot, world.tick + 1)});
+        }
+        game::tick(world, commands);
+        if (options.verify || !options.record.empty()) {
+            nr::ReplayTick captured = nr::capture_tick(world, commands, scratch);
+            if (options.verify) {
+                if (const auto divergence = nr::compare(*expected, captured)) {
+                    std::println(stderr, "error: {}", divergence->describe());
+                    return 1;
+                }
+            }
+            recorded.ticks.push_back(std::move(captured));
+        }
+    }
+    const double milliseconds = watch.milliseconds();
+
+    if (!options.record.empty() &&
+        !report(nr::write_text_atomic(nr::path_from_utf8(options.record), nr::write_replay(recorded)))) {
+        return 1;
+    }
+    if (!options.dump.empty() && !report(nr::write_text_atomic(nr::path_from_utf8(options.dump),
+                                                               nr::json::write(nr::dump_world(world))))) {
+        return 1;
+    }
     const auto entities = world.registry.view<nr::Name>().size();
-    nr::Snapshot snapshot;
-    world.save(snapshot);
-    std::println("tick {}, {} entities, hash {:016x}, {:.4f} ms per tick", world.tick, entities,
-                 nr::hash_snapshot(snapshot),
-                 options.ticks == 0 ? 0.0 : milliseconds / static_cast<double>(options.ticks));
+    world.save(scratch);
+    std::println("tick {}, {} entities, hash {:016x}, {:.4f} ms per tick{}", world.tick, entities,
+                 nr::hash_snapshot(scratch),
+                 world.tick == 0 ? 0.0 : milliseconds / static_cast<double>(world.tick),
+                 options.verify ? ", every hash matches the replay" : "");
     return 0;
 }
 

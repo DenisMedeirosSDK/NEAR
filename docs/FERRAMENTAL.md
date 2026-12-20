@@ -139,10 +139,10 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `check [--fix] [--no-tidy]` | Formatação, clang-tidy e camadas. **Existe**; a validação de `assets/` vem na fase 1 |
 | `cook` | Cozinha os assets alterados |
 | `run [cena]` | Abre o jogo |
-| `sim <cena> --ticks N [--replay R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. **Existe** com `--ticks`, `--seed` e `--dump`; o resto chega nas etapas 1.4 e 1.5 |
+| `sim <cena> --ticks N [--bots K] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay. **Existe**; `--dump-events` chega na etapa 1.5 |
 | `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
-| `replay <arquivo> [--verify]` | Reexecuta e confere os hashes |
-| `diff-state A B` | Mostra quais componentes divergiram e em que tick |
+| `replay <arquivo> [--verify]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
+| `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
 | `mv A B` | Move asset e corrige referências |
 

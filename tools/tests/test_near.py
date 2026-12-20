@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import build, check, cli, common, doctor, toolchain  # noqa: E402
+from nearlib import build, check, cli, common, diff, doctor, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -79,6 +79,19 @@ class ErrorParsingTest(unittest.TestCase):
 
     def test_warnings_are_not_errors(self):
         self.assertEqual(build.parse_errors("a.cpp(1): warning C4100: unused"), [])
+
+
+class DiffStateTest(unittest.TestCase):
+    def test_reports_fields_entities_and_components(self):
+        a = {"tick": 5, "entities": {"crate": {"transform": {"position": [0, 1, 0], "scale": [1, 1, 1]}},
+                                     "gone": {"mover": {}}}}
+        b = {"tick": 5, "entities": {"crate": {"transform": {"position": [0, 2, 0], "scale": [1, 1, 1]},
+                                               "mover": {"velocity": [1, 0, 0]}}}}
+        lines, components = diff.compare(a, b)
+        self.assertEqual(lines, ["crate.transform.position: [0, 1, 0] -> [0, 2, 0]", "crate.mover: only in B",
+                                 "gone: only in A"])
+        self.assertEqual(components, {"transform", "mover"})
+        self.assertEqual(diff.compare(a, a), ([], set()))
 
 
 class LayerTest(unittest.TestCase):

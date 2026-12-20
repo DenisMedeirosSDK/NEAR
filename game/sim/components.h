@@ -28,6 +28,13 @@ struct Spawner {
 };
 NR_REFLECT(Spawner, interval, speed, lifetime)
 
+// Walks by the commands of one player slot: move_y forward, move_x right, relative to the command's yaw.
+struct PlayerControlled {
+    uint8_t slot = 0;
+    float speed = 4.f; // meters per second
+};
+NR_REFLECT(PlayerControlled, slot, speed)
+
 // The single list of components the game knows, engine ones included, in the order of dumps and snapshots.
 nr::ComponentTable make_component_table();
 

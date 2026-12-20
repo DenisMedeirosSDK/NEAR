@@ -57,6 +57,17 @@ void World::flush() {
     }
 }
 
+void begin_tick(World& world, std::span<const SlotCommand> commands) {
+    world.tick += 1;
+    world.players.previous = world.players.current;
+    world.players.current = {};
+    for (const SlotCommand& command : commands) {
+        NR_ASSERT(command.slot < kMaxPlayers, "player slot {} is out of 0..{}", command.slot,
+                  kMaxPlayers - 1);
+        world.players.current[command.slot] = command.command;
+    }
+}
+
 Result<void> read_components(World& world, Entity entity, const json::Value& components,
                              const data::ReadContext& context) {
     if (!components.is(json::Type::Object)) {

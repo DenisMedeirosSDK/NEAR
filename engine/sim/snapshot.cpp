@@ -11,7 +11,7 @@ namespace nr {
 namespace {
 
 constexpr uint32_t kMagic = 0x4E534E52; // "RNSN"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 
 // Layout of the whole table, so a snapshot from another build is refused instead of misread.
 uint64_t schema_hash(const ComponentTable& table) {
@@ -46,6 +46,14 @@ void World::save(Snapshot& out) const {
         writer.pod(rng.increment);
         writer.pod(spawn_count_);
     });
+    section("players", [&] {
+        for (const PlayerCommand& command : players.current) {
+            data::save(writer, command);
+        }
+        for (const PlayerCommand& command : players.previous) {
+            data::save(writer, command);
+        }
+    });
     // Every identifier ever made, live ones first, then the free list with its versions: restoring it makes
     // the next created entity the same as in the original.
     section("entities", [&] {
@@ -76,6 +84,13 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     const auto rng_state = reader.pod<uint64_t>();
     const auto rng_increment = reader.pod<uint64_t>();
     const auto spawn_count = reader.pod<uint64_t>();
+    PlayerCommands saved_players;
+    for (PlayerCommand& command : saved_players.current) {
+        data::load(reader, command);
+    }
+    for (PlayerCommand& command : saved_players.previous) {
+        data::load(reader, command);
+    }
 
     registry.clear();
     auto& entities = registry.storage<Entity>();
@@ -116,6 +131,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     rng.state = rng_state;
     rng.increment = rng_increment;
     spawn_count_ = spawn_count;
+    players = saved_players;
     for (const auto [entity, name] : registry.view<Name>().each()) {
         names_.emplace(name.value, entity);
     }

@@ -139,9 +139,10 @@ constexpr int kMaxDepth = 200;
 
 class Parser {
 public:
-    Parser(std::string_view text, std::string_view source)
+    Parser(std::string_view text, std::string_view source, uint32_t first_line)
         : text_(text)
-        , source_(source) {}
+        , source_(source)
+        , line_(first_line) {}
 
     Result<Value> run() {
         if (text_.starts_with("\xEF\xBB\xBF")) {
@@ -622,8 +623,8 @@ void write_value(std::string& out, const Value& value, Style style, int indent) 
 
 } // namespace
 
-Result<Value> parse(std::string_view text, std::string_view source) {
-    return Parser(text, source).run();
+Result<Value> parse(std::string_view text, std::string_view source, uint32_t first_line) {
+    return Parser(text, source, first_line).run();
 }
 
 std::string write(const Value& value, Style style) {

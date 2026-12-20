@@ -8,6 +8,7 @@ nr::ComponentTable make_component_table() {
     table.add<Mover>();
     table.add<Lifetime>();
     table.add<Spawner>();
+    table.add<PlayerControlled>();
     return table;
 }
 
