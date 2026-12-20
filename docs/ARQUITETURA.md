@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-20):** projeto em fase de documentação. Nada do que está descrito aqui foi implementado ainda. A seção 12 traz a ordem de construção.
+**Estado (2026-12-20):** fase 0 concluída: build, CI e `engine/core`. O restante deste documento ainda é projeto. A seção 12 traz a ordem de construção.
 
 ---
 

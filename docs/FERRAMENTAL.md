@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-20):** stack escolhida, nada instalado no repositório ainda. A CLI `near` e os presets descritos aqui são a especificação da fase 0, não ferramentas existentes.
+**Estado (2026-12-20):** fase 0 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test` e `check` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
 
 ---
 
@@ -91,10 +91,10 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 | Preset | Uso | Detalhes |
 | --- | --- | --- |
 | `dev` | Dia a dia, padrão | Otimizado (`/O2`) com asserts, símbolos e Tracy sob demanda |
-| `debug` | Depuração passo a passo | Sem otimização |
-| `asan` | Memória | AddressSanitizer |
+| `debug` | Depuração passo a passo | Sem otimização. Usa a CRT de release, como todos os presets, para que cada dependência seja compilada uma só vez |
+| `asan` | Memória | AddressSanitizer, com dependências também instrumentadas (triplet `-asan`) |
 | `clang` | Segunda opinião | clang-cl no Windows, Clang no Linux |
-| `tsan`, `ubsan` | Corridas e comportamento indefinido | Só Linux, no CI |
+| `tsan`, `ubsan` | Corridas e comportamento indefinido | Só Linux (CI), sempre com Clang |
 | `ship` | Distribuição | LTO, sem asserts e sem ferramentas |
 
 Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Headers de terceiros entram como `SYSTEM`. O alvo de CPU é **x86-64-v3** (AVX2 e FMA), o mesmo que o Jolt assume por padrão.
@@ -117,7 +117,8 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 
 O ciclo da IA é limitado por compilar e testar, então isto é requisito. Meta: **build incremental de um `.cpp` abaixo de 5 s e `near test` abaixo de 10 s.**
 
-- ccache, e `lld-link` no preset `dev`.
+- ccache quando instalado, e `lld-link` em todos os presets menos `asan` e `ship`.
+- Medido na fase 0: recompilar um `.cpp` leva de 1,5 a 2,2 s; um header incluído em quase tudo, 6 s; `near test` sem mudanças, 2,8 s.
 - PCH por módulo, só com `std` estável. Nada de PCH global.
 - Headers do Vulkan, Jolt, SDL, nlohmann e spdlog **só em `.cpp`** ou em header interno do módulo.
 - Forward declaration por padrão; templates pesados instanciados em um único `.cpp`.
@@ -130,11 +131,11 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 
 | Comando | Faz |
 | --- | --- |
-| `doctor` | Confere compilador, GPU e dependências, e diz como corrigir |
-| `setup` | Baixa o vcpkg fixado e configura os presets |
-| `build [--preset P]` | Compila e mostra só os erros, agrupados |
-| `test [filtro]` | Roda os testes |
-| `check` | Formatação, clang-tidy, validação de `assets/` e das camadas |
+| `doctor` | Confere compilador, GPU e dependências, e diz como corrigir. **Existe** |
+| `setup` | Baixa o vcpkg fixado e configura os presets. **Existe** |
+| `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
+| `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
+| `check [--fix] [--no-tidy]` | Formatação, clang-tidy e camadas. **Existe**; a validação de `assets/` vem na fase 1 |
 | `cook` | Cozinha os assets alterados |
 | `run [cena]` | Abre o jogo |
 | `sim <cena> --ticks N [--replay R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos |
@@ -187,7 +188,7 @@ Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de im
 | --- | --- | --- |
 | Validation layers, com sync validation | Erros de Vulkan; ligadas em `debug`, `dev` e testes. Um erro derruba o teste | Sim, texto |
 | ASan, UBSan, TSan | Memória, UB e corridas | Sim, texto |
-| Tracy | Tempo de CPU e GPU, memória e locks | Sim: `tracy-capture` e `tracy-csvexport` (feature `cli-tools`) |
+| Tracy | Tempo de CPU e GPU, memória e locks. Desligado até `nr::profiler::start()`, e só em localhost | Sim: `tracy-capture` e `tracy-csvexport` (feature `cli-tools`, a adicionar quando for usada) |
 | Debug renderer do Jolt | Ver colisores e contatos em `near shot --physics` | Sim, imagem |
 | RenderDoc | Inspecionar um frame | Parcial: captura por API, análise sobretudo humana |
 | Nsight Graphics | Desempenho fino da GPU | Humano. Confirme antes se a versão ainda suporta a série 10 |

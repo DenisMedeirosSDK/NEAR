@@ -2,7 +2,7 @@
 
 Engine 3D em C++23 feita para que IAs desenvolvam jogos alterando código e arquivos de texto. A engine (`engine/`) e o jogo (`game/`) ficam no mesmo repositório e compilam juntos. Stack: Vulkan 1.3, Jolt Physics, EnTT, SDL3, Slang. Multiplayer local é requisito: até 4 jogadores na mesma tela, e depois rede local.
 
-**Estado atual:** só documentação. Não há código, CLI nem build. A próxima etapa é a fase 0 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
+**Estado atual:** fase 0 concluída. Existem o build (CMake, presets e vcpkg), o módulo `engine/core` (log, assert, erros, matemática, ids, arquivos, arenas, jobs e Tracy), os testes e o CI. Ainda não há simulação, janela nem render. A próxima é a fase 1 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
 
 ## Leitura obrigatória
 
@@ -39,7 +39,7 @@ Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a
 
 1. Ache o código real com busca. Não presuma que algo existe porque a documentação o descreve.
 2. Faça a menor mudança completa, incluindo os usos afetados.
-3. Verifique: `build`, `test`, `sim` com dump, `shot` (e olhe a imagem), `check`. Os comandos são de `python tools/near.py` e estão especificados em FERRAMENTAL, seção 4. **Enquanto não existirem**, use CMake e CTest direto e diga o que não pôde verificar.
+3. Verifique com `python tools/near.py`: `build`, `test` e `check` já existem; `sim` com dump e `shot` (olhe a imagem) chegam nas fases 1 e 2. Veja FERRAMENTAL, seção 4. Antes do commit, rode `test` nos presets `dev` e `clang`; mudanças em memória ou threads pedem também `asan`.
 4. Bug corrigido deixa um teste que falhava antes.
 5. Otimização traz número antes e depois.
 6. Ao concluir uma etapa do plano, marque-a e faça **um commit**, seguindo PLANO, seção 1. Nunca com build ou teste quebrado. O merge em `main` é do usuário.
