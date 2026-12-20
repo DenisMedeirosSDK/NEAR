@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import toolchain
@@ -18,7 +19,7 @@ MAX_ERRORS = 20
 # Path, position and message as printed by MSVC, clang-cl, gcc and clang.
 _DIAGNOSTIC = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^\s:(][^:(]*?)(?:\((?P<l1>\d+)(?:,(?P<c1>\d+))?\)|:(?P<l2>\d+):(?P<c2>\d+))"
-    r"\s*:\s*(?P<kind>(?:fatal )?error)(?: (?P<code>[A-Z]+\d+))?\s*:\s*(?P<msg>.+)$")
+    r"\s*:\s*(?P<kind>(?:fatal )?error|warning)(?: (?P<code>[A-Z]+\d+))?\s*:\s*(?P<msg>.+)$")
 _LINKER = re.compile(r"(error LNK\d+|undefined reference|undefined symbol|multiple definition|duplicate symbol|"
                      r"unresolved external|ld\.lld: error|lld-link: error|ld returned)")
 
@@ -78,15 +79,19 @@ def _require(result: ProcessResult, what: str, log: Path) -> None:
 def parse_errors(output: str) -> list[str]:
     """Distinct compiler and linker errors, in order of appearance."""
     found: dict[str, None] = {}
+    # MSVC reports a warning promoted to error as C2220 and only then the warning itself, which is the real cause.
+    promoted = " C2220" in output
     for line in output.splitlines():
         match = _DIAGNOSTIC.match(line.strip())
+        if match and (match["code"] == "C2220" or (match["kind"] == "warning" and not promoted)):
+            continue
         if match:
             path = Path(match["file"])
             if not path.is_absolute():
                 path = (ROOT / ".near" / "build" / "x" / path)  # ninja prints paths relative to the build dir
             line_no = match["l1"] or match["l2"]
             code = f" {match['code']}" if match["code"] else ""
-            found.setdefault(f"{rel(path)}:{line_no}: error{code}: {match['msg'].strip()}")
+            found.setdefault(f"{rel(path)}:{line_no}: {match['kind']}{code}: {match['msg'].strip()}")
         elif _LINKER.search(line):
             found.setdefault(line.strip())
     return list(found)
@@ -148,6 +153,11 @@ def _summarize_doctest(output: str) -> list[str]:
     return [b.strip() for b in blocks if "ERROR" in b]
 
 
+def _run_cli_tests() -> ProcessResult:
+    return run([sys.executable, "-m", "unittest", "discover", "-s", str(ROOT / "tools" / "tests")],
+               env=dict(os.environ), log=new_log("test-cli"), timeout=120)
+
+
 def test(args) -> Result:
     env = environment()
     built = build_preset(args.preset, env)
@@ -158,7 +168,10 @@ def test(args) -> Result:
     cmd = [str(exe), "--no-colors"]
     if args.filter:
         cmd.append(f"--test-case=*{args.filter}*")
-    result = run(cmd, env=env, log=log, timeout=args.timeout)
+    with ThreadPoolExecutor() as pool:
+        tools = None if args.filter else pool.submit(_run_cli_tests)
+        result = run(cmd, env=env, log=log, timeout=args.timeout)
+        tools = tools and tools.result()
     counts = re.search(r"test cases:\s*(\d+)\s*\|\s*(\d+) passed\s*\|\s*(\d+) failed", result.output)
     ran = int(counts[1]) if counts else 0
     details = _summarize_doctest(result.output)
@@ -171,13 +184,9 @@ def test(args) -> Result:
     if ran == 0:
         # A typo in the filter must not look like success.
         return Result(False, f"no test matches '{args.filter}'", log=log)
-    seconds = result.seconds
-    if not args.filter:
-        tools = run([sys.executable, "-m", "unittest", "discover", "-s", str(ROOT / "tools" / "tests")],
-                    env=dict(os.environ), log=log, timeout=120)
-        if not tools.ok:
-            return Result(False, "tests of the near CLI failed", tools.output.strip().splitlines()[-30:], log=log)
-        seconds += tools.seconds
+    if tools and not tools.ok:
+        return Result(False, "tests of the near CLI failed", tools.output.strip().splitlines()[-30:], log=log)
+    seconds = max(result.seconds, tools.seconds if tools else 0)
     return Result(True, f"tests ({args.preset}): {ran} passed in {seconds:.1f} s",
                   data={"ran": ran, "seconds": round(seconds, 2)}, log=log)
 

@@ -61,7 +61,7 @@ class ErrorParsingTest(unittest.TestCase):
 
     def test_compilers(self):
         self.check(r"D:\x\a.cpp(12): error C2065: 'y': undeclared identifier", "a.cpp:12: error C2065: 'y'")
-        self.check(r"D:\x\a.cpp(12,3): fatal error C1083: cannot open", "a.cpp:12: error C1083")
+        self.check(r"D:\x\a.cpp(12,3): fatal error C1083: cannot open", "a.cpp:12: fatal error C1083")
         self.check(r"D:\x\a.cpp(12,3): error: unknown type", "a.cpp:12: error: unknown type")
         self.check("/x/a.cpp:12:3: error: unknown type", "a.cpp:12: error: unknown type")
 
@@ -69,6 +69,13 @@ class ErrorParsingTest(unittest.TestCase):
         self.check("a.obj : error LNK2019: unresolved external symbol f", "LNK2019")
         self.check("lld-link: error: undefined symbol: f", "undefined symbol: f")
         self.check("a.cpp:(.text+0x5): undefined reference to `f()'", "undefined reference")
+
+    def test_warning_promoted_to_error_shows_the_cause(self):
+        output = ("a.cpp(3): error C2220: the following warning is treated as an error\n"
+                  "a.cpp(3): warning C4100: 'x': unreferenced parameter\n")
+        errors = build.parse_errors(output)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("a.cpp:3: warning C4100", errors[0])
 
     def test_warnings_are_not_errors(self):
         self.assertEqual(build.parse_errors("a.cpp(1): warning C4100: unused"), [])
