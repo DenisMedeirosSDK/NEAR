@@ -49,7 +49,7 @@ Se a etapa ficou grande, divida em commits menores que compilem e passem nos tes
 | A partir da 0.5 | Push depois de cada commit, porque só o CI prova que funciona em Linux |
 | CI vermelho | Consertar antes de começar a próxima etapa |
 | Fim da fase | Pull request para `main`; quando todo o CI estiver verde, merge no GitHub (merge commit, sem squash) |
-| Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N` e enviá-la |
+| Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N-concluida` e enviá-la |
 
 Nunca usar `push --force` em `main` nem reescrever commit já enviado.
 
@@ -173,7 +173,7 @@ Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase
 3. Da fase 3 em diante, `near bench` sem regressão.
 4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
 5. Commit de fechamento, push e pull request para `main`.
-6. Com o CI do pull request verde, merge no GitHub; depois, `main` local atualizado e tag `fase-N` criada e enviada. Só então criar o branch da fase seguinte, a partir desse `main`.
+6. Com o CI do pull request verde, merge no GitHub; depois, `main` local atualizado e tag `fase-N-concluida` criada e enviada (não `fase-N`, que é o nome do branch e deixaria os comandos do git ambíguos). Só então criar o branch da fase seguinte, a partir desse `main`.
 
 O usuário autorizou o merge automático ao fim de cada fase (2026-12-20). Se o CI não estiver verde ou houver conflito, não force: conserte no branch da fase ou pergunte.
 
