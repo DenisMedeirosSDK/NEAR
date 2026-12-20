@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import build, cli, common, doctor, toolchain  # noqa: E402
+from nearlib import build, check, cli, common, doctor, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -79,6 +79,29 @@ class ErrorParsingTest(unittest.TestCase):
 
     def test_warnings_are_not_errors(self):
         self.assertEqual(build.parse_errors("a.cpp(1): warning C4100: unused"), [])
+
+
+class LayerTest(unittest.TestCase):
+    def test_simulation_may_not_include_presentation(self):
+        problems = check.layer_problems("engine/sim/world.cpp", '#include "render/view.h"\n')
+        self.assertEqual(len(problems), 1)
+        self.assertIn("engine/sim/world.cpp:1: engine/sim may not include \"render/view.h\"", problems[0])
+
+    def test_third_party_stays_in_its_module(self):
+        text = '#include "core/log.h"\n#include <Jolt/Jolt.h>\n'
+        self.assertEqual(check.layer_problems("engine/physics/body.cpp", text), [])
+        problems = check.layer_problems("game/sim/player.cpp", text)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("player.cpp:2: <Jolt/Jolt.h> may only be included in engine/physics", problems[0])
+
+    def test_unknown_module_must_be_declared(self):
+        problems = check.layer_problems("engine/magic/thing.cpp", "")
+        self.assertIn("not in tools/nearlib/layers.py", problems[0])
+
+    def test_determinism_rules(self):
+        self.assertTrue(check.layer_problems("engine/sim/ai.cpp", "int x = rand();\n"))
+        self.assertTrue(check.layer_problems("game/sim/loot.cpp", "std::mt19937 gen;\n"))
+        self.assertEqual(check.layer_problems("engine/sim/ai.cpp", "int x = brand();\n"), [])
 
 
 if __name__ == "__main__":

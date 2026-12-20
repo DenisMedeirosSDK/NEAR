@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 0. **Próxima etapa:** 0.10.
+**Fase atual:** 0. **Próxima etapa:** 0.11.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -91,7 +91,7 @@ Resultado: um clone limpo compila e testa em Windows e Linux com poucos comandos
 | [x] | **0.7** `core`: matemática, ids, hash, tempo e arquivos | Testes de convenção: mão direita, reverse-Z, ordem do quatérnio | `feat(core): adiciona matemática, ids e arquivos` |
 | [x] | **0.8** `core`: arenas e contador de alocações | Teste detecta uma alocação proposital | `feat(core): adiciona arenas e contador de alocações` |
 | [x] | **0.9** `core`: jobs com enkiTS e zonas do Tracy | `parallel_for` dá o mesmo resultado com 1 e N threads | `feat(core): adiciona job system e Tracy` |
-| [ ] | **0.10** Presets `asan`, `clang`, `ubsan`, `tsan` e `ship`; `near check` com formatação, clang-tidy e regra de camadas; tudo no CI | Cada sanitizer acusa um erro proposital; `check` recusa uma dependência proibida | `build: adiciona sanitizers e near check` |
+| [x] | **0.10** Presets `asan`, `clang`, `ubsan`, `tsan` e `ship`; `near check` com formatação, clang-tidy e regra de camadas; tudo no CI | Cada sanitizer acusa um erro proposital; `check` recusa uma dependência proibida | `build: adiciona sanitizers e near check` |
 | [ ] | **0.11** Fechamento: medir tempos de build, atualizar o estado nos documentos | Clone limpo em outra pasta passa. Incremental abaixo de 5 s e testes abaixo de 10 s, ou desvio registrado | `docs: conclui a fase 0` |
 
 **Resolvido na 0.5:** o GCC 15 do runner não tem `<mdspan>`, que saiu da lista de recursos permitidos. Os demais funcionam.

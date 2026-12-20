@@ -4,12 +4,12 @@
 #include <source_location>
 #include <string>
 
-// NR_ASSERT(condition, "format {}", args...) checks for bugs: things that can only happen if the code is wrong.
-// Expected failures, such as a missing file, use nr::Result instead.
+// NR_ASSERT(condition, "format {}", args...) checks for bugs: things that can only happen if the code is
+// wrong. Expected failures, such as a missing file, use nr::Result instead.
 //
 // On failure it logs the condition, the message and the call stack, then ends the process with
-// kAssertExitCode, without opening any dialog. Compiled out of the ship preset, so the condition must not have
-// side effects.
+// kAssertExitCode, without opening any dialog. Compiled out of the ship preset, so the condition must not
+// have side effects.
 
 namespace nr {
 
@@ -31,5 +31,8 @@ void disable_crash_dialogs();
         }                                                                                                    \
     } while (false)
 #else
-#define NR_ASSERT(condition, ...) static_cast<void>(sizeof(!(condition)))
+// Unevaluated, but the condition and the arguments still count as used, so ship builds have no unused
+// warnings.
+#define NR_ASSERT(condition, ...)                                                                            \
+    static_cast<void>(sizeof(!(condition))), static_cast<void>(sizeof(::std::format(__VA_ARGS__)))
 #endif

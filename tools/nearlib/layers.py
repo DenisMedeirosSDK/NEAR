@@ -1,0 +1,56 @@
+"""Module dependency rules from docs/ARQUITETURA.md, section 2.2. Change both together."""
+
+# Engine module -> engine modules it may include. The simulation side never reaches presentation.
+ENGINE = {
+    "core": set(),
+    "data": {"core"},
+    "platform": {"core"},
+    "rhi": {"core", "platform"},
+    "sim": {"core", "data"},
+    "assets": {"core", "data"},
+    "physics": {"core", "data", "sim"},
+    "net": {"core", "data", "sim"},
+    "render": {"core", "data", "assets", "rhi", "platform"},
+    "audio": {"core", "data", "assets", "platform"},
+    "ui": {"core", "data", "assets", "render", "platform"},
+}
+
+SIMULATION_SIDE = {"core", "data", "sim", "physics", "net", "assets"}
+
+# Folder (relative to the repository) -> engine modules it may include.
+OTHER = {
+    "game/sim": SIMULATION_SIDE,
+    "game/present": set(ENGINE),
+    "apps": set(ENGINE),
+    "tests": set(ENGINE),
+}
+
+# Third-party include prefix -> folders allowed to include it directly.
+THIRD_PARTY = {
+    "Jolt/": {"engine/physics"},
+    "vulkan/": {"engine/rhi", "engine/render"},
+    "volk.h": {"engine/rhi"},
+    "vk_mem_alloc.h": {"engine/rhi"},
+    "VkBootstrap.h": {"engine/rhi"},
+    "SDL3/": {"engine/platform", "apps"},
+    "spdlog/": {"engine/core"},
+    "fmt/": set(),  # use std::format
+    "TaskScheduler.h": {"engine/core"},
+    "tracy/": {"engine/core"},
+    "xxhash.h": {"engine/core"},
+    "glm/": {"engine/core"},
+    "nlohmann/": {"engine/data"},
+    "entt/": {"engine/sim", "engine/physics", "engine/net", "game", "tests"},
+    "doctest/": {"tests"},
+}
+
+# Calls that break determinism or the logging rules (engine and game only).
+BANNED = {
+    r"\bstd::rand\b|(?<![\w:])rand\s*\(": "use the World's RNG; rand() differs between platforms",
+    r"std::random_device|std::mt19937|std::\w+_distribution": "use the World's RNG; std distributions differ "
+                                                               "between standard libraries",
+    r"\bprintf\s*\(|std::cout|std::cerr": "use nr::log",
+    r"#\s*pragma\s+once\b.*\n(?:.*\n)*?\s*using\s+namespace\s": "no using namespace in headers",
+}
+
+BANNED_EXEMPT = {"engine/core/log.cpp", "engine/core/assert.cpp"}

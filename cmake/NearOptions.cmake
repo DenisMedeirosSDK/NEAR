@@ -39,6 +39,8 @@ else()
 endif()
 
 if(NEAR_SANITIZER)
+    string(TOUPPER "${NEAR_SANITIZER}" _near_sanitizer)
+    target_compile_definitions(near_options INTERFACE NR_SANITIZER_${_near_sanitizer}=1)
     if(MSVC)
         target_compile_options(near_options INTERFACE /fsanitize=${NEAR_SANITIZER})
     else()

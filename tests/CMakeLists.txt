@@ -10,6 +10,7 @@ add_executable(near_tests
     core/log_test.cpp
     core/math_test.cpp
     core/memory_test.cpp
+    core/sanitizer_test.cpp
     support/death.cpp
     support/temp_dir.cpp
 )

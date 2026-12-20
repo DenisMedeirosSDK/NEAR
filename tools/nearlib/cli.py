@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import build
+from . import build, check
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -34,6 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=build.test)
+
+    p = commands.add_parser("check", parents=[common], help="formatting, clang-tidy and architecture rules")
+    p.add_argument("--fix", action="store_true", help="apply clang-format instead of only reporting")
+    p.add_argument("--no-format", action="store_true")
+    p.add_argument("--no-tidy", action="store_true", help="skip clang-tidy, the slowest part")
+    p.set_defaults(run=check.check)
     return parser
 
 

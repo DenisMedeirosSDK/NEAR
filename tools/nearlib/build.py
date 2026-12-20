@@ -26,7 +26,16 @@ _LINKER = re.compile(r"(error LNK\d+|undefined reference|undefined symbol|multip
 
 def preset_names() -> list[str]:
     presets = json.loads((ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
-    return [p["name"] for p in presets["configurePresets"] if not p.get("hidden")]
+    host = "Windows" if IS_WINDOWS else "Linux"
+
+    def available(preset: dict) -> bool:
+        condition = preset.get("condition")
+        if not condition:
+            return True
+        equal = condition["lhs"].replace("${hostSystemName}", host) == condition["rhs"]
+        return equal if condition["type"] == "equals" else not equal
+
+    return [p["name"] for p in presets["configurePresets"] if not p.get("hidden") and available(p)]
 
 
 def build_dir(preset: str) -> Path:

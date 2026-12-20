@@ -11,7 +11,9 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
+#include <thread>
 
 #ifndef _WIN32
 #include <sys/wait.h>
@@ -37,8 +39,30 @@ void arena_overflow() {
     arena.allocate(100, 1);
 }
 
+// Each sanitizer must catch a planted bug; volatile keeps the optimizer from removing it.
+void heap_overflow() {
+    volatile int index = 10;
+    int* values = new int[10];
+    values[index] = 1;
+    delete[] values;
+}
+
+void signed_overflow() {
+    volatile int value = std::numeric_limits<int>::max();
+    value = value + 1;
+}
+
+void data_race() {
+    int shared = 0;
+    std::thread other([&] { shared = 1; });
+    shared = 2;
+    other.join();
+    std::printf("%d\n", shared);
+}
+
 const std::map<std::string_view, void (*)()> kCases = {
-    {"assert_with_queued_log", assert_with_queued_log},
+    {"heap_overflow", heap_overflow},   {"signed_overflow", signed_overflow},
+    {"data_race", data_race},           {"assert_with_queued_log", assert_with_queued_log},
     {"arena_overflow", arena_overflow},
 };
 

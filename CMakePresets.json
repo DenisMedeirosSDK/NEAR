@@ -1,6 +1,10 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "base",
@@ -13,24 +17,108 @@
       "name": "dev",
       "inherits": "base",
       "displayName": "Optimized, with asserts and symbols. Default for daily work",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
     },
     {
       "name": "debug",
       "inherits": "base",
       "displayName": "No optimization, for stepping through code",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     },
     {
       "name": "clang",
       "inherits": "dev",
       "displayName": "Second opinion: clang-cl on Windows, clang on Linux",
-      "cacheVariables": { "NEAR_COMPILER": "clang" }
+      "cacheVariables": {
+        "NEAR_COMPILER": "clang"
+      }
+    },
+    {
+      "name": "asan",
+      "inherits": "dev",
+      "displayName": "AddressSanitizer: invalid memory access and leaks",
+      "cacheVariables": {
+        "NEAR_SANITIZER": "address"
+      }
+    },
+    {
+      "name": "ubsan",
+      "inherits": "dev",
+      "displayName": "UndefinedBehaviorSanitizer (Linux)",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "NEAR_SANITIZER": "undefined"
+      }
+    },
+    {
+      "name": "tsan",
+      "inherits": "dev",
+      "displayName": "ThreadSanitizer: data races (Linux)",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "NEAR_SANITIZER": "thread"
+      }
+    },
+    {
+      "name": "ship",
+      "inherits": "base",
+      "displayName": "Distribution: LTO, no asserts, no tools",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "ON"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "dev", "configurePreset": "dev" },
-    { "name": "debug", "configurePreset": "debug" },
-    { "name": "clang", "configurePreset": "clang" }
+    {
+      "name": "dev",
+      "configurePreset": "dev"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "clang",
+      "configurePreset": "clang"
+    },
+    {
+      "name": "asan",
+      "configurePreset": "asan"
+    },
+    {
+      "name": "ubsan",
+      "configurePreset": "ubsan",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "ship",
+      "configurePreset": "ship"
+    }
   ]
 }
