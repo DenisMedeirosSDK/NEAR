@@ -2,14 +2,19 @@
 
 #include "core/assert.h"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
 namespace nr {
 
-World::World(ComponentTable components, uint64_t seed)
+World::World(Schema schema, uint64_t seed)
     : rng(seed)
-    , components_(std::move(components)) {}
+    , schema_(std::move(schema)) {
+    for (const EventType& type : schema_.events.types()) {
+        type.create(registry);
+    }
+}
 
 Entity World::create(std::string name) {
     NR_ASSERT(!name.empty(), "entities need a name");
@@ -25,8 +30,43 @@ Entity World::find(std::string_view name) const {
     return it == names_.end() ? kNoEntity : it->second;
 }
 
-const std::string& World::name_of(Entity entity) const {
-    return registry.get<Name>(entity).value;
+std::string_view World::name_of(Entity entity) const {
+    if (registry.valid(entity)) {
+        if (const auto* name = registry.try_get<Name>(entity)) {
+            return name->value;
+        }
+    }
+    const auto dead = std::ranges::find(destroyed_last_tick_, entity, &std::pair<Entity, std::string>::first);
+    return dead != destroyed_last_tick_.end() ? std::string_view(dead->second) : std::string_view();
+}
+
+std::string_view World::name_of_handle(uint32_t handle) const {
+    return name_of(Entity{handle});
+}
+
+std::optional<uint32_t> World::find_handle(std::string_view name) const {
+    const Entity entity = find(name);
+    return entity == kNoEntity ? std::nullopt : std::optional(entt::to_integral(entity));
+}
+
+void World::clear_events() {
+    for (const EventType& type : schema_.events.types()) {
+        type.clear(registry);
+    }
+    event_sequence_ = 0;
+}
+
+void World::begin_tick(std::span<const SlotCommand> commands) {
+    tick += 1;
+    players.previous = players.current;
+    players.current = {};
+    for (const SlotCommand& command : commands) {
+        NR_ASSERT(command.slot < kMaxPlayers, "player slot {} is out of 0..{}", command.slot,
+                  kMaxPlayers - 1);
+        players.current[command.slot] = command.command;
+    }
+    clear_events();
+    destroyed_last_tick_.clear();
 }
 
 void World::destroy_later(Entity entity) {
@@ -40,7 +80,9 @@ void World::spawn_later(std::string_view prefix, json::Value components) {
 void World::flush() {
     for (const Entity entity : pending_destroy_) {
         if (registry.valid(entity)) { // destroyed twice in the same tick is fine
-            names_.erase(registry.get<Name>(entity).value);
+            std::string name = registry.get<Name>(entity).value;
+            names_.erase(name);
+            destroyed_last_tick_.emplace_back(entity, std::move(name));
             registry.destroy(entity);
         }
     }
@@ -51,20 +93,9 @@ void World::flush() {
     spawns.swap(pending_spawn_);
     for (PendingSpawn& spawn : spawns) {
         const Entity entity = create(std::format("{}_{}", spawn.prefix, spawn_count_++));
-        const Result<void> read = read_components(*this, entity, spawn.components, {"spawn_later"});
+        const Result<void> read = read_components(*this, entity, spawn.components, {"spawn_later", this});
         NR_ASSERT(read, "spawn of '{}' has invalid components: {}", spawn.prefix,
                   read ? std::string() : read.error().to_string());
-    }
-}
-
-void begin_tick(World& world, std::span<const SlotCommand> commands) {
-    world.tick += 1;
-    world.players.previous = world.players.current;
-    world.players.current = {};
-    for (const SlotCommand& command : commands) {
-        NR_ASSERT(command.slot < kMaxPlayers, "player slot {} is out of 0..{}", command.slot,
-                  kMaxPlayers - 1);
-        world.players.current[command.slot] = command.command;
     }
 }
 
@@ -85,6 +116,26 @@ Result<void> read_components(World& world, Entity entity, const json::Value& com
         }
     }
     return {};
+}
+
+std::string write_events(const World& world) {
+    std::vector<EventLine> lines;
+    const data::WriteContext context{&world};
+    for (const EventType& type : world.event_types().types()) {
+        type.collect(world.registry, context, type.name, lines);
+    }
+    std::ranges::sort(lines, {}, &EventLine::sequence);
+    std::string text;
+    for (EventLine& line : lines) {
+        json::Value object = json::Value::object();
+        object.add("tick", json::Value::from_int(static_cast<int64_t>(world.tick)));
+        object.add("seq", json::Value::from_int(line.sequence));
+        object.add("type", json::Value::from_string(std::string(line.type)));
+        object.add("data", std::move(line.data));
+        text += json::write(object, json::Style::Compact);
+        text += '\n';
+    }
+    return text;
 }
 
 } // namespace nr

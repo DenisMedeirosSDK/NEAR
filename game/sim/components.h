@@ -2,7 +2,7 @@
 
 #include "core/math.h"
 #include "data/reflect.h"
-#include "sim/component_table.h"
+#include "sim/components.h"
 
 #include <cstdint>
 
@@ -35,7 +35,10 @@ struct PlayerControlled {
 };
 NR_REFLECT(PlayerControlled, slot, speed)
 
-// The single list of components the game knows, engine ones included, in the order of dumps and snapshots.
-nr::ComponentTable make_component_table();
+// Counts the actions (button 1) of a player; fed by the PlayerAction event.
+struct Score {
+    int32_t actions = 0;
+};
+NR_REFLECT(Score, actions)
 
 } // namespace game

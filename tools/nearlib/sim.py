@@ -57,6 +57,10 @@ def sim(args) -> Result:
         record = Path(args.record).resolve()
         arguments += ["--record", str(record)]
         details.append(f"replay: {rel(record)}")
+    if args.dump_events:
+        events = Path(args.dump_events).resolve()
+        arguments += ["--dump-events", str(events)]
+        details.append(f"events: {rel(events)}")
     failure, output = run_headless(args.preset, arguments, "sim", args.timeout)
     if failure:
         return failure

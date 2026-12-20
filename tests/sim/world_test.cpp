@@ -1,5 +1,6 @@
 #include "data/json.h"
 #include "game/sim/components.h"
+#include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "sim/rng.h"
 #include "sim/scene.h"
@@ -8,6 +9,7 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <ostream> // doctest prints std::string_view with operator<<
 #include <string>
 
 namespace {
@@ -27,7 +29,7 @@ constexpr std::string_view kScene = R"({
 })";
 
 std::string run_scene(uint64_t ticks, uint64_t seed = 1) {
-    nr::World world(game::make_component_table(), seed);
+    nr::World world(game::make_schema(), seed);
     REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
     for (uint64_t i = 0; i < ticks; ++i) {
         game::tick(world);
@@ -57,10 +59,10 @@ TEST_CASE("rng: ranges stay inside their bounds") {
 }
 
 TEST_CASE("world: destruction and spawning wait for flush") {
-    nr::World world(game::make_component_table());
+    nr::World world(game::make_schema());
     const nr::Entity crate = world.create("crate");
     CHECK(world.find("crate") == crate);
-    CHECK(world.name_of(crate) == "crate");
+    CHECK(world.name_of(crate) == std::string_view("crate"));
 
     world.destroy_later(crate);
     world.destroy_later(crate); // twice in a tick is harmless
@@ -87,7 +89,7 @@ TEST_CASE("world: the same scene, seed and ticks give the same state") {
 }
 
 TEST_CASE("world: movers move at their velocity and expire") {
-    nr::World world(game::make_component_table());
+    nr::World world(game::make_schema());
     REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
     for (int i = 0; i < 60; ++i) {
         game::tick(world);
@@ -100,15 +102,15 @@ TEST_CASE("world: movers move at their velocity and expire") {
 }
 
 TEST_CASE("scene: errors name the file, the line and what is accepted") {
-    nr::World world(game::make_component_table());
+    nr::World world(game::make_schema());
     auto unknown =
         nr::load_scene_text(world, R"({"version": 1, "entities": {"a": {"helth": {}}}})", "s.json");
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().to_string() == "s.json:1:35: unknown component 'helth'; accepted: transform, "
-                                         "mover, lifetime, spawner, player_controlled\n"
+                                         "mover, lifetime, spawner, player_controlled, score\n"
                                          "  in entity 'a'");
 
-    nr::World other(game::make_component_table());
+    nr::World other(game::make_schema());
     auto version = nr::load_scene_text(other, R"({"version": 2, "entities": {}})", "s.json");
     REQUIRE_FALSE(version);
     CHECK(version.error().message == "s.json:1:13: scene needs \"version\": 1");

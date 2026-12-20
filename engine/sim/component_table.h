@@ -54,7 +54,8 @@ void load_pool(entt::registry& registry, data::BinaryReader& in) {
 struct ComponentType {
     std::string name; // key in files: Transform -> "transform", RigidBody -> "rigid_body"
     bool (*has)(const entt::registry& registry, Entity entity) = nullptr;
-    json::Value (*write)(const entt::registry& registry, Entity entity) = nullptr;
+    json::Value (*write)(const entt::registry& registry, Entity entity,
+                         const data::WriteContext& context) = nullptr;
     // On top of the current value when the entity already has the component (prefab, then scene overrides).
     Result<void> (*read)(entt::registry& registry, Entity entity, const json::Value& json,
                          const data::ReadContext& context) = nullptr;
@@ -72,8 +73,8 @@ public:
         ComponentType type;
         type.name = reflect::snake_case(reflect::info<T>().name);
         type.has = [](const entt::registry& registry, Entity entity) { return registry.all_of<T>(entity); };
-        type.write = [](const entt::registry& registry, Entity entity) {
-            return data::write(registry.get<T>(entity));
+        type.write = [](const entt::registry& registry, Entity entity, const data::WriteContext& context) {
+            return data::write(registry.get<T>(entity), nullptr, context);
         };
         type.read = [](entt::registry& registry, Entity entity, const json::Value& json,
                        const data::ReadContext& context) -> Result<void> {

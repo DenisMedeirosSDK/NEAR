@@ -3,9 +3,11 @@
 // All simulation state lives here (docs/ARQUITETURA.md, section 4.1): entities, tick, RNG and, as the next
 // steps arrive, events and physics. Nothing of the simulation is global, so two Worlds can share a process.
 
+#include "core/assert.h"
 #include "data/json.h"
 #include "sim/component_table.h"
 #include "sim/components.h"
+#include "sim/events.h"
 #include "sim/input.h"
 #include "sim/rng.h"
 
@@ -14,10 +16,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace nr {
@@ -37,9 +41,18 @@ struct Snapshot {
 
 inline constexpr float kTickSeconds = 1.f / static_cast<float>(kTickRate);
 
-class World {
+// Everything a game declares: its components and its events, in the order dumps and snapshots follow.
+struct Schema {
+    ComponentTable components;
+    EventTable events;
+};
+
+class World final : public data::EntityNames {
 public:
-    explicit World(ComponentTable components, uint64_t seed = 1);
+    explicit World(Schema schema, uint64_t seed = 1);
+    ~World() = default;
+    World(World&&) = delete;
+    World& operator=(World&&) = delete;
     World(const World&) = delete;
     World& operator=(const World&) = delete;
 
@@ -51,13 +64,26 @@ public:
     // Set by begin_tick; the only way players reach the simulation.
     PlayerCommands players;
 
-    const ComponentTable& components() const { return components_; }
+    const ComponentTable& components() const { return schema_.components; }
+
+    const EventTable& event_types() const { return schema_.events; }
 
     // Immediately, outside a tick (loading). The name must be new.
     Entity create(std::string name);
     // kNoEntity when there is none.
     Entity find(std::string_view name) const;
-    const std::string& name_of(Entity entity) const;
+    // Also answers for entities destroyed in the last tick, so events about them can still name them.
+    std::string_view name_of(Entity entity) const;
+
+    std::string_view name_of_handle(uint32_t handle) const override;
+    std::optional<uint32_t> find_handle(std::string_view name) const override;
+
+    // Starts a tick: advances the counter, installs the commands (slots without one get a neutral command)
+    // and empties the event queues.
+    void begin_tick(std::span<const SlotCommand> commands);
+
+    // Order of the next event of this tick.
+    uint32_t next_event_sequence() { return event_sequence_++; }
 
     // Applied by flush(), in the order requested: destructions first, then spawns.
     void destroy_later(Entity entity);
@@ -88,7 +114,11 @@ private:
         json::Value components;
     };
 
-    ComponentTable components_;
+    void clear_events();
+
+    Schema schema_;
+    uint32_t event_sequence_ = 0;
+    std::vector<std::pair<Entity, std::string>> destroyed_last_tick_;
     // Lookup only, never iterated, so its order cannot leak into the simulation.
     std::unordered_map<std::string, Entity, StringHash, std::equal_to<>> names_;
     std::vector<Entity> pending_destroy_;
@@ -96,8 +126,26 @@ private:
     uint64_t spawn_count_ = 0;
 };
 
-// Starts a tick: advances the counter and installs the commands. Slots without a command get a neutral one.
-void begin_tick(World& world, std::span<const SlotCommand> commands);
+template <reflect::Reflected T>
+void emit(World& world, const T& event) {
+    auto* queue = world.registry.ctx().find<EventQueue<T>>();
+    NR_ASSERT(queue != nullptr, "event {} is not in the game's event table (game/sim/schema.cpp)",
+              reflect::info<T>().name);
+    queue->items.push_back({world.next_event_sequence(), event});
+}
+
+// Events of type T from the current tick, in emission order.
+template <reflect::Reflected T>
+const std::vector<Event<T>>& events(const World& world) {
+    const auto* queue = world.registry.ctx().find<EventQueue<T>>();
+    NR_ASSERT(queue != nullptr, "event {} is not in the game's event table (game/sim/schema.cpp)",
+              reflect::info<T>().name);
+    return queue->items;
+}
+
+// All events of the current tick as JSON lines: {"tick":5,"seq":0,"type":"expired","data":{...}}, in emission
+// order. What --dump-events writes.
+std::string write_events(const World& world);
 
 uint64_t hash_snapshot(const Snapshot& snapshot);
 uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section);

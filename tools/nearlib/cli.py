@@ -48,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dump", help="JSON with the final state (default .near/out/sim/<scene>.json)")
     p.add_argument("--bots", type=int, default=0, help="scripted players in slots 0..K-1")
     p.add_argument("--record", help="write a replay with the commands and hashes of every tick")
+    p.add_argument("--dump-events", help="write every event of every tick as JSON lines")
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=sim.sim)

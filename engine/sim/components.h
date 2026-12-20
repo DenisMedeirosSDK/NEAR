@@ -5,6 +5,7 @@
 
 #include "core/math.h"
 #include "data/reflect.h"
+#include "data/serialize.h"
 
 #include <entt/entity/entity.hpp>
 
@@ -30,3 +31,12 @@ struct Name {
 NR_REFLECT(Name, value)
 
 } // namespace nr
+
+// Entity references in files and dumps are names ("door_01"), and null when empty.
+template <>
+struct nr::data::Codec<nr::Entity> {
+    static json::Value write(nr::Entity entity, const WriteContext& context);
+    static Result<void> read(const json::Value& json, nr::Entity& out, const ReadContext& context);
+
+    static bool equal(nr::Entity a, nr::Entity b) { return a == b; }
+};

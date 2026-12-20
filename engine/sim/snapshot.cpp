@@ -40,7 +40,7 @@ void World::save(Snapshot& out) const {
     section("world", [&] {
         writer.pod(kMagic);
         writer.pod(kVersion);
-        writer.pod(schema_hash(components_));
+        writer.pod(schema_hash(schema_.components));
         writer.pod(tick);
         writer.pod(rng.state);
         writer.pod(rng.increment);
@@ -65,7 +65,7 @@ void World::save(Snapshot& out) const {
         }
     });
     section("name", [&] { save_pool<Name>(registry, writer); });
-    for (const ComponentType& type : components_.types()) {
+    for (const ComponentType& type : schema_.components.types()) {
         section(type.name, [&] { type.save(registry, writer); });
     }
     out.bytes.swap(writer.bytes);
@@ -76,7 +76,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     if (reader.pod<uint32_t>() != kMagic || reader.pod<uint32_t>() != kVersion) {
         return fail("not a NEAR snapshot, or from an older format");
     }
-    if (reader.pod<uint64_t>() != schema_hash(components_)) {
+    if (reader.pod<uint64_t>() != schema_hash(schema_.components)) {
         return fail("snapshot made by a build with other components or fields; it can only be loaded by the "
                     "same build");
     }
@@ -98,6 +98,8 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     names_.clear();
     pending_destroy_.clear();
     pending_spawn_.clear();
+    destroyed_last_tick_.clear();
+    clear_events(); // events never shape the next tick, so snapshots leave them out
 
     const auto size = reader.pod<uint32_t>();
     const auto in_use = reader.pod<uint32_t>();
@@ -117,7 +119,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
             entities.start_from(entt::entt_traits<Entity>::next(highest));
         }
         load_pool<Name>(registry, reader);
-        for (const ComponentType& type : components_.types()) {
+        for (const ComponentType& type : schema_.components.types()) {
             type.load(registry, reader);
         }
     }

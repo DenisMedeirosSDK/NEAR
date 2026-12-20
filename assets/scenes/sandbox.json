@@ -25,7 +25,8 @@
       },
       "player_controlled": {
         "slot": 0
-      }
+      },
+      "score": {}
     },
     "player_1": {
       "transform": {
@@ -33,7 +34,8 @@
       },
       "player_controlled": {
         "slot": 1
-      }
+      },
+      "score": {}
     }
   }
 }

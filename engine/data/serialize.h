@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -24,8 +25,30 @@
 
 namespace nr::data {
 
+// Entity handles to names and back. Implemented by the World, which owns entities; data only carries it, so
+// references are written as "door_01" instead of a number that means nothing outside the process.
+class EntityNames {
+public:
+    // Empty when the handle names nothing.
+    virtual std::string_view name_of_handle(uint32_t handle) const = 0;
+    virtual std::optional<uint32_t> find_handle(std::string_view name) const = 0;
+
+protected:
+    ~EntityNames() = default;
+};
+
+// A constructor rather than an aggregate: GCC warns about omitted members in braced initializers.
 struct ReadContext {
+    ReadContext(std::string_view source_name, const EntityNames* entity_names = nullptr)
+        : source(source_name)
+        , names(entity_names) {}
+
     std::string_view source; // file name shown in errors
+    const EntityNames* names;
+};
+
+struct WriteContext {
+    const EntityNames* names = nullptr;
 };
 
 // "scene.json:12:5: message"
@@ -33,7 +56,7 @@ std::unexpected<Error> error_at(const ReadContext& context, json::Position at, s
 std::unexpected<Error> expected(const ReadContext& context, const json::Value& got, std::string_view what);
 
 // Extension point for types the list above does not cover:
-//   static json::Value write(const T&);
+//   static json::Value write(const T&, const WriteContext&);
 //   static Result<void> read(const json::Value&, T&, const ReadContext&);
 //   static bool equal(const T&, const T&);
 template <class T>
@@ -66,8 +89,10 @@ std::string accepted_fields(std::string_view type, const std::vector<std::string
 
 template <class T>
 bool equal(const T& a, const T& b);
+// `base` does not take part in deduction, so write(value, nullptr, context) works.
 template <class T>
-json::Value write(const T& value, const T* base = nullptr);
+json::Value write(const T& value, const std::type_identity_t<T>* base = nullptr,
+                  const WriteContext& context = {});
 template <class T>
 Result<void> read(const json::Value& json, T& out, const ReadContext& context);
 
@@ -114,7 +139,7 @@ bool equal(const T& a, const T& b) {
 // With a base, a struct writes only the fields that differ from it: defaults (base = T{}) or a prefab.
 // Reading the result on top of the same base gives the value back, bit for bit.
 template <class T>
-json::Value write(const T& value, const T* base) {
+json::Value write(const T& value, const std::type_identity_t<T>* base, const WriteContext& context) {
     if constexpr (std::same_as<T, bool>) {
         return json::Value::from_bool(value);
     } else if constexpr (detail::Integer<T>) {
@@ -137,7 +162,7 @@ json::Value write(const T& value, const T* base) {
     } else if constexpr (detail::VecTraits<T>::value) {
         json::Value array = json::Value::array();
         for (int i = 0; i < detail::VecTraits<T>::kSize; ++i) {
-            array.push(data::write(value[i]));
+            array.push(data::write(value[i], nullptr, context));
         }
         return array;
     } else if constexpr (std::same_as<T, Quat>) {
@@ -149,7 +174,7 @@ json::Value write(const T& value, const T* base) {
     } else if constexpr (detail::VectorTraits<T>::value) {
         json::Value array = json::Value::array();
         for (const auto& item : value) {
-            array.push(data::write(item));
+            array.push(data::write(item, nullptr, context));
         }
         return array;
     } else if constexpr (reflect::Reflected<T>) {
@@ -157,14 +182,14 @@ json::Value write(const T& value, const T* base) {
         reflect::for_each_field<T>([&](const auto& field) {
             const auto& member = value.*field.member;
             if (base == nullptr) {
-                object.add(std::string(field.name), data::write(member));
+                object.add(std::string(field.name), data::write(member, nullptr, context));
             } else if (!data::equal(member, base->*field.member)) {
-                object.add(std::string(field.name), data::write(member, &(base->*field.member)));
+                object.add(std::string(field.name), data::write(member, &(base->*field.member), context));
             }
         });
         return object;
     } else {
-        return Codec<T>::write(value);
+        return Codec<T>::write(value, context);
     }
 }
 
@@ -199,19 +224,22 @@ Result<void> read(const json::Value& json, T& out, const ReadContext& context) {
     } else if constexpr (reflect::ReflectedEnum<T>) {
         constexpr auto kInfo = reflect::enum_info<T>();
         std::string accepted;
+        bool found = false;
         for (const auto& item : kInfo.values) {
             const std::string name = reflect::snake_case(item.name);
-            if (json.is(Type::String) && json.text == name) {
+            if (!found && json.is(Type::String) && json.text == name) {
                 out = item.value;
-                return {};
+                found = true;
             }
             accepted += accepted.empty() ? name : ", " + name;
         }
-        if (!json.is(Type::String)) {
+        if (!found && !json.is(Type::String)) {
             return expected(context, json, std::format("a {} name ({})", kInfo.name, accepted));
         }
-        return error_at(context, json.at,
-                        std::format("unknown {} '{}'; accepted: {}", kInfo.name, json.text, accepted));
+        if (!found) {
+            return error_at(context, json.at,
+                            std::format("unknown {} '{}'; accepted: {}", kInfo.name, json.text, accepted));
+        }
     } else if constexpr (detail::VecTraits<T>::value || std::same_as<T, Quat>) {
         constexpr size_t kSize = [] {
             if constexpr (std::same_as<T, Quat>) {
@@ -275,8 +303,8 @@ Result<void> read(const json::Value& json, T& out, const ReadContext& context) {
                     std::move(result).error().with(std::format("in {}.{}", kInfo.name, member.key)));
             }
         }
-    } else {
-        return Codec<T>::read(json, out, context);
+    } else if (Result<void> read = Codec<T>::read(json, out, context); !read) {
+        return read;
     }
     return {};
 }

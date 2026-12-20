@@ -1,0 +1,71 @@
+#pragma once
+
+// Events say what already happened (docs/ARQUITETURA.md, section 4.4): one typed queue per event, inside the
+// World. Producers push during the tick; consumers read at a fixed point of it; presentation reads them after
+// the tick. The queues are emptied when the next tick begins. No callbacks, no virtual base class.
+
+#include "data/json.h"
+#include "data/reflect.h"
+#include "data/serialize.h"
+
+#include <entt/entity/registry.hpp>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace nr {
+
+template <class T>
+struct Event {
+    uint32_t sequence = 0; // order of emission within the tick, across all event types
+    T data;
+};
+
+template <class T>
+struct EventQueue {
+    std::vector<Event<T>> items;
+};
+
+struct EventLine {
+    uint32_t sequence = 0;
+    std::string_view type;
+    json::Value data;
+};
+
+struct EventType {
+    std::string name; // Expired -> "expired"
+    void (*create)(entt::registry& registry) = nullptr;
+    void (*clear)(entt::registry& registry) = nullptr;
+    void (*collect)(const entt::registry& registry, const data::WriteContext& context, std::string_view name,
+                    std::vector<EventLine>& out) = nullptr;
+};
+
+// The list of events, like the component table: explicit, built by the game.
+class EventTable {
+public:
+    template <reflect::Reflected T>
+    void add() {
+        EventType type;
+        type.name = reflect::snake_case(reflect::info<T>().name);
+        type.create = [](entt::registry& registry) { registry.ctx().emplace<EventQueue<T>>(); };
+        type.clear = [](entt::registry& registry) { registry.ctx().get<EventQueue<T>>().items.clear(); };
+        type.collect = [](const entt::registry& registry, const data::WriteContext& context,
+                          std::string_view name, std::vector<EventLine>& out) {
+            for (const Event<T>& event : registry.ctx().get<EventQueue<T>>().items) {
+                out.push_back({event.sequence, name, data::write(event.data, nullptr, context)});
+            }
+        };
+        add(std::move(type));
+    }
+
+    void add(EventType type);
+
+    const std::vector<EventType>& types() const { return types_; }
+
+private:
+    std::vector<EventType> types_;
+};
+
+} // namespace nr

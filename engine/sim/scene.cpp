@@ -14,7 +14,7 @@ constexpr int64_t kSceneVersion = 1;
 } // namespace
 
 Result<void> load_scene(World& world, const json::Value& scene, std::string_view source) {
-    const data::ReadContext context{source};
+    const data::ReadContext context{source, &world};
     if (!scene.is(json::Type::Object)) {
         return data::expected(context, scene, "a scene object");
     }
@@ -35,12 +35,16 @@ Result<void> load_scene(World& world, const json::Value& scene, std::string_view
         return data::error_at(context, entities ? entities->at : scene.at,
                               "scene needs \"entities\": an object of name -> components");
     }
+    // Every entity first, then the components, so references can name entities defined further down.
     for (const json::Member& entity : entities->members) {
         if (world.find(entity.key) != kNoEntity) {
             return data::error_at(context, entity.at, std::format("entity '{}' already exists", entity.key));
         }
-        const Entity created = world.create(entity.key);
-        if (Result<void> read = read_components(world, created, entity.value, context); !read) {
+        world.create(entity.key);
+    }
+    for (const json::Member& entity : entities->members) {
+        if (Result<void> read = read_components(world, world.find(entity.key), entity.value, context);
+            !read) {
             return std::unexpected(std::move(read).error().with(std::format("in entity '{}'", entity.key)));
         }
     }
@@ -62,12 +66,13 @@ json::Value dump_world(const World& world) {
     }
     std::ranges::sort(named, [](const auto& a, const auto& b) { return *a.first < *b.first; });
 
+    const data::WriteContext context{&world};
     json::Value entities = json::Value::object();
     for (const auto& [name, entity] : named) {
         json::Value components = json::Value::object();
         for (const ComponentType& type : world.components().types()) {
             if (type.has(world.registry, entity)) {
-                components.add(type.name, type.write(world.registry, entity));
+                components.add(type.name, type.write(world.registry, entity, context));
             }
         }
         entities.add(*name, std::move(components));

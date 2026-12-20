@@ -148,7 +148,8 @@ Evento é uma `struct` pequena que informa que algo **já aconteceu**: `Collisio
 - Sem classe base virtual, sem `clone()` e sem callback imediato. A entrega imediata esconde quem chamou quem, muda o resultado conforme a ordem de inscrição e quebra o replay.
 - Evento não é ordem. Para mandar algo acontecer, chame a função ou escreva no componente.
 - Áudio, partículas e HUD consomem eventos da simulação e nunca escrevem nela.
-- `--dump-events` grava tudo em JSONL: dá para ver o fluxo do jogo em texto.
+- `--dump-events` grava tudo em JSONL: dá para ver o fluxo do jogo em texto. Cada evento tem a ordem de emissão no tick (`seq`), comum a todos os tipos.
+- Referências a entidades em eventos, cenas e dumps são nomes (`"door_01"`). Entidades destruídas no tick continuam nomeáveis até o tick seguinte, para os eventos sobre elas.
 
 ### 4.5 Máquinas de estado
 
@@ -182,7 +183,7 @@ struct Health { float current = 100.f; float max = 100.f; };
 NR_REFLECT(Health, current, max)
 ```
 
-Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicação. A lista de componentes existentes fica em um único arquivo, explícita. A reflexão nativa do C++26 já existe no GCC 16, mas não no toolset MSVC instalado; quando houver suporte nos compiladores usados, troca-se o interior da macro sem tocar nos usos.
+Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicação. A lista de componentes e eventos existentes fica em um único arquivo, explícita: `game/sim/schema.cpp`. A reflexão nativa do C++26 já existe no GCC 16, mas não no toolset MSVC instalado; quando houver suporte nos compiladores usados, troca-se o interior da macro sem tocar nos usos.
 
 ---
 

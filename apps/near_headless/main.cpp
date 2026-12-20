@@ -9,6 +9,7 @@
 #include "core/time.h"
 #include "data/json.h"
 #include "game/sim/components.h"
+#include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "sim/replay.h"
 #include "sim/scene.h"
@@ -35,6 +36,7 @@ struct Options {
     uint64_t bots = 0;
     std::string record;
     std::string replay;
+    std::string dump_events;
     bool verify = false;
 };
 
@@ -46,7 +48,8 @@ constexpr std::string_view kUsage = R"(usage: near_headless (--scene FILE | --re
   --bots K        scripted players in slots 0..K-1 (not with --replay)
   --record FILE   write a replay: commands and state hashes of every tick
   --replay FILE   play the commands of a replay, on its scene and seed
-  --verify        with --replay, compare every tick's hash and stop at the first difference)";
+  --verify        with --replay, compare every tick's hash and stop at the first difference
+  --dump-events FILE  write every event of every tick as JSON lines)";
 
 std::optional<uint64_t> parse_number(std::string_view text) {
     uint64_t value = 0;
@@ -78,6 +81,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.record = value;
         } else if (arg == "--replay") {
             options.replay = value;
+        } else if (arg == "--dump-events") {
+            options.dump_events = value;
         } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
@@ -148,7 +153,7 @@ int run(const Options& options) {
     }
 
     const uint64_t seed = options.seed.value_or(options.replay.empty() ? 1 : played.seed);
-    nr::World world(game::make_component_table(), seed);
+    nr::World world(game::make_schema(), seed);
     if (!report(nr::load_scene_text(world, *scene, scene_path))) {
         return 1;
     }
@@ -156,6 +161,7 @@ int run(const Options& options) {
     const uint64_t ticks = options.ticks.value_or(options.replay.empty() ? 600 : played.ticks.size());
     nr::Replay recorded{scene_path, scene_hash, seed, {}};
     nr::Snapshot scratch;
+    std::string event_lines;
     std::vector<nr::SlotCommand> commands;
     const nr::Stopwatch watch;
     for (uint64_t i = 0; i < ticks; ++i) {
@@ -173,6 +179,9 @@ int run(const Options& options) {
             commands.push_back({slot, nr::scripted_command(slot, world.tick + 1)});
         }
         game::tick(world, commands);
+        if (!options.dump_events.empty()) {
+            event_lines += nr::write_events(world);
+        }
         if (options.verify || !options.record.empty()) {
             nr::ReplayTick captured = nr::capture_tick(world, commands, scratch);
             if (options.verify) {
@@ -188,6 +197,10 @@ int run(const Options& options) {
 
     if (!options.record.empty() &&
         !report(nr::write_text_atomic(nr::path_from_utf8(options.record), nr::write_replay(recorded)))) {
+        return 1;
+    }
+    if (!options.dump_events.empty() &&
+        !report(nr::write_text_atomic(nr::path_from_utf8(options.dump_events), event_lines))) {
         return 1;
     }
     if (!options.dump.empty() && !report(nr::write_text_atomic(nr::path_from_utf8(options.dump),

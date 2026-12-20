@@ -1,4 +1,5 @@
 #include "game/sim/components.h"
+#include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "sim/input.h"
 #include "sim/replay.h"
@@ -29,7 +30,7 @@ void load(nr::World& world) {
 
 // Two scripted players for `ticks` ticks.
 nr::Replay record(int ticks) {
-    nr::World world(game::make_component_table(), 5);
+    nr::World world(game::make_schema(), 5);
     load(world);
     nr::Replay replay{"test.json", 0, 5, {}};
     nr::Snapshot scratch;
@@ -80,7 +81,7 @@ TEST_CASE("replay: two players, written, read and played, give the same hashes")
     REQUIRE(read);
     CHECK(nr::write_replay(*read) == text);
 
-    nr::World world(game::make_component_table(), read->seed);
+    nr::World world(game::make_schema(), read->seed);
     load(world);
     CHECK_FALSE(nr::play_replay(world, game::tick, *read, 400, true));
     CHECK(world.tick == 400);
@@ -93,7 +94,7 @@ TEST_CASE("replay: a changed command is reported with its tick and components") 
     nr::PlayerCommand& command = replay.ticks[99].commands[1].command; // tick 100, slot 1
     command.move_x = static_cast<int8_t>(command.move_x == 0 ? 127 : 0);
 
-    nr::World world(game::make_component_table(), replay.seed);
+    nr::World world(game::make_schema(), replay.seed);
     load(world);
     const auto divergence = nr::play_replay(world, game::tick, replay, 200, true);
     REQUIRE(divergence);
