@@ -6,6 +6,7 @@ add_executable(near_tests
     core/error_test.cpp
     core/file_test.cpp
     core/id_hash_test.cpp
+    core/jobs_test.cpp
     core/log_test.cpp
     core/math_test.cpp
     core/memory_test.cpp

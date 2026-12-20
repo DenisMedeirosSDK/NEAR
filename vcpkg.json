@@ -5,8 +5,14 @@
   "builtin-baseline": "e4e116f290dc08017df15ff8e200d7e237597c14",
   "dependencies": [
     "doctest",
+    "enkits",
     "glm",
     "spdlog",
+    {
+      "name": "tracy",
+      "default-features": false,
+      "features": ["on-demand"]
+    },
     "xxhash"
   ]
 }
