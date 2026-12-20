@@ -1,0 +1,345 @@
+# NEAR: Arquitetura
+
+Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
+
+**Estado (2026-12-20):** projeto em fase de documentação. Nada do que está descrito aqui foi implementado ainda. A seção 12 traz a ordem de construção.
+
+---
+
+## 1. O que "AI first" significa aqui
+
+A IA trabalha com três coisas: ler arquivos, escrever arquivos e rodar comandos. Tudo no projeto precisa ser alcançável assim, sem MCP, sem editor aberto e sem clicar em nada.
+
+| Princípio | Consequência prática |
+| --- | --- |
+| **Código da engine e do jogo no mesmo repositório** | O jogo compila junto com a engine. Não existe SDK, engine binária nem API congelada. Se a API atrapalha, muda-se a API e todos os usos no mesmo commit. |
+| **O texto é a fonte da verdade** | Cenas, prefabs, materiais, input, UI e configurações são arquivos de texto versionados. Binário, só malha, textura, áudio e o que for gerado. |
+| **Tudo que se faz, se verifica por comando** | Compilar, testar, simular, tirar screenshot, medir desempenho e validar dados têm comando com código de saída confiável e saída legível. |
+| **O erro explica o conserto** | Mensagens trazem arquivo, linha, valor recebido e valores aceitos. Falha silenciosa é bug. |
+| **Explícito é melhor que mágico** | Sem registro automático por construtor estático, sem macros que escondem fluxo, sem comportamento que dependa da ordem de linkagem. `grep` tem que achar tudo. |
+| **O editor é opcional** | Ele lê e grava os mesmos arquivos. Nenhum recurso pode existir só no editor. |
+
+O maior risco para uma IA não é escrever o código, e sim **não conseguir ver o resultado**. Por isso a simulação headless, o dump de estado e a captura de imagem vêm antes dos recursos visuais avançados.
+
+---
+
+## 2. Visão geral
+
+### 2.1 Pastas
+
+```
+NEAR/
+  AGENTS.md  CLAUDE.md          instruções para IA
+  CMakeLists.txt  CMakePresets.json  vcpkg.json
+  cmake/                        funções, triplets e overlay ports
+  engine/
+    core/                       log, assert, memória, jobs, matemática, ids, arquivos
+    data/                       reflexão, JSON, snapshot binário
+    platform/                   SDL3: janela e dispositivos de input
+    rhi/                        Vulkan: device, memória, comandos, pipelines
+    sim/                        World, tick, comandos, eventos, FSM, cenas
+    assets/                     formato cozido, carregamento, hot reload
+    physics/                    Jolt
+    net/                        transporte, replicação
+    render/                     cena de render, passes, shaders .slang
+    audio/  ui/
+  game/
+    sim/                        regras do jogo (não conhece tela nem som)
+    present/                    câmera, HUD, efeitos, sons
+  apps/
+    near_game/                  executável com janela
+    near_headless/              simulação sem GPU: testes e host dedicado
+    editor/                     ferramenta humana (fase 7)
+  tools/                        near.py (CLI) e cooker
+  assets/                       fontes: .json, .glb, .png, .wav, .rml
+  tests/                        unitários, cenários, replays, imagens de referência
+  docs/
+  .near/                        tudo que é gerado (fora do git)
+```
+
+### 2.2 Camadas
+
+Cada módulo é uma biblioteca estática do CMake. As dependências só descem, e quem impõe isso é o `target_link_libraries`, não a disciplina.
+
+```
+apps                near_game · near_headless · editor
+game                game/present ───────► game/sim
+apresentação        render · audio · ui          │
+simulação           physics · net · sim ◄────────┘
+base                assets · data · platform · rhi
+                    core
+```
+
+**Regra central:** `sim`, `physics`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
+
+### 2.3 Um frame
+
+```
+1. platform    lê os dispositivos
+2. input       converte em PlayerCommand, um por jogador e por tick
+3. sim         roda 0..N ticks fixos de 1/60 s
+                 a. aplica comandos
+                 b. sistemas de jogo pré-física
+                 c. física (Jolt)
+                 d. contatos viram eventos, ordenados
+                 e. sistemas pós-física, FSMs e consumo de eventos
+                 f. criação/destruição adiada; hash do estado (quando ligado)
+4. extract     copia o necessário para render, interpolando entre os 2 últimos ticks
+5. render      uma passagem por View (cada jogador local tem a sua)
+6. audio · ui
+```
+
+A ordem dos sistemas é uma lista escrita à mão em **uma** função (`game/sim/tick.cpp`). Lendo essa função se entende o tick inteiro.
+
+---
+
+## 3. Convenções fixas
+
+Mudar qualquer uma destas depois custa caro.
+
+| Tema | Convenção |
+| --- | --- |
+| Eixos | Mão direita, **Y para cima**, câmera olha para **-Z**. Igual ao Jolt e ao glTF, então não há conversão na importação. |
+| Unidades | Metro, quilograma, segundo, radiano. Graus só em arquivo de dados, com sufixo `_deg`. |
+| Profundidade | Reverse-Z, faixa 0..1, `D32_SFLOAT`, plano distante infinito. |
+| Clip do Vulkan | Viewport com altura negativa, resolvido dentro do `rhi`. Nenhum shader inverte Y. |
+| Cor | Iluminação em linear HDR; sRGB só na entrada de texturas de cor e na saída. |
+| Quatérnio | `x, y, z, w` em arquivos e dumps. O construtor do GLM recebe `w` primeiro: converta apenas em `core/math`. |
+| Namespace | `nr`. **Não use `near` nem `far`** como identificador: os headers do Windows os definem como macro. Use `z_near` e `z_far`. |
+| Idioma | Código, nomes de arquivo e chaves JSON em inglês. Documentação em português. |
+| Nomes | `PascalCase` para tipos, `snake_case` para funções, variáveis e arquivos, `kPascalCase` para constantes. |
+
+---
+
+## 4. Simulação
+
+### 4.1 World
+
+Todo o estado do jogo vive em `nr::World`: registro de entidades (EnTT), sistema de física (Jolt), número do tick, RNG e filas de eventos. **Não existe estado de simulação em variável global, `static` ou singleton.**
+
+Isso permite salvar e restaurar por completo, criar dois mundos no mesmo processo (cliente e host num teste de rede) e rodar testes em paralelo. Um teste permanente cria dois `World` e confere que um não afeta o outro.
+
+### 4.2 ECS
+
+- Componente é `struct` de dados simples, sem métodos com regra de jogo e sem ponteiro para outra entidade; use `EntityRef`.
+- Sistema é função livre: `void update_doors(World& w)`.
+- Hierarquia usa um componente `Parent`, e o transform global é calculado por sistema. Não há classe `GameObject` nem herança de entidades.
+- Criar e destruir entidades durante iteração passa pela fila adiada.
+- O EnTT é usado direto, sem wrapper que esconda a API.
+
+### 4.3 Determinismo
+
+Meta: **mesmo binário, mesma cena e mesmos comandos produzem o mesmo estado, tick a tick.** Daí saem replays, testes de regressão e relatos de bug reproduzíveis, exatamente o que a IA precisa para confirmar um conserto.
+
+- Passo fixo de 1/60 s. O tempo real nunca entra na simulação.
+- RNG próprio, guardado no `World`. Proibidos `rand`, `std::random_device` e as distribuições da `std`, cujo resultado varia entre implementações.
+- Não itere `unordered_map` quando a ordem afetar o resultado.
+- Callbacks de contato do Jolt chegam de várias threads, em ordem não determinística. Eles só gravam num buffer, que é **ordenado** antes de virar evento. O mesmo vale para a lista de corpos ativos e para queries de broadphase.
+- Corpos e constraints são criados, alterados e removidos sempre na mesma ordem.
+- Compilar com `/fp:precise` (MSVC) ou `-ffp-model=precise -ffp-contract=off` (Clang/GCC).
+
+Determinismo **entre plataformas** (Windows contra Linux) não é meta inicial. O Jolt oferece a opção por cerca de 8% de custo, mas o port do vcpkg a desativa. Só é necessária com lockstep ou rollback entre sistemas diferentes; o caminho está em FERRAMENTAL, seção 3.
+
+### 4.4 Eventos
+
+Evento é uma `struct` pequena que informa que algo **já aconteceu**: `CollisionBegan`, `PlayerDied`, `DoorOpened`.
+
+- Uma fila tipada por evento, dentro do `World`. Produtores escrevem; consumidores leem em ponto definido do tick.
+- Sem classe base virtual, sem `clone()` e sem callback imediato. A entrega imediata esconde quem chamou quem, muda o resultado conforme a ordem de inscrição e quebra o replay.
+- Evento não é ordem. Para mandar algo acontecer, chame a função ou escreva no componente.
+- Áudio, partículas e HUD consomem eventos da simulação e nunca escrevem nela.
+- `--dump-events` grava tudo em JSONL: dá para ver o fluxo do jogo em texto.
+
+### 4.5 Máquinas de estado
+
+O estado é um `enum class` dentro de um componente, e as transições ficam numa tabela `constexpr`:
+
+```cpp
+enum class DoorState : uint8_t { Closed, Opening, Open, Closing };
+
+constexpr Transition<DoorState, DoorTrigger> kDoorTable[] = {
+    { DoorState::Closed,  DoorTrigger::Use,      DoorState::Opening },
+    { DoorState::Opening, DoorTrigger::Finished, DoorState::Open    },
+    { DoorState::Open,    DoorTrigger::Use,      DoorState::Closing },
+    { DoorState::Closing, DoorTrigger::Finished, DoorState::Closed  },
+};
+```
+
+Por ser dado puro, ela entra em snapshot, replay, rede e dump sem código extra. Hierarquia, quando necessária, é um estado pai na tabela. Servem-se disso gameplay, fluxo do app (menu, jogo, pausa) e animação.
+
+### 4.6 Guiado por dados
+
+- Valores de balanceamento, definições de itens, inimigos e armas ficam em `assets/`, não no código.
+- Regras ficam em C++. JSON não vira linguagem de programação: se um arquivo de dados precisar de `if`, a lógica vai para um sistema.
+- Dados são validados no carregamento e por `near check`: campo desconhecido, referência quebrada e valor fora da faixa são **erros**.
+
+### 4.7 Reflexão
+
+Cada componente é descrito uma vez, ao lado da definição:
+
+```cpp
+struct Health { float current = 100.f; float max = 100.f; };
+NR_REFLECT(Health, current, max)
+```
+
+Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicação. A lista de componentes existentes fica em um único arquivo, explícita. A reflexão nativa do C++26 já existe no GCC 16, mas não no toolset MSVC instalado; quando houver suporte nos compiladores usados, troca-se o interior da macro sem tocar nos usos.
+
+---
+
+## 5. Formato de cena
+
+```json
+{
+  "version": 1,
+  "entities": {
+    "floor": {
+      "transform": { "position": [0, 0, 0] },
+      "collider": { "shape": "box", "half_extents": [20, 0.5, 20] },
+      "rigid_body": { "motion": "static" }
+    },
+    "crate_01": {
+      "prefab": "prefabs/crate.json",
+      "transform": { "position": [2, 4, 0] }
+    }
+  }
+}
+```
+
+- **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
+- **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
+- Só se grava o que difere do padrão ou do prefab.
+- A escrita é **canônica** (ordem de chaves, indentação e casas decimais fixas) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
+- `version` permite migração automática.
+
+---
+
+## 6. Multiplayer local
+
+"Local" aqui cobre dois casos: **mesma tela** (até 4 jogadores, tela dividida ou câmera compartilhada) e **rede local**. O primeiro entra cedo; o segundo fica preparado na estrutura e é implementado na fase 6.
+
+### 6.1 Regras válidas desde o primeiro dia
+
+1. **Não existe "o jogador".** Nada de `get_player()`. Existe `PlayerSlot` (0..7) e sempre se itera sobre os slots ativos, mesmo em jogo de um só.
+2. **A simulação só enxerga `PlayerCommand`.** Teclado, controle, replay, bot e rede são fontes intercambiáveis.
+3. **O comando é quantizado antes de ser usado**, também no jogo local. Assim, local, replay e rede processam os mesmos bits.
+4. **O render recebe uma lista de `View`** (câmera, retângulo, slot). Um jogador é uma lista de tamanho 1.
+5. **HUD e ouvinte de áudio são por slot**, não globais.
+6. **Pausa, menu e desconexão de controle têm um slot dono.**
+
+```cpp
+struct PlayerCommand {
+    uint32_t tick;
+    int8_t   move_x, move_y;    // -127..127
+    int16_t  yaw, pitch;        // ângulo absoluto quantizado
+    uint32_t buttons;           // máscara de ações, não de teclas
+};
+```
+
+A câmera local usa o input bruto do frame, para não acrescentar latência; a simulação usa o valor quantizado.
+
+### 6.2 Mesma tela
+
+Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa de ação para tecla ou botão é JSON. Teclado e mouse formam um slot; cada controle, outro.
+
+### 6.3 Rede local
+
+- **Um dos jogadores é o host, com autoridade.** O `near_headless` serve como host dedicado.
+- Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 20-30 Hz.
+- O cliente interpola as outras entidades e faz predição **só do próprio personagem**. `CharacterVirtual` do Jolt ajuda: ele é atualizado em chamada própria, fora do passo da física, e pode ser ressimulado sozinho.
+- `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
+- Descoberta de partidas por broadcast UDP. Conexão recusada com mensagem clara se versão do protocolo ou hash dos dados divergir.
+
+**Por que não lockstep ou rollback:** exigem determinismo perfeito e, no rollback, ressimular toda a física várias vezes por frame. Na rede local a latência é baixa e o host autoritativo resolve com menos risco. O determinismo e os snapshots deixam a porta aberta se o jogo for, por exemplo, de luta.
+
+---
+
+## 7. Física
+
+- Jolt é usado **diretamente** dentro de `engine/physics`. O resto da engine conversa por funções e tipos próprios (`BodyDesc`, `RayHit`).
+- A fronteira existe para manter headers do Jolt fora do projeto, centralizar o determinismo e poder testar. **Não é uma abstração para trocar de motor**: sem interface virtual e sem mínimo denominador comum. Se o jogo precisar de algo do Jolt, exponha.
+- O Jolt usa o job system da engine, por um adaptador de `JobSystemWithBarrier`. Um só pool de threads no processo.
+- Personagens usam `CharacterVirtual` com corpo interno, para que sensores e raycasts os enxerguem.
+- Camadas de colisão em uma tabela única: `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`.
+
+## 8. Renderização
+
+- **Vulkan 1.3**, com dynamic rendering, synchronization2, timeline semaphores, descriptor indexing e buffer device address. São recursos de base: a engine se recusa a iniciar sem eles, dizendo qual falta.
+- `rhi` é uma camada fina e **assumidamente Vulkan**: reduz repetição, cuida de sincronização e destruição adiada, e não finge ser multi-API.
+- **Bindless**: um conjunto global de texturas e buffers; materiais são índices.
+- **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
+- **Forward+ em clusters** com pré-passo de profundidade e MSAA.
+- Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
+- Render lê a cópia extraída da simulação, nunca o `World`.
+- Renderiza sem janela, o que torna `near shot` possível.
+- Mesh shaders e ray tracing são opcionais e futuros. A máquina de referência não os oferece em hardware.
+
+## 9. Assets
+
+- Fonte em `assets/`, resultado cozido em `.near/cooked/`. O runtime carrega só o cozido.
+- Cozinha incremental por hash de conteúdo mais versão do cozinheiro; funciona como biblioteca e como CLI.
+- Hot reload de shaders, texturas, materiais, malhas e JSON enquanto o jogo roda.
+- **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
+- Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.
+
+## 10. Erros, memória e threads
+
+- **Erro esperado** (arquivo ausente, dado inválido, rede): `std::expected<T, Error>`, e `Error` traz contexto.
+- **Bug**: `NR_ASSERT`, que registra condição, valores e pilha e encerra. Em headless, o processo sai com código diferente de zero, sem abrir diálogo.
+- Exceções não são usadas no fluxo. Se uma biblioteca lançar, captura-se na fronteira do módulo.
+- Dono único por padrão (`std::unique_ptr` ou handle). `shared_ptr` exige comentário justificando.
+- Recursos de GPU usam handle com geração, e a destruição espera os frames em voo.
+- Um job system (enkiTS). Nada de `std::thread` avulsa, fora a E/S de arquivo e as threads internas do áudio.
+
+---
+
+## 11. Decisões (ADR)
+
+Origem: **M1** e **M2** = os dois documentos de referência que deram início ao projeto (modelo_01 e modelo_02, já avaliados e removidos), **N** = conclusão própria.
+
+| # | Decisão | Origem | Por quê | Rever quando |
+| --- | --- | --- | --- | --- |
+| 01 | Monorepo, engine e jogo compilados juntos | N | É o requisito central: a IA altera os dois lados no mesmo commit | Houver vários jogos com ciclos próprios |
+| 02 | Vulkan 1.3 direto | M2 | M1 propõe SDL_GPU, mais simples, mas sem bindless nem contagem de draws vinda da GPU, e ray tracing e mesh shaders não estão nos planos próximos deles. As validation layers ainda devolvem erro em texto, ideal para IA | Console ou macOS virarem alvo |
+| 03 | API C do Vulkan com volk, VMA e vk-bootstrap, sem Vulkan-Hpp | N | M2 sugere Vulkan-Hpp com RAII. Ele pesa na compilação, e RAII por escopo não resolve recurso ainda em uso pela GPU | Não previsto |
+| 04 | SDL3 só como plataforma | M1 | Janela, controles e vários dispositivos prontos em Windows e Linux | Não previsto |
+| 05 | Slang para shaders | M2 | Módulos e generics; com SPIR-V como único alvo, o SDL_shadercross do M1 perde a razão de ser | Não previsto |
+| 06 | EnTT | M1 | Simples, sem framework por cima. flecs foi considerado: tem JSON e relações prontos, mas traz modelo de execução próprio | Consultas por relação virarem gargalo |
+| 07 | FSM própria como dado; sem HFSM2 | M2 alterado | A ideia do M2 é boa. A biblioteca guarda o estado em objeto próprio, fora do ECS, e erra com mensagens longas de template | FSMs hierárquicas ficarem complexas |
+| 08 | Sem DLL recarregável nem Live++ | N | M1 sugere. Estado estático, vtables e mudança de layout quebram de forma sutil. Reiniciar em segundos com estado salvo é confiável e serve a humano e IA | Reinício passar de 5 s |
+| 09 | Eventos como filas tipadas | M2 alterado | O `EventBus` virtual com entrega imediata é difícil de rastrear e quebra o determinismo | Não previsto |
+| 10 | Jolt com fronteira fina, sem interface trocável | M1/M2 alterado | Os dois pedem isolamento para trocar de motor. Essa troca quase nunca ocorre, e a abstração custa todo dia | Não previsto |
+| 11 | Host autoritativo na rede local | N | Os modelos quase não tratam de multiplayer. Ver 6.3 | O jogo exigir rollback |
+| 12 | Reflexão por macro explícita | M1 | Legível, sem etapa de geração de código | MSVC, Clang e GCC tiverem reflexão estável |
+| 13 | JSON como único formato de texto estruturado | N | M2 mistura JSON e YAML; dois formatos, dois parsers e duas classes de erro | Não previsto |
+| 14 | Nome e caminho legíveis em vez de GUID | N | M1 sugere GUID ou hash. A IA lê e escreve nomes, e o hash é gerado na cozinha | Renomeações em massa virarem problema |
+| 15 | Sem linguagem de script | N | Lua ou AngelScript duplicaria a API. O ganho seria evitar compilação, então otimizamos a compilação | Houver suporte a mods |
+| 16 | Simulação headless antes do render | N | Sem ela a IA não consegue se verificar | Não previsto |
+| 17 | Editor separado, por último | N | Pedido do projeto. Ele é cliente dos mesmos arquivos e do mesmo serializador | Não previsto |
+| 18 | C++23, sem módulos | M1/M2 alterado | `expected`, `print` e *deducing this* testados no toolset. Módulos (citados no M2) ainda complicam clangd, builds incrementais e bibliotecas | Ferramentas amadurecerem |
+
+### Avaliação dos modelos
+
+| | modelo_01 | modelo_02 |
+| --- | --- | --- |
+| **Melhor parte** | Visão completa: pipeline de conteúdo, sanitizers, testes, CI, armadilhas e roadmap | Direção técnica 3D: Vulkan, Slang, e os três pilares (estados, dados e eventos) |
+| **Fraquezas** | Guiado por equivalências com Unreal; inclui 2D; SDL_GPU limita a engine | Não cobre testes, CI, áudio, cozinha de assets nem sanitizers; recomenda Optick, sem release desde 2022; eventos com alocação e virtual |
+| **Falta nos dois** | Fluxo de trabalho para IA, verificação headless, multiplayer local, animação, navegação, orçamento de desempenho | (idem) |
+
+---
+
+## 12. Ordem de construção
+
+As etapas de cada fase e os pontos de commit estão em [PLANO.md](PLANO.md). Cada fase termina com algo jogável ou executável e com testes. Não comece a próxima com a atual quebrada.
+
+| Fase | Entrega | Pronto quando |
+| --- | --- | --- |
+| **0. Fundação** | CMake, presets, vcpkg, `near.py`, `core`, testes, CI | `near build` e `near test` passam em Windows e Linux a partir de um clone limpo |
+| **1. Simulação** | `World`, tick, reflexão, cena JSON, comandos, eventos, replay, Jolt, dump | Uma caixa cai em headless; o replay dá o mesmo hash 100 vezes; dois `World` coexistem |
+| **2. Imagem** | SDL3, Vulkan, Slang, glTF, câmera, ImGui, `near shot` | `near shot` gera um PNG da cena sem abrir janela |
+| **3. Jogável** | Personagem, input por slot, **tela dividida para 2 a 4**, FSM | Dois controles jogam uma arena pequena; um replay de 2 jogadores roda em teste |
+| **4. Conteúdo** | Cozinha, KTX2, materiais, hot reload, sombras, Forward+ | Cena de referência dentro do orçamento |
+| **5. Sistemas** | Áudio, RmlUi, animação com skinning, partículas, navegação | Menu, partida e fim de jogo completos |
+| **6. Rede local** | ENet, snapshots, predição, descoberta | Dois PCs jogam; testes passam com 100 ms e 5% de perda simulados |
+| **7. Editor** | App separado: hierarquia, inspetor por reflexão, gizmos | Abrir e salvar sem mudanças não gera diff; alteração da IA no arquivo aparece no editor aberto |
+
+Regra de escopo: só entra na engine o que o jogo da fase precisa.

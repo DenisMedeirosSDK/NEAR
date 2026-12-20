@@ -1,0 +1,184 @@
+# NEAR: Plano de implementação
+
+O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
+
+**Fase atual:** 0. **Próxima etapa:** 0.2.
+
+Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
+
+---
+
+## 1. Regras de commit
+
+### Quando fazer
+
+**Uma etapa concluída = um commit.** Cada linha das tabelas abaixo é uma etapa e traz a mensagem sugerida. O commit é feito quando tudo isto for verdade:
+
+1. A verificação da etapa passou.
+2. `near build` e `near test` passam por inteiro, não só a parte nova. A partir da etapa 0.10, `near check` também.
+3. Os testes da etapa estão no mesmo commit que o código.
+4. A documentação afetada foi atualizada, e a etapa está marcada com `[x]` aqui.
+5. `git status` e `git diff --staged` foram conferidos: nada de `.near/`, binário gerado, segredo ou arquivo alheio à etapa.
+
+Antes de existir a CLI (etapas 0.1 a 0.3), vale a verificação escrita na própria linha.
+
+### Commits separados, mesmo dentro de uma etapa
+
+| Situação | Por quê |
+| --- | --- |
+| Adicionar ou atualizar dependência fora do previsto na etapa | Se algo quebrar, dá para reverter só ela |
+| Renomear, mover ou reformatar em massa | Misturado com lógica, ninguém consegue revisar |
+| Corrigir bug antigo encontrado no caminho | O conserto, com seu teste, fica localizável |
+| Trocar referência de imagem, hash ou benchmark | Precisa de justificativa própria |
+| Otimização | Leva os números de antes e depois na mensagem |
+
+Se a etapa ficou grande, divida em commits menores que compilem e passem nos testes sozinhos.
+
+### Quando não fazer
+
+- Build quebrado, teste falhando ou teste desligado para passar.
+- Trabalho pela metade. Se for preciso parar no meio, anote o ponto em "Pendências" (seção 6) e deixe as mudanças sem commit, ou use um branch `wip/`.
+- "Vários ajustes" juntos sem relação entre si.
+
+### Branch, push e tag
+
+| Momento | Ação |
+| --- | --- |
+| Início da fase | Criar o branch `fase-N` a partir de `main` |
+| Cada etapa concluída | Commit no branch `fase-N` |
+| A partir da 0.5 | Push depois de cada commit, porque só o CI prova que funciona em Linux |
+| CI vermelho | Consertar antes de começar a próxima etapa |
+| Fim da fase | Pull request para `main`; **o merge é decisão do usuário** |
+| Depois do merge | Tag `fase-N` em `main` |
+
+Nunca usar `push --force` em `main` nem reescrever commit já enviado.
+
+### Mensagem
+
+```
+tipo(módulo): o que mudou, em português e no presente
+
+Por que mudou, se não for óbvio. Como foi verificado.
+```
+
+Tipos: `feat`, `fix`, `perf`, `refactor`, `test`, `build`, `ci`, `docs`, `chore`.
+
+---
+
+## 2. Regras de execução
+
+- Uma etapa por vez, na ordem. Etapa posterior pode ser antecipada só se não depender das que pulou.
+- Não criar módulo vazio "para depois". A pasta nasce com o primeiro código útil.
+- Se a etapa mostrar que o plano ou a arquitetura estão errados, mude o documento no mesmo commit e explique.
+- **[VOCÊ]** marca o que depende do usuário: decisão, hardware ou teste manual.
+
+---
+
+## 3. Fases detalhadas
+
+### Fase 0: Fundação
+
+Resultado: um clone limpo compila e testa em Windows e Linux com poucos comandos.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **0.1** Documentação inicial: `AGENTS.md`, `CLAUDE.md`, `docs/` | Links válidos | `docs: adiciona documentação inicial e plano` |
+| [ ] | **0.2** `.gitignore`, `.gitattributes` (fim de linha LF, Git LFS para `.glb .png .wav .exr`), `.editorconfig`, `.clang-format`, `.clang-tidy` | `.near/` ignorado; `git check-attr` mostra LFS em um `.png` | `chore: configura git, LFS e formatação` |
+| [ ] | **0.3** `near.py doctor`: acha o VS via `vswhere`, ativa o MSVC 14.44, confere CMake, Ninja, Git e GPU | Relata corretamente esta máquina; retorna erro se faltar algo | `feat(tools): adiciona near.py com doctor` |
+| [ ] | **0.4** CMake, presets `dev` e `debug`, vcpkg fixado, triplets, doctest; `near setup`, `build` e `test` | Um teste trivial passa; um teste quebrado de propósito gera código de saída diferente de zero | `build: adiciona CMake, presets e vcpkg` |
+| [ ] | **0.5** CI com Windows MSVC, Linux Clang e Linux GCC, com cache do vcpkg | Os três verdes no GitHub | `ci: compila e testa em Windows e Linux` |
+| [ ] | **0.6** `core`: `NR_ASSERT`, log em texto e JSONL, `Error` com `std::expected` | Assert encerra com código de erro e sem abrir diálogo | `feat(core): adiciona log, assert e erros` |
+| [ ] | **0.7** `core`: matemática, ids, hash, tempo e arquivos | Testes de convenção: mão direita, reverse-Z, ordem do quatérnio | `feat(core): adiciona matemática, ids e arquivos` |
+| [ ] | **0.8** `core`: arenas e contador de alocações | Teste detecta uma alocação proposital | `feat(core): adiciona arenas e contador de alocações` |
+| [ ] | **0.9** `core`: jobs com enkiTS e zonas do Tracy | `parallel_for` dá o mesmo resultado com 1 e N threads | `feat(core): adiciona job system e Tracy` |
+| [ ] | **0.10** Presets `asan`, `clang`, `ubsan`, `tsan` e `ship`; `near check` com formatação, clang-tidy e regra de camadas; tudo no CI | Cada sanitizer acusa um erro proposital; `check` recusa uma dependência proibida | `build: adiciona sanitizers e near check` |
+| [ ] | **0.11** Fechamento: medir tempos de build, atualizar o estado nos documentos | Clone limpo em outra pasta passa. Incremental abaixo de 5 s e testes abaixo de 10 s, ou desvio registrado | `docs: conclui a fase 0` |
+
+**Risco a checar na 0.5:** as versões de GCC e Clang do runner precisam aceitar o mesmo C++23 que o MSVC 14.44. `<mdspan>` e `<print>` são os mais prováveis de faltar. Se faltarem, instale um compilador mais novo no CI ou retire o recurso da lista permitida.
+
+### Fase 1: Simulação
+
+Resultado: o jogo existe e é testável sem GPU nem janela.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [ ] | **1.1** `data`: `NR_REFLECT`, leitura e escrita de JSON canônico | Ida e volta idêntica; campo desconhecido gera erro com arquivo e linha | `feat(data): adiciona reflexão e JSON canônico` |
+| [ ] | **1.2** `sim`: `World` com EnTT, tick fixo, RNG, criação e destruição adiada; `near_headless` e `near sim` | Roda 600 ticks e grava o dump em JSON | `feat(sim): adiciona World, tick fixo e near sim` |
+| [ ] | **1.3** Snapshot binário e hash por tick | Salvar, continuar, restaurar e repetir dá o mesmo hash; dois `World` não se afetam | `feat(sim): adiciona snapshot e hash de estado` |
+| [ ] | **1.4** `PlayerSlot`, `PlayerCommand` quantizado, gravação e execução de replay; `near replay` e `near diff-state` | Replay com 2 slots dá o mesmo hash; divergência proposital aponta tick e componente | `feat(sim): adiciona comandos por jogador e replay` |
+| [ ] | **1.5** Filas de eventos tipadas e `--dump-events` | Ordem dos eventos idêntica entre execuções | `feat(sim): adiciona filas de eventos` |
+| [ ] | **1.6** Cena JSON, prefabs e `near check` de assets | Carregar e salvar não gera diff; referência quebrada é acusada | `feat(sim): adiciona cenas e prefabs` |
+| [ ] | **1.7** `physics`: Jolt com formas básicas, camadas, adaptador de jobs e contatos ordenados | Caixa cai e repousa na altura esperada | `feat(physics): integra Jolt Physics` |
+| [ ] | **1.8** Jolt dentro do snapshot e do hash | Replay com centenas de corpos dá o mesmo hash 100 vezes, com 1 e N threads | `feat(physics): inclui física em snapshot e replay` |
+| [ ] | **1.9** Fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 1` |
+
+**Risco:** a 1.8 é a mais delicada do projeto. `RestoreState` do Jolt não desfaz corpos criados ou removidos depois do snapshot, e os ids dos corpos precisam ser os mesmos. Não siga para a fase 2 com hash instável.
+
+### Fase 2: Imagem
+
+Resultado: a IA consegue ver a cena por comando.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [ ] | **2.1** `platform`: janela SDL3 e laço principal em `near_game` | Abre, redimensiona e fecha sem vazamento no ASan | `feat(platform): adiciona janela SDL3 e laço principal` |
+| [ ] | **2.2** `rhi`: instância, device, recursos obrigatórios, validation layers e nomes de objetos | Recurso ausente gera mensagem clara; erro de validação derruba o teste | `feat(rhi): inicializa Vulkan 1.3` |
+| [ ] | **2.3** `rhi`: memória, frames em voo, destruição adiada e swapchain | Redimensionar e minimizar sem erro de validação | `feat(rhi): adiciona swapchain e frames em voo` |
+| [ ] | **2.4** Slang no CMake, pipelines e cache em disco | Triângulo na tela; alterar um `.slang` recompila só ele | `feat(render): adiciona shaders Slang e pipelines` |
+| [ ] | **2.5** Render sem janela, `near shot` e teste de imagem com tolerância | PNG gerado sem abrir janela; mudança de cor proposital falha | `feat(render): adiciona near shot e teste de imagem` |
+| [ ] | **2.6** Bindless, malhas primitivas, câmera reverse-Z e lista de `View` | `shot` mostra cubos; funciona com 1 e 2 views | `feat(render): adiciona bindless, malhas e views` |
+| [ ] | **2.7** Extração do `World` com interpolação | Cena da fase 1 visível; `sim` continua sem depender de `render` | `feat(render): extrai e interpola a simulação` |
+| [ ] | **2.8** Importação de glTF com textura e luz simples | Modelo de teste com orientação e escala corretas | `feat(assets): importa glTF` |
+| [ ] | **2.9** ImGui, colisores do Jolt em `shot --physics` e tempos de GPU no Tracy | Colisores alinhados com as malhas | `feat(render): adiciona ImGui e debug de física` |
+| [ ] | **2.10** Testes de imagem no CI com lavapipe | CI verde com referências próprias | `ci: roda testes de imagem por software` |
+| [ ] | **2.11** Fechamento | Critérios da fase | `docs: conclui a fase 2` |
+
+Na 2.8, o glTF é lido direto, pela biblioteca que vira o cozinheiro na fase 4. O runtime final só lê o formato cozido.
+
+### Fase 3: Jogável
+
+Resultado: de 2 a 4 pessoas jogam uma arena pequena na mesma tela.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [ ] | **3.1** **[VOCÊ]** Definir o jogo da arena: objetivo, vitória e câmera | Meia página em `docs/JOGO.md` | `docs: define o jogo de referência` |
+| [ ] | **3.2** Dispositivos por slot, mapa de ações em JSON e entrada por botão | Teste com controles virtuais; desconectar não derruba o jogo | `feat(platform): adiciona input por jogador` |
+| [ ] | **3.3** Personagem com `CharacterVirtual` e câmera | Cenário: anda, pula, sobe degrau e não atravessa parede | `feat(game): adiciona personagem e câmera` |
+| [ ] | **3.4** Tela dividida de 2 a 4 | `near shot --players 1`, `2` e `4` com referência | `feat(render): adiciona tela dividida` |
+| [ ] | **3.5** FSM por tabela, usada em um objeto do jogo | Cenário percorre todas as transições; o estado entra no replay | `feat(sim): adiciona máquinas de estado` |
+| [ ] | **3.6** Regras da arena: início, pontuação, fim e reinício | Replay de 2 jogadores vai do início ao fim em teste | `feat(game): adiciona partida da arena` |
+| [ ] | **3.7** Relato F8, relato de crash e `--load-state` | Relato gerado é reproduzido com `near replay` | `feat(tools): adiciona relatos reproduzíveis` |
+| [ ] | **3.8** `near bench` com `split_4` e `many_bodies` | Referência gravada; lentidão proposital é acusada | `feat(tools): adiciona near bench` |
+| [ ] | **3.9** **[VOCÊ]** Jogar com dois controles reais; fechamento | Problemas viram relatos F8, corrigidos em commits `fix` antes de fechar | `docs: conclui a fase 3` |
+
+---
+
+## 4. Fases em linhas gerais
+
+Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
+
+**Fase 4, Conteúdo:** formato cozido e `near cook` incremental · texturas KTX2 · malhas com LOD e quantização · materiais em JSON com PBR · hot reload de assets e shaders · `near mv` · pré-passo, Forward+ e MSAA · sombras locais · cascatas do sol com perfil por número de views · draw indireto · ajuste ao orçamento, um commit `perf` por otimização.
+
+**Fase 5, Sistemas:** áudio com vários ouvintes · RmlUi e HUD por slot · skinning em compute · mistura e estados de animação · partículas · navegação · menu, partida e fim de jogo completos.
+
+**Fase 6, Rede local:** `ITransport` com `Loopback`, atraso e perda · conexão com versão de protocolo e hash de dados · snapshots em delta · interpolação · predição do próprio personagem · ENet · descoberta de partidas · host dedicado · **[VOCÊ]** teste com dois PCs.
+
+**Fase 7, Editor:** app separado que abre cena · recarga quando o arquivo muda em disco · hierarquia · inspetor por reflexão · gizmos · desfazer e refazer · jogar a partir do editor.
+
+---
+
+## 5. Fechamento de fase
+
+1. Critérios "Pronto quando" de ARQUITETURA, seção 12, conferidos um a um.
+2. Testes e CI verdes, sem teste desligado.
+3. Da fase 3 em diante, `near bench` sem regressão.
+4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
+5. Commit de fechamento, push e pull request para `main`.
+6. Depois do merge feito pelo usuário, tag `fase-N`.
+
+---
+
+## 6. Pendências
+
+Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolver.
+
+- **Multiplayer local:** o plano assume mesma tela (fase 3) e depois rede local (fase 6). Aguarda confirmação do usuário.

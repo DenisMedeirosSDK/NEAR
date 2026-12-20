@@ -1,0 +1,52 @@
+# NEAR
+
+Engine 3D em C++23 feita para que IAs desenvolvam jogos alterando código e arquivos de texto. A engine (`engine/`) e o jogo (`game/`) ficam no mesmo repositório e compilam juntos. Stack: Vulkan 1.3, Jolt Physics, EnTT, SDL3, Slang. Multiplayer local é requisito: até 4 jogadores na mesma tela, e depois rede local.
+
+**Estado atual:** só documentação. Não há código, CLI nem build. A próxima etapa é a fase 0 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
+
+## Leitura obrigatória
+
+Leia os três antes de propor ou alterar qualquer coisa:
+
+| Documento | Responde |
+| --- | --- |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Como o software é organizado, por quê, e em que ordem construir |
+| [docs/FERRAMENTAL.md](docs/FERRAMENTAL.md) | Quais bibliotecas e comandos usar, e as armadilhas desta máquina |
+| [docs/OTIMIZACOES.md](docs/OTIMIZACOES.md) | Orçamentos de desempenho e técnicas |
+
+Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a fase atual e as pendências. Ele define a próxima etapa, como verificá-la e quando fazer commit.
+
+## Sua liberdade
+
+- Você pode alterar **qualquer parte** da engine, do jogo, das ferramentas e da documentação. Não há API a preservar: se ela atrapalha, mude-a e corrija todos os usos na mesma alteração.
+- Prefira consertar a causa na engine a contornar o problema no jogo.
+- As decisões em `docs/` podem ser revistas. Mudou uma decisão? Atualize o documento **junto** com o código, com o motivo. Código e documentação em desacordo é bug.
+- Se a mudança contraria um requisito do usuário (C++ moderno, Jolt, multiplayer local, IA sem depender de MCP ou editor), pergunte antes.
+
+## Regras que não se quebram por acidente
+
+1. `sim`, `physics`, `net` e `game/sim` não dependem de janela, render, áudio ou UI.
+2. Todo estado da simulação vive no `World`. Sem globais, `static` ou singletons.
+3. A simulação é determinística: passo fixo, RNG do `World`, nada de tempo real, contatos do Jolt ordenados antes do uso.
+4. Não existe "o jogador". Itere sobre `PlayerSlot`; a simulação só recebe `PlayerCommand`; o render recebe uma lista de `View`.
+5. Evento informa o que já aconteceu e fica em fila tipada. Sem callback imediato.
+6. Nenhum recurso existe só no editor. A fonte da verdade é arquivo de texto.
+7. Headers de Jolt, Vulkan e SDL não saem do módulo dono.
+8. Namespace `nr`. Nunca use `near` ou `far` como identificador: o Windows os define como macro.
+9. Nada em `.near/` é editado à mão nem versionado.
+
+## Como trabalhar
+
+1. Ache o código real com busca. Não presuma que algo existe porque a documentação o descreve.
+2. Faça a menor mudança completa, incluindo os usos afetados.
+3. Verifique: `build`, `test`, `sim` com dump, `shot` (e olhe a imagem), `check`. Os comandos são de `python tools/near.py` e estão especificados em FERRAMENTAL, seção 4. **Enquanto não existirem**, use CMake e CTest direto e diga o que não pôde verificar.
+4. Bug corrigido deixa um teste que falhava antes.
+5. Otimização traz número antes e depois.
+6. Ao concluir uma etapa do plano, marque-a e faça **um commit**, seguindo PLANO, seção 1. Nunca com build ou teste quebrado. O merge em `main` é do usuário.
+7. Relate o que foi feito e o que falhou, sem arredondar.
+
+Algumas bibliotecas são mais novas que o treinamento da maioria dos modelos (EnTT 4.0, por exemplo). Confira o header antes de usar a API de memória.
+
+## Idioma
+
+Converse e documente em português do Brasil. Código, comentários, nomes de arquivo e chaves JSON em inglês.
