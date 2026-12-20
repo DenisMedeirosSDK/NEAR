@@ -1,0 +1,13 @@
+set(VCPKG_TARGET_ARCHITECTURE x64)
+set(VCPKG_CRT_LINKAGE dynamic)
+set(VCPKG_LIBRARY_LINKAGE static)
+set(VCPKG_CMAKE_SYSTEM_NAME Linux)
+set(VCPKG_BUILD_TYPE release)
+
+# Tracy stays silent until the app asks for it (nr::profiler::start): no socket and no thread in tests, so no firewall
+# prompt on Windows. Only localhost, and no broadcast to the local network.
+if(PORT STREQUAL "tracy")
+    set(VCPKG_CMAKE_CONFIGURE_OPTIONS
+        -DTRACY_ON_DEMAND=ON -DTRACY_ONLY_LOCALHOST=ON -DTRACY_NO_BROADCAST=ON
+        -DTRACY_MANUAL_LIFETIME=ON -DTRACY_DELAYED_INIT=ON)
+endif()

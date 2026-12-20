@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.28)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(NearPlatform)
+
+project(near LANGUAGES C CXX)
+
+include(NearOptions)
+include(NearModule)
+enable_testing()
+
+add_subdirectory(engine/core)
+add_subdirectory(tests)

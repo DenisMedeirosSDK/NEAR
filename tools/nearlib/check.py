@@ -1,0 +1,134 @@
+"""near check: formatting, static analysis and the architecture rules."""
+
+from __future__ import annotations
+
+import os
+import re
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from . import build, layers, toolchain
+from .common import ROOT, Result, new_log, rel, run
+
+SOURCE_DIRS = ("engine", "game", "apps", "tests")
+EXTENSIONS = {".h", ".hpp", ".cpp"}
+_INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
+
+
+def source_files() -> list[Path]:
+    result = run(["git", "ls-files", "--cached", "--others", "--exclude-standard", *SOURCE_DIRS], timeout=60)
+    return [ROOT / line for line in result.output.splitlines() if Path(line).suffix in EXTENSIONS]
+
+
+def _owner(relative: str) -> tuple[str, set[str]] | None:
+    """Folder that owns the file and the engine modules it may include."""
+    parts = relative.split("/")
+    if parts[0] == "engine" and len(parts) > 2:
+        module = parts[1]
+        if module not in layers.ENGINE:
+            return f"engine/{module}", set()
+        return f"engine/{module}", layers.ENGINE[module] | {module}
+    for folder, allowed in layers.OTHER.items():
+        if relative.startswith(folder + "/"):
+            return folder, allowed
+    return None
+
+
+def check_layers(files: list[Path]) -> list[str]:
+    problems = []
+    for path in files:
+        problems += layer_problems(rel(path), path.read_text(encoding="utf-8", errors="replace"))
+    return problems
+
+
+def layer_problems(relative: str, text: str) -> list[str]:
+    """Problems in one file, given its path relative to the repository."""
+    problems: list[str] = []
+    owner = _owner(relative)
+    if owner is None:
+        return problems
+    folder, allowed = owner
+    if folder.startswith("engine/") and folder.split("/")[1] not in layers.ENGINE:
+        problems.append(f"{relative}: module '{folder}' is not in tools/nearlib/layers.py; add it there and "
+                        f"in docs/ARQUITETURA.md")
+        return problems
+    for match in _INCLUDE.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        kind, header = match.groups()
+        if kind == '"':
+            module = header.split("/")[0]
+            if module in layers.ENGINE and module not in allowed:
+                problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed modules: "
+                                f"{', '.join(sorted(allowed)) or 'none'}")
+            continue
+        for prefix, owners in layers.THIRD_PARTY.items():
+            if header.startswith(prefix) and not any(folder == o or folder.startswith(o + "/") for o in owners):
+                where = ", ".join(sorted(owners)) or "nowhere (see FERRAMENTAL.md)"
+                problems.append(f"{relative}:{line}: <{header}> may only be included in {where}")
+    # The logger itself has to write to the console somehow.
+    if folder.startswith(("engine/", "game")) and relative not in layers.BANNED_EXEMPT:
+        for pattern, reason in layers.BANNED.items():
+            for found in re.finditer(pattern, text):
+                line = text.count("\n", 0, found.start()) + 1
+                problems.append(f"{relative}:{line}: {reason}")
+    return problems
+
+
+def check_format(files: list[Path], env: dict, fix: bool) -> list[str]:
+    tool = toolchain.find_tool("clang-format", env)
+    if not tool:
+        return ["clang-format not found; run: python tools/near.py doctor"]
+    if fix:
+        run([tool, "-i", *map(str, files)], env=env, timeout=300)
+        return []
+    result = run([tool, "--dry-run", "--Werror", *map(str, files)], env=env, timeout=300)
+    bad = sorted({rel(Path(m)) for m in re.findall(r"^(.+?):\d+:\d+: (?:error|warning)", result.output, re.M)})
+    return [f"{name}: not formatted; run: python tools/near.py check --fix" for name in bad]
+
+
+def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
+    tool = toolchain.find_tool("clang-tidy", env)
+    if not tool:
+        return ["clang-tidy not found; run: python tools/near.py doctor"]
+    # The clang preset: its compile commands are the ones clang-tidy understands best.
+    built = build.build_preset("clang", env)
+    if not built.ok:
+        return [f"clang-tidy needs the clang preset to build: {built.summary}"]
+    database = build.build_dir("clang")
+    units = [f for f in files if f.suffix == ".cpp"]
+
+    def tidy(path: Path) -> list[str]:
+        result = run([tool, "-p", str(database), "--quiet", str(path)], env=env, timeout=600)
+        found = []
+        for line in result.output.splitlines():
+            match = re.match(r"^(.+?):(\d+):\d+: (?:error|warning): (.+)$", line)
+            if match and (ROOT / "engine" in Path(match[1]).parents or not Path(match[1]).is_absolute()
+                          or any(ROOT / d in Path(match[1]).parents for d in SOURCE_DIRS)):
+                found.append(f"{rel(Path(match[1]))}:{match[2]}: {match[3]}")
+        if not result.ok and not found:
+            found.append(f"{rel(path)}: clang-tidy failed: {result.output.strip()[-300:]}")
+        with log.open("a", encoding="utf-8") as f:
+            f.write(result.output)
+        return found
+
+    with ThreadPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
+        problems = [p for chunk in pool.map(tidy, units) for p in chunk]
+    return sorted(set(problems))
+
+
+def check(args) -> Result:
+    log = new_log("check")
+    files = source_files()
+    env = build.environment()
+    sections = {"layers": check_layers(files)}
+    if not args.no_format:
+        sections["format"] = check_format(files, env, args.fix)
+    if not args.no_tidy:
+        sections["tidy"] = check_tidy(files, env, log)
+    details = [problem for problems in sections.values() for problem in problems]
+    counts = {name: len(problems) for name, problems in sections.items()}
+    summary = ", ".join(f"{name} {n}" for name, n in counts.items())
+    if details:
+        return Result(False, f"{len(details)} problem(s): {summary}", details[:50], {"problems": details}, log)
+    return Result(True, f"{len(files)} files clean ({', '.join(sections)})", data={"files": len(files)}, log=log)
+

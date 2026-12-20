@@ -1,0 +1,243 @@
+# NEAR: Ferramental
+
+Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
+
+**Estado (2026-12-20):** fase 0 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test` e `check` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
+
+---
+
+## 1. Stack
+
+Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda é o `vcpkg.json` com o baseline fixado; esta tabela é só o ponto de partida.
+
+| Área | Escolha | Versão | Entra na fase |
+| --- | --- | --- | --- |
+| Linguagem | C++23, sem módulos | – | 0 |
+| Build | CMake, Ninja, CMakePresets | 4.1 / 1.11 | 0 |
+| Dependências | vcpkg em manifest mode | baseline fixo | 0 |
+| Testes | doctest | 2.5.3 | 0 |
+| Log | spdlog | 1.17.0 | 0 |
+| Matemática | GLM | 1.0.3 | 0 |
+| Jobs | enkiTS | 1.12 | 0 |
+| Profiler de CPU e GPU | Tracy | 0.15.0 | 0 |
+| Hash / mapa rápido | xxHash / unordered-dense | 0.8.4 / 5.4.0 | 0 |
+| Física | **Jolt Physics** | 5.7.0 | 1 |
+| ECS | EnTT | 4.0.0 | 1 |
+| JSON | nlohmann/json | 3.12.0 | 1 |
+| Janela e input | SDL3 | 3.4.22 | 2 |
+| Vulkan | volk, VMA, vk-bootstrap | 1.4.363 / 3.5.0 / 1.4.363 | 2 |
+| Validation layers | vulkan-validationlayers | 1.4.363 | 2 |
+| Shaders | Slang (`slangc`) | 2026.24.2 | 2 |
+| glTF | fastgltf | 1.0.2 | 2 |
+| UI de debug | Dear ImGui | 1.93.1 | 2 |
+| PNG | stb | 2026-08-02 | 2 |
+| Malhas | meshoptimizer | 1.3 | 4 |
+| Texturas | KTX-Software (`ktx`) | 4.4.2 | 4 |
+| Compressão | zstd | 1.6.0 | 4 |
+| Áudio | miniaudio | 0.11.26 | 5 |
+| UI de jogo | RmlUi | 6.3 | 5 |
+| Navegação | Recast/Detour | 1.6.0 | 5 |
+| Rede | ENet | 1.3.18 | 6 |
+
+Animação começa com skinning próprio de glTF. Se faltar mistura e compressão, o candidato é **ozz-animation** (0.17.0), que não está no vcpkg e exigiria overlay port.
+
+### Avaliadas e rejeitadas
+
+| Ferramenta | Motivo |
+| --- | --- |
+| SDL_GPU, bgfx, NVRHI | Com alvo só em Vulkan, seriam uma camada a mais. O SDL_GPU também não tem bindless |
+| SDL_shadercross, glslang | O Slang cobre o caminho até SPIR-V |
+| Vulkan-Hpp | Custo de compilação; RAII por escopo não combina com destruição adiada |
+| HFSM2, BehaviorTree.CPP | FSM própria como dado resolve. Reavaliar se a IA dos inimigos crescer |
+| Optick | Último release em 2022. Tracy faz o mesmo e está ativo |
+| glaze | Muito rápido, mas testa apenas com MSVC 14.50 ou mais novo, e o JSON não roda no runtime final |
+| Conan, FetchContent | Um só gerenciador de dependências |
+| YAML | JSON já atende |
+| GameNetworkingSockets | Criptografia e travessia de NAT são para internet. Na rede local, ENet basta |
+| FMOD, Wwise | Licença comercial e projeto em formato fechado, menos acessível à IA |
+| Box2D, Tiled, LDtk, SDL_ttf | O projeto é só 3D |
+| PIX | Só Direct3D 12 |
+
+---
+
+## 2. Máquina de referência
+
+Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES.
+
+| Item | Situação |
+| --- | --- |
+| CPU | Xeon E5-2680 v4, 14 núcleos / 28 threads, 2,4 GHz. Muitos núcleos, desempenho por thread modesto |
+| RAM | 24 GB |
+| GPU | GTX 1060 6 GB, driver 582.78, Vulkan 1.4.312 |
+| Sistema | Windows 10 Pro 19045. WSL só com docker-desktop, sem distribuição Linux |
+| Instalado | CMake 4.1.1, Ninja 1.11.1, Git e Git LFS, Python 3.11, `gh`, VS 2022 com MSVC 14.36, 14.38 e 14.44, clang-cl 19.1.5, clang-format, clang-tidy e clangd (dentro do VS) |
+| Falta | ccache, RenderDoc (opcional, para uso humano) |
+
+**O que a GPU suporta:** todos os recursos de base do Vulkan 1.3 exigidos em ARQUITETURA, seção 8, além de BC7 e `drawIndirectCount`.
+**O que não suporta:** `shaderFloat16`, mesh shaders, ray query e variable rate shading. O driver lista `ray_tracing_pipeline`, mas essa geração não tem hardware dedicado; trate como indisponível.
+
+### Armadilhas confirmadas
+
+- **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
+- **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
+- **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
+
+---
+
+## 3. Build
+
+### Presets
+
+| Preset | Uso | Detalhes |
+| --- | --- | --- |
+| `dev` | Dia a dia, padrão | Otimizado (`/O2`) com asserts, símbolos e Tracy sob demanda |
+| `debug` | Depuração passo a passo | Sem otimização. Usa a CRT de release, como todos os presets, para que cada dependência seja compilada uma só vez |
+| `asan` | Memória | AddressSanitizer, com dependências também instrumentadas (triplet `-asan`) |
+| `clang` | Segunda opinião | clang-cl no Windows, Clang no Linux |
+| `tsan`, `ubsan` | Corridas e comportamento indefinido | Só Linux (CI), sempre com Clang |
+| `ship` | Distribuição | LTO, sem asserts e sem ferramentas |
+
+Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Headers de terceiros entram como `SYSTEM`. O alvo de CPU é **x86-64-v3** (AVX2 e FMA), o mesmo que o Jolt assume por padrão.
+
+### CMake
+
+- Um target por módulo. Sem `include_directories` nem `link_libraries` globais.
+- Arquivos listados explicitamente. `GLOB` esconde arquivo esquecido.
+- `CMAKE_EXPORT_COMPILE_COMMANDS` ligado, para clangd e clang-tidy.
+
+### vcpkg
+
+- `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
+- Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
+- Use as features `rtti` e `debugrenderer` do `joltphysics`. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
+- O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
+- Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
+
+### Tempo de compilação
+
+O ciclo da IA é limitado por compilar e testar, então isto é requisito. Meta: **build incremental de um `.cpp` abaixo de 5 s e `near test` abaixo de 10 s.**
+
+- ccache quando instalado, e `lld-link` em todos os presets menos `asan` e `ship`.
+- Medido na fase 0: recompilar um `.cpp` leva de 1,5 a 2,2 s; um header incluído em quase tudo, 6 s; `near test` sem mudanças, 2,8 s.
+- PCH por módulo, só com `std` estável. Nada de PCH global.
+- Headers do Vulkan, Jolt, SDL, nlohmann e spdlog **só em `.cpp`** ou em header interno do módulo.
+- Forward declaration por padrão; templates pesados instanciados em um único `.cpp`.
+
+---
+
+## 4. CLI `near`
+
+Ponto de entrada único, em Python e sem dependências externas: `python tools/near.py <comando>`.
+
+| Comando | Faz |
+| --- | --- |
+| `doctor` | Confere compilador, GPU e dependências, e diz como corrigir. **Existe** |
+| `setup` | Baixa o vcpkg fixado e configura os presets. **Existe** |
+| `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
+| `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
+| `check [--fix] [--no-tidy]` | Formatação, clang-tidy e camadas. **Existe**; a validação de `assets/` vem na fase 1 |
+| `cook` | Cozinha os assets alterados |
+| `run [cena]` | Abre o jogo |
+| `sim <cena> --ticks N [--replay R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos |
+| `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
+| `replay <arquivo> [--verify]` | Reexecuta e confere os hashes |
+| `diff-state A B` | Mostra quais componentes divergiram e em que tick |
+| `bench [cena]` | Mede e compara com a referência |
+| `mv A B` | Move asset e corrige referências |
+
+**Contrato para todos os comandos:**
+
+- Código de saída 0 só em sucesso.
+- Resumo curto no terminal; log completo em `.near/out/`, com o caminho impresso.
+- `--json` para saída estruturada.
+- Nunca pede confirmação nem abre diálogo.
+- Tem tempo limite. Travar também é falha.
+
+### Ciclo de trabalho da IA
+
+```
+editar → near build → near test → near sim (dump) → near shot (olhar o PNG) → near check
+```
+
+### Relato humano para a IA
+
+Durante o jogo, **F8** grava `.near/reports/<data>/` com screenshot, estado do mundo, log, informações do sistema e o replay dos últimos 30 segundos. O humano diz "olhe o último relato" e a IA reproduz o problema com `near replay`. Crashes geram a mesma pasta, com a pilha de chamadas. É a ponte entre quem joga e quem programa, sem precisar de MCP.
+
+---
+
+## 5. Testes
+
+| Tipo | O que garante |
+| --- | --- |
+| Unitário (doctest) | Matemática, serialização, FSM, containers |
+| Cenário | Monta um `World`, roda N ticks e verifica: "a porta abre em 60 ticks" |
+| Replay | Mesmo hash por tick. Ao divergir, mostra o primeiro tick e os componentes |
+| Isolamento | Dois `World` no mesmo processo não se afetam |
+| Ida e volta | Carregar e salvar a cena gera arquivo idêntico |
+| Imagem | `near shot` contra a referência, com tolerância, sempre na mesma GPU |
+| Rede | Host e clientes por `Loopback`, com atraso e perda |
+| Desempenho | `near bench`; ver OTIMIZACOES, seção 2 |
+
+Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de imagem ou hash é decisão consciente, explicada no commit, nunca um jeito de fazer o teste passar.
+
+---
+
+## 6. Diagnóstico
+
+| Ferramenta | Uso | Serve à IA? |
+| --- | --- | --- |
+| Validation layers, com sync validation | Erros de Vulkan; ligadas em `debug`, `dev` e testes. Um erro derruba o teste | Sim, texto |
+| ASan, UBSan, TSan | Memória, UB e corridas | Sim, texto |
+| Tracy | Tempo de CPU e GPU, memória e locks. Desligado até `nr::profiler::start()`, e só em localhost | Sim: `tracy-capture` e `tracy-csvexport` (feature `cli-tools`, a adicionar quando for usada) |
+| Debug renderer do Jolt | Ver colisores e contatos em `near shot --physics` | Sim, imagem |
+| RenderDoc | Inspecionar um frame | Parcial: captura por API, análise sobretudo humana |
+| Nsight Graphics | Desempenho fino da GPU | Humano. Confirme antes se a versão ainda suporta a série 10 |
+| Visual Studio | Depurador | Humano |
+
+Nomeie todo objeto e passe do Vulkan com `VK_EXT_debug_utils`: as mensagens passam a citar `shadow_atlas` em vez de um endereço.
+
+O log é gravado também em JSONL, com tick, módulo e nível.
+
+---
+
+## 7. Conteúdo
+
+| Etapa | Ferramenta |
+| --- | --- |
+| Modelos e animação | Blender, exportando `.glb`. A IA pode usar `blender --background --python script.py` |
+| Texturas | Qualquer editor que salve PNG ou EXR |
+| Cozinha de malha | fastgltf e meshoptimizer: índices, LODs, quantização |
+| Cozinha de textura | `ktx` para KTX2: BC7 em cor, BC5 em normais |
+| Áudio | WAV na fonte; formato comprimido para música |
+| UI | `.rml` e `.rcss`, texto que a IA edita direto |
+
+Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.blend` fica em `assets/_source/`. Todo asset externo tem origem e licença anotadas em `assets/CREDITS.md`.
+
+---
+
+## 8. CI
+
+GitHub Actions, a cada push:
+
+1. Windows MSVC `dev`: build, testes e `near check`.
+2. Linux Clang com ASan e UBSan: build e testes.
+3. Linux Clang com TSan: testes de simulação e jobs.
+4. Linux GCC: build.
+5. Cozinha dos assets e compilação dos shaders.
+
+Os runners padrão não têm GPU. Testes de imagem rodam em Vulkan por software (lavapipe), com referências próprias, ou na máquina local. Medição de desempenho só vale na máquina de referência.
+
+Como não há Linux local, **o CI é a única prova de que o código funciona lá**, e deve existir desde a fase 0.
+
+---
+
+## 9. Regras para dependências
+
+1. Só entra se resolver um problema da fase atual e se escrever à mão for claramente pior.
+2. Licença permissiva: MIT, BSD, zlib, Apache 2.0.
+3. Uma biblioteca por finalidade.
+4. Fica atrás de um módulo. Só `engine/physics` inclui Jolt; só `engine/rhi` e `engine/render` incluem Vulkan.
+5. Atualizar é um commit isolado, com todos os testes rodando.
+6. Ao adicionar ou trocar, atualize a tabela da seção 1 no mesmo commit.
+
+**Aviso para IAs:** algumas destas versões são mais novas que o seu treinamento. O EnTT 4.0, por exemplo, removeu e renomeou partes da API 3.x. Na dúvida, leia o header em `.near/` em vez de confiar na memória.

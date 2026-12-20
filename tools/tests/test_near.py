@@ -1,0 +1,108 @@
+"""Tests for the near command line. Run: python -m unittest discover -s tools/tests"""
+
+import contextlib
+import io
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from nearlib import build, check, cli, common, doctor, toolchain  # noqa: E402
+
+
+def call(*argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), mock.patch.object(cli, "setup_stdio"):
+        code = cli.main(list(argv))
+    return code, out.getvalue()
+
+
+class DoctorTest(unittest.TestCase):
+    def test_missing_required_tool_fails_and_names_it(self):
+        real = toolchain.find_tool
+        with mock.patch.object(toolchain, "find_tool", lambda n, e: None if n == "cmake" else real(n, e)):
+            code, out = call("doctor", "--json")
+        report = json.loads(out)
+        self.assertEqual(code, 1)
+        self.assertFalse(report["ok"])
+        self.assertIn("cmake", report["summary"])
+
+    def test_old_version_is_rejected(self):
+        with mock.patch.object(doctor, "_version", return_value="3.9.1"):
+            env = {"PATH": str(Path(sys.executable).parent)}
+            check = doctor.check_tool(Path(sys.executable).name, env, minimum="3.28")
+        self.assertEqual(check.status, doctor.FAIL)
+
+    def test_missing_optional_tool_is_only_a_warning(self):
+        check = doctor.check_tool("surely-not-installed", {"PATH": ""}, required=False)
+        self.assertEqual(check.status, doctor.WARN)
+
+
+class RunTest(unittest.TestCase):
+    def test_timeout_is_a_failure(self):
+        result = common.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+        self.assertTrue(result.timed_out)
+        self.assertFalse(result.ok)
+        self.assertLess(result.seconds, 10)
+
+    def test_unknown_program_explains_the_fix(self):
+        with self.assertRaisesRegex(common.NearError, "doctor"):
+            common.run(["surely-not-installed"])
+
+
+class ErrorParsingTest(unittest.TestCase):
+    def check(self, line, expected):
+        errors = build.parse_errors(f"[1/2] Building\n{line}\n{line}\nninja: build stopped\n")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(expected, errors[0])
+
+    def test_compilers(self):
+        self.check(r"D:\x\a.cpp(12): error C2065: 'y': undeclared identifier", "a.cpp:12: error C2065: 'y'")
+        self.check(r"D:\x\a.cpp(12,3): fatal error C1083: cannot open", "a.cpp:12: fatal error C1083")
+        self.check(r"D:\x\a.cpp(12,3): error: unknown type", "a.cpp:12: error: unknown type")
+        self.check("/x/a.cpp:12:3: error: unknown type", "a.cpp:12: error: unknown type")
+
+    def test_linkers(self):
+        self.check("a.obj : error LNK2019: unresolved external symbol f", "LNK2019")
+        self.check("lld-link: error: undefined symbol: f", "undefined symbol: f")
+        self.check("a.cpp:(.text+0x5): undefined reference to `f()'", "undefined reference")
+
+    def test_warning_promoted_to_error_shows_the_cause(self):
+        output = ("a.cpp(3): error C2220: the following warning is treated as an error\n"
+                  "a.cpp(3): warning C4100: 'x': unreferenced parameter\n")
+        errors = build.parse_errors(output)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("a.cpp:3: warning C4100", errors[0])
+
+    def test_warnings_are_not_errors(self):
+        self.assertEqual(build.parse_errors("a.cpp(1): warning C4100: unused"), [])
+
+
+class LayerTest(unittest.TestCase):
+    def test_simulation_may_not_include_presentation(self):
+        problems = check.layer_problems("engine/sim/world.cpp", '#include "render/view.h"\n')
+        self.assertEqual(len(problems), 1)
+        self.assertIn("engine/sim/world.cpp:1: engine/sim may not include \"render/view.h\"", problems[0])
+
+    def test_third_party_stays_in_its_module(self):
+        text = '#include "core/log.h"\n#include <Jolt/Jolt.h>\n'
+        self.assertEqual(check.layer_problems("engine/physics/body.cpp", text), [])
+        problems = check.layer_problems("game/sim/player.cpp", text)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("player.cpp:2: <Jolt/Jolt.h> may only be included in engine/physics", problems[0])
+
+    def test_unknown_module_must_be_declared(self):
+        problems = check.layer_problems("engine/magic/thing.cpp", "")
+        self.assertIn("not in tools/nearlib/layers.py", problems[0])
+
+    def test_determinism_rules(self):
+        self.assertTrue(check.layer_problems("engine/sim/ai.cpp", "int x = rand();\n"))
+        self.assertTrue(check.layer_problems("game/sim/loot.cpp", "std::mt19937 gen;\n"))
+        self.assertEqual(check.layer_problems("engine/sim/ai.cpp", "int x = brand();\n"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

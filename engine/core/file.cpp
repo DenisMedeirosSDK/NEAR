@@ -1,0 +1,80 @@
+#include "core/file.h"
+
+#include <cstdio>
+#include <fstream>
+#include <system_error>
+
+namespace nr {
+namespace {
+
+template <class Container>
+Result<Container> read_all(const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) {
+        std::error_code ec;
+        const char* reason = std::filesystem::exists(path, ec) ? "cannot be opened" : "does not exist";
+        return fail("file '{}' {}", path_to_utf8(path), reason);
+    }
+    Container data;
+    stream.seekg(0, std::ios::end);
+    data.resize(static_cast<size_t>(stream.tellg()));
+    stream.seekg(0, std::ios::beg);
+    stream.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    if (!stream) {
+        return fail("reading file '{}' failed", path_to_utf8(path));
+    }
+    return data;
+}
+
+} // namespace
+
+std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string text = path.generic_u8string();
+    return {reinterpret_cast<const char*>(text.data()), text.size()};
+}
+
+Result<std::string> read_text(const std::filesystem::path& path) {
+    return read_all<std::string>(path);
+}
+
+Result<std::vector<std::byte>> read_bytes(const std::filesystem::path& path) {
+    return read_all<std::vector<std::byte>>(path);
+}
+
+Result<void> write_atomic(const std::filesystem::path& path, std::span<const std::byte> bytes) {
+    std::error_code ec;
+    if (path.has_parent_path()) {
+        std::filesystem::create_directories(path.parent_path(), ec);
+        if (ec) {
+            return fail("cannot create folder '{}': {}", path_to_utf8(path.parent_path()), ec.message());
+        }
+    }
+    std::filesystem::path temp = path;
+    temp += ".tmp";
+    {
+        std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
+        stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        stream.close();
+        if (!stream) {
+            std::filesystem::remove(temp, ec);
+            return fail("cannot write file '{}'", path_to_utf8(temp));
+        }
+    }
+    std::filesystem::rename(temp, path, ec); // replaces the target, also on Windows
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        return fail("cannot replace '{}': {}", path_to_utf8(path), ec.message());
+    }
+    return {};
+}
+
+Result<void> write_text_atomic(const std::filesystem::path& path, std::string_view text) {
+    return write_atomic(path, std::as_bytes(std::span(text.data(), text.size())));
+}
+
+} // namespace nr
