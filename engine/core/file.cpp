@@ -29,7 +29,8 @@ Result<Container> read_all(const std::filesystem::path& path) {
 } // namespace
 
 std::filesystem::path path_from_utf8(std::string_view utf8) {
-    return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
 }
 
 std::string path_to_utf8(const std::filesystem::path& path) {
@@ -37,7 +38,9 @@ std::string path_to_utf8(const std::filesystem::path& path) {
     return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
-Result<std::string> read_text(const std::filesystem::path& path) { return read_all<std::string>(path); }
+Result<std::string> read_text(const std::filesystem::path& path) {
+    return read_all<std::string>(path);
+}
 
 Result<std::vector<std::byte>> read_bytes(const std::filesystem::path& path) {
     return read_all<std::vector<std::byte>>(path);

@@ -7,7 +7,8 @@ namespace nr {
 // Real time, for measuring and pacing frames. The simulation never reads it: it counts ticks.
 class Stopwatch {
 public:
-    Stopwatch() : start_(Clock::now()) {}
+    Stopwatch()
+        : start_(Clock::now()) {}
 
     void restart() { start_ = Clock::now(); }
 

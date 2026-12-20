@@ -12,9 +12,9 @@
 
 namespace nr {
 
-// Linear allocator for temporary data: allocating is a pointer bump, freeing is reset() for everything at once.
-// Typical use: one arena per frame or per tick, reset at the start. Capacity is fixed; running out is a bug
-// reported by NR_ASSERT with the numbers needed to resize it.
+// Linear allocator for temporary data: allocating is a pointer bump, freeing is reset() for everything at
+// once. Typical use: one arena per frame or per tick, reset at the start. Capacity is fixed; running out is a
+// bug reported by NR_ASSERT with the numbers needed to resize it.
 class Arena {
 public:
     explicit Arena(size_t capacity, const char* name = "arena");
@@ -51,7 +51,9 @@ public:
     }
 
     size_t used() const { return used_; }
+
     size_t capacity() const { return capacity_; }
+
     // Largest use since creation: the number to size the capacity with.
     size_t high_water() const { return high_water_; }
 
@@ -66,8 +68,12 @@ private:
 // Returns the arena to where it was when the scope began.
 class ArenaScope {
 public:
-    explicit ArenaScope(Arena& arena) : arena_(arena), mark_(arena.mark()) {}
+    explicit ArenaScope(Arena& arena)
+        : arena_(arena)
+        , mark_(arena.mark()) {}
+
     ~ArenaScope() { arena_.rewind(mark_); }
+
     ArenaScope(const ArenaScope&) = delete;
     ArenaScope& operator=(const ArenaScope&) = delete;
 

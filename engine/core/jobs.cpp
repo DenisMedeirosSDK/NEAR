@@ -14,8 +14,11 @@ namespace {
 
 class RangeTask final : public enki::ITaskSet {
 public:
-    RangeTask(uint32_t count, uint32_t min_batch, void (*fn)(void*, uint32_t, uint32_t, uint32_t), void* context)
-        : ITaskSet(count, min_batch), fn_(fn), context_(context) {}
+    RangeTask(uint32_t count, uint32_t min_batch, void (*fn)(void*, uint32_t, uint32_t, uint32_t),
+              void* context)
+        : ITaskSet(count, min_batch)
+        , fn_(fn)
+        , context_(context) {}
 
     void ExecuteRange(enki::TaskSetPartition range, uint32_t thread_index) override {
         NR_ZONE("job");
@@ -34,16 +37,21 @@ void name_worker(uint32_t thread_index) {
 
 } // namespace
 
-JobSystem::JobSystem(uint32_t worker_threads) : scheduler_(std::make_unique<enki::TaskScheduler>()) {
+JobSystem::JobSystem(uint32_t worker_threads)
+    : scheduler_(std::make_unique<enki::TaskScheduler>()) {
     enki::TaskSchedulerConfig config;
     config.numTaskThreadsToCreate = worker_threads;
     config.profilerCallbacks.threadStart = name_worker;
     scheduler_->Initialize(config);
 }
 
-JobSystem::~JobSystem() { scheduler_->WaitforAllAndShutdown(); }
+JobSystem::~JobSystem() {
+    scheduler_->WaitforAllAndShutdown();
+}
 
-uint32_t JobSystem::thread_count() const { return scheduler_->GetNumTaskThreads(); }
+uint32_t JobSystem::thread_count() const {
+    return scheduler_->GetNumTaskThreads();
+}
 
 uint32_t JobSystem::default_worker_count() {
     // The calling thread also works, so one fewer than the hardware offers.

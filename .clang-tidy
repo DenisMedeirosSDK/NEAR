@@ -6,6 +6,7 @@ Checks: >
   -bugprone-exception-escape,
   clang-analyzer-*,
   concurrency-*,
+  -concurrency-mt-unsafe,
   misc-definitions-in-headers,
   misc-unused-using-decls,
   modernize-use-nullptr,

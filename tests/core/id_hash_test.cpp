@@ -8,11 +8,11 @@
 using namespace nr::literals;
 
 TEST_CASE("id: same name gives the same id, at compile time and at run time") {
-    constexpr nr::NameId jump = "jump"_id;
-    static_assert(jump == nr::NameId("jump"));
-    static_assert(jump != "jumps"_id);
+    constexpr nr::NameId kJump = "jump"_id;
+    static_assert(kJump == nr::NameId("jump"));
+    static_assert(kJump != "jumps"_id);
     const std::string runtime = "jump";
-    CHECK(nr::NameId(runtime) == jump);
+    CHECK(nr::NameId(runtime) == kJump);
     CHECK_FALSE(nr::NameId().valid());
 }
 

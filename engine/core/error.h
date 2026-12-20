@@ -34,8 +34,7 @@ std::unexpected<Error> fail(std::format_string<Args...> format, Args&&... args) 
 // if (!mesh) return nr::forward_error(std::move(mesh), "while loading entity '{}'", id);
 template <class T, class... Args>
 std::unexpected<Error> forward_error(Result<T>&& result, std::format_string<Args...> format, Args&&... args) {
-    return std::unexpected(
-        std::move(result).error().with(std::format(format, std::forward<Args>(args)...)));
+    return std::unexpected(std::move(result).error().with(std::format(format, std::forward<Args>(args)...)));
 }
 
 } // namespace nr

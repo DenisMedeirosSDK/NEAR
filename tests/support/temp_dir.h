@@ -2,7 +2,8 @@
 
 #include <filesystem>
 
-// Folder that belongs to one test and disappears with it. Unique per process, so presets can be tested in parallel.
+// Folder that belongs to one test and disappears with it. Unique per process, so presets can be tested in
+// parallel.
 class TempDir {
 public:
     TempDir();

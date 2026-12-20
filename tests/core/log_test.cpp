@@ -43,6 +43,7 @@ TEST_CASE("log: nothing is lost with several threads writing more than the queue
     nr::log::init({.console_level = nr::log::Level::Error, .jsonl_path = path});
     {
         std::vector<std::jthread> threads;
+        threads.reserve(4);
         for (int t = 0; t < 4; ++t) {
             threads.emplace_back([t] {
                 for (int i = 0; i < 5000; ++i) {

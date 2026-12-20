@@ -18,6 +18,7 @@ TEST_CASE("arena: allocations are aligned and reset frees everything") {
     struct Point {
         float x, y;
     };
+
     const Point* p = arena.make<Point>(1.f, 2.f);
     CHECK(p->y == 2.f);
     CHECK(arena.make_array<int>(10).size() == 10);

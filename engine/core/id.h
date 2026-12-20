@@ -9,14 +9,16 @@
 
 namespace nr {
 
-// Name turned into a number, so nothing compares strings during the game. Made where text is read, never per tick:
+// Name turned into a number, so nothing compares strings during the game. Made where text is read, never per
+// tick:
 //   constexpr NameId kJump = "jump"_id;
 struct NameId {
     uint64_t value = 0;
 
     constexpr NameId() = default;
 
-    constexpr explicit NameId(std::string_view name) : value(fnv1a(name)) {}
+    constexpr explicit NameId(std::string_view name)
+        : value(fnv1a(name)) {}
 
     constexpr bool valid() const { return value != 0; }
 
@@ -25,7 +27,9 @@ struct NameId {
 
 inline namespace literals {
 
-consteval NameId operator""_id(const char* text, size_t size) { return NameId(std::string_view(text, size)); }
+consteval NameId operator""_id(const char* text, size_t size) {
+    return NameId(std::string_view(text, size));
+}
 
 } // namespace literals
 

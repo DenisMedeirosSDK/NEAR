@@ -12,7 +12,8 @@ class TaskScheduler;
 
 namespace nr {
 
-// One pool of threads for the whole process (enkiTS). Owned by the app and passed by reference; Jolt uses it too.
+// One pool of threads for the whole process (enkiTS). Owned by the app and passed by reference; Jolt uses it
+// too.
 //
 // Rules (docs/OTIMIZACOES.md, section 3):
 //  - parallelize inside a system, not systems against each other;
@@ -31,8 +32,8 @@ public:
 
     static uint32_t default_worker_count();
 
-    // Calls fn(begin, end, thread_index) for disjoint ranges that cover [0, count), and returns when all are done.
-    // The calling thread works too. Safe to nest. Does not allocate.
+    // Calls fn(begin, end, thread_index) for disjoint ranges that cover [0, count), and returns when all are
+    // done. The calling thread works too. Safe to nest. Does not allocate.
     template <class Fn>
     void parallel_for(uint32_t count, uint32_t min_batch, Fn&& fn) {
         static_assert(std::is_invocable_v<Fn&, uint32_t, uint32_t, uint32_t>,

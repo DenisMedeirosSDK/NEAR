@@ -36,7 +36,8 @@ std::string call_stack() {
 } // namespace
 
 void assert_failed(const char* condition, const std::string& message, std::source_location where) {
-    // The queued messages come out first, so the log reads in order. The assert itself is then written directly.
+    // The queued messages come out first, so the log reads in order. The assert itself is then written
+    // directly.
     log::shutdown();
     log::write(log::Level::Error, "assert",
                std::format("{}:{}: NR_ASSERT({}) failed: {}\n  in {}\n  call stack:{}", where.file_name(),

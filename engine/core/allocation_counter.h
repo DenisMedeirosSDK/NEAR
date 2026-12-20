@@ -2,7 +2,8 @@
 
 #include <cstdint>
 
-// Counts calls to operator new on the current thread, to prove that code which runs every tick does not allocate:
+// Counts calls to operator new on the current thread, to prove that code which runs every tick does not
+// allocate:
 //
 //   nr::AllocationCounter counter;
 //   update_doors(world);
@@ -17,7 +18,8 @@ uint64_t allocations_on_this_thread();
 
 class AllocationCounter {
 public:
-    AllocationCounter() : start_(allocations_on_this_thread()) {}
+    AllocationCounter()
+        : start_(allocations_on_this_thread()) {}
 
     uint64_t count() const { return allocations_on_this_thread() - start_; }
 

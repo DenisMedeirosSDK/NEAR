@@ -66,7 +66,8 @@ TEST_CASE("jobs: nested calls and empty ranges work") {
     std::atomic<int> total = 0;
     jobs.parallel_for(8, 1, [&](uint32_t begin, uint32_t end, uint32_t) {
         for (uint32_t i = begin; i < end; ++i) {
-            jobs.parallel_for(100, 10, [&](uint32_t b, uint32_t e, uint32_t) { total += static_cast<int>(e - b); });
+            jobs.parallel_for(100, 10,
+                              [&](uint32_t b, uint32_t e, uint32_t) { total += static_cast<int>(e - b); });
         }
     });
     CHECK(total == 800);
