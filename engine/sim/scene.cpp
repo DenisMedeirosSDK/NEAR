@@ -72,8 +72,11 @@ json::Value dump_world(const World& world) {
         }
         entities.add(*name, std::move(components));
     }
+    Snapshot snapshot;
+    world.save(snapshot);
     json::Value dump = json::Value::object();
     dump.add("tick", json::Value::from_int(static_cast<int64_t>(world.tick)));
+    dump.add("hash", json::Value::from_string(std::format("{:016x}", hash_snapshot(snapshot))));
     dump.add("entities", std::move(entities));
     return dump;
 }

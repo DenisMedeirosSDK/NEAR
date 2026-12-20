@@ -107,7 +107,10 @@ int run(const Options& options) {
         }
     }
     const auto entities = world.registry.view<nr::Name>().size();
-    std::println("tick {}, {} entities, {:.4f} ms per tick", world.tick, entities,
+    nr::Snapshot snapshot;
+    world.save(snapshot);
+    std::println("tick {}, {} entities, hash {:016x}, {:.4f} ms per tick", world.tick, entities,
+                 nr::hash_snapshot(snapshot),
                  options.ticks == 0 ? 0.0 : milliseconds / static_cast<double>(options.ticks));
     return 0;
 }

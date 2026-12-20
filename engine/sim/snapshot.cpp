@@ -1,0 +1,133 @@
+#include "core/assert.h"
+#include "core/hash.h"
+#include "data/binary.h"
+#include "sim/world.h"
+
+#include <format>
+#include <string>
+
+namespace nr {
+
+namespace {
+
+constexpr uint32_t kMagic = 0x4E534E52; // "RNSN"
+constexpr uint32_t kVersion = 1;
+
+// Layout of the whole table, so a snapshot from another build is refused instead of misread.
+uint64_t schema_hash(const ComponentTable& table) {
+    std::string text = data::layout<Name>();
+    for (const ComponentType& type : table.types()) {
+        text += "|" + type.name + "=" + type.layout;
+    }
+    return hash_string(text);
+}
+
+} // namespace
+
+void World::save(Snapshot& out) const {
+    NR_ASSERT(pending_destroy_.empty() && pending_spawn_.empty(),
+              "snapshot in the middle of a tick, before flush");
+    data::BinaryWriter writer;
+    writer.bytes.swap(out.bytes);
+    writer.bytes.clear();
+    out.sections.clear();
+    auto section = [&](std::string name, auto&& write) {
+        const size_t begin = writer.bytes.size();
+        write();
+        out.sections.push_back({std::move(name), begin, writer.bytes.size()});
+    };
+
+    section("world", [&] {
+        writer.pod(kMagic);
+        writer.pod(kVersion);
+        writer.pod(schema_hash(components_));
+        writer.pod(tick);
+        writer.pod(rng.state);
+        writer.pod(rng.increment);
+        writer.pod(spawn_count_);
+    });
+    // Every identifier ever made, live ones first, then the free list with its versions: restoring it makes
+    // the next created entity the same as in the original.
+    section("entities", [&] {
+        const auto& storage = *registry.storage<Entity>(); // always exists
+        writer.pod(static_cast<uint32_t>(storage.size()));
+        writer.pod(static_cast<uint32_t>(storage.free_list()));
+        for (size_t i = 0; i < storage.size(); ++i) {
+            writer.pod(storage.data()[i]);
+        }
+    });
+    section("name", [&] { save_pool<Name>(registry, writer); });
+    for (const ComponentType& type : components_.types()) {
+        section(type.name, [&] { type.save(registry, writer); });
+    }
+    out.bytes.swap(writer.bytes);
+}
+
+Result<void> World::restore(std::span<const std::byte> bytes) {
+    data::BinaryReader reader(bytes);
+    if (reader.pod<uint32_t>() != kMagic || reader.pod<uint32_t>() != kVersion) {
+        return fail("not a NEAR snapshot, or from an older format");
+    }
+    if (reader.pod<uint64_t>() != schema_hash(components_)) {
+        return fail("snapshot made by a build with other components or fields; it can only be loaded by the "
+                    "same build");
+    }
+    const auto saved_tick = reader.pod<uint64_t>();
+    const auto rng_state = reader.pod<uint64_t>();
+    const auto rng_increment = reader.pod<uint64_t>();
+    const auto spawn_count = reader.pod<uint64_t>();
+
+    registry.clear();
+    auto& entities = registry.storage<Entity>();
+    entities.clear();
+    names_.clear();
+    pending_destroy_.clear();
+    pending_spawn_.clear();
+
+    const auto size = reader.pod<uint32_t>();
+    const auto in_use = reader.pod<uint32_t>();
+    if (in_use > size || size > reader.remaining() / sizeof(Entity)) {
+        reader.fail();
+    }
+    Entity highest = entt::null;
+    for (uint32_t i = 0; i < size && !reader.failed(); ++i) {
+        const auto entity = reader.pod<Entity>();
+        entities.generate(entity);
+        highest =
+            highest == entt::null || entt::to_entity(entity) > entt::to_entity(highest) ? entity : highest;
+    }
+    if (!reader.failed()) {
+        entities.free_list(in_use);
+        if (highest != entt::null) {
+            entities.start_from(entt::entt_traits<Entity>::next(highest));
+        }
+        load_pool<Name>(registry, reader);
+        for (const ComponentType& type : components_.types()) {
+            type.load(registry, reader);
+        }
+    }
+    if (reader.failed() || reader.remaining() != 0) {
+        registry.clear();
+        entities.clear();
+        return fail("snapshot is damaged: {} of {} bytes read", reader.position(), bytes.size());
+    }
+
+    tick = saved_tick;
+    rng.state = rng_state;
+    rng.increment = rng_increment;
+    spawn_count_ = spawn_count;
+    for (const auto [entity, name] : registry.view<Name>().each()) {
+        names_.emplace(name.value, entity);
+    }
+    return {};
+}
+
+uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section) {
+    return hash_bytes(std::span(snapshot.bytes).subspan(section.begin, section.end - section.begin));
+}
+
+uint64_t hash_snapshot(const Snapshot& snapshot) {
+    return hash_bytes(snapshot.bytes);
+}
+
+} // namespace nr

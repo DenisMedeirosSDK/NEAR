@@ -5,6 +5,7 @@ near_module(sim
         component_table.cpp
         rng.cpp
         scene.cpp
+        snapshot.cpp
         world.cpp
     PUBLIC
         near::core

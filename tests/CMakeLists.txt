@@ -13,6 +13,7 @@ add_executable(near_tests
     core/sanitizer_test.cpp
     data/json_test.cpp
     data/serialize_test.cpp
+    sim/snapshot_test.cpp
     sim/world_test.cpp
     support/death.cpp
     support/temp_dir.cpp

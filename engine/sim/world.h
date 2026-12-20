@@ -10,8 +10,10 @@
 
 #include <entt/entity/registry.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -20,6 +22,18 @@
 namespace nr {
 
 inline constexpr uint32_t kTickRate = 60;
+
+struct SnapshotSection {
+    std::string name;
+    size_t begin = 0;
+    size_t end = 0;
+};
+
+struct Snapshot {
+    std::vector<std::byte> bytes;
+    std::vector<SnapshotSection> sections;
+};
+
 inline constexpr float kTickSeconds = 1.f / static_cast<float>(kTickRate);
 
 class World {
@@ -52,6 +66,13 @@ public:
     // Number of spawns so far; part of the state, because it picks the next name.
     uint64_t spawn_count() const { return spawn_count_; }
 
+    // Snapshot: the whole state in bytes, only between ticks. `out` is reused to avoid allocating every tick.
+    // Each section ("world", "entities", "name", then one per component) is recorded so its hash can point
+    // at what diverged.
+    void save(Snapshot& out) const;
+    // Replaces the whole state. Fails, without a partial state, if the snapshot is from another build.
+    Result<void> restore(std::span<const std::byte> bytes);
+
 private:
     struct StringHash {
         using is_transparent = void;
@@ -71,6 +92,9 @@ private:
     std::vector<PendingSpawn> pending_spawn_;
     uint64_t spawn_count_ = 0;
 };
+
+uint64_t hash_snapshot(const Snapshot& snapshot);
+uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section);
 
 // Reads {"transform": {...}, ...} into the entity. Unknown component names are errors.
 Result<void> read_components(World& world, Entity entity, const json::Value& components,

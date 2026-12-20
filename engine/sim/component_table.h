@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/error.h"
+#include "data/binary.h"
 #include "data/json.h"
 #include "data/serialize.h"
 #include "sim/components.h"
@@ -9,9 +10,44 @@
 
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace nr {
+
+// A component pool in its packed order, which is also the order views iterate. Restoring in the same order
+// keeps iteration, and so the simulation, identical after a restore.
+template <class T>
+void save_pool(const entt::registry& registry, data::BinaryWriter& out) {
+    const auto* storage = registry.storage<T>();
+    const size_t count = storage != nullptr ? storage->size() : 0;
+    out.pod(static_cast<uint32_t>(count));
+    for (size_t i = 0; i < count; ++i) {
+        const Entity entity = storage->data()[i];
+        out.pod(entity);
+        if constexpr (!std::is_empty_v<T>) {
+            data::save(out, storage->get(entity));
+        }
+    }
+}
+
+// Entities must exist already. On bad data, marks the reader failed and stops.
+template <class T>
+void load_pool(entt::registry& registry, data::BinaryReader& in) {
+    const auto count = in.pod<uint32_t>();
+    for (uint32_t i = 0; i < count && !in.failed(); ++i) {
+        const auto entity = in.pod<Entity>();
+        T value{};
+        if constexpr (!std::is_empty_v<T>) {
+            data::load(in, value);
+        }
+        if (in.failed() || !registry.valid(entity) || registry.all_of<T>(entity)) {
+            in.fail();
+            return;
+        }
+        registry.emplace<T>(entity, std::move(value));
+    }
+}
 
 // What the engine can do with one component type without knowing it: read and write it in files and dumps.
 // Function pointers made by add<T>(), so adding a component is one line and nothing registers itself.
@@ -22,6 +58,10 @@ struct ComponentType {
     // On top of the current value when the entity already has the component (prefab, then scene overrides).
     Result<void> (*read)(entt::registry& registry, Entity entity, const json::Value& json,
                          const data::ReadContext& context) = nullptr;
+    // Snapshots: the whole pool, and the binary layout that must match to load it.
+    std::string layout;
+    void (*save)(const entt::registry& registry, data::BinaryWriter& out) = nullptr;
+    void (*load)(entt::registry& registry, data::BinaryReader& in) = nullptr;
 };
 
 // The list of components, in a fixed order: dumps, snapshots and hashes follow it.
@@ -44,6 +84,9 @@ public:
             registry.emplace_or_replace<T>(entity, std::move(value));
             return {};
         };
+        type.layout = data::layout<T>();
+        type.save = save_pool<T>;
+        type.load = load_pool<T>;
         add(std::move(type));
     }
 
