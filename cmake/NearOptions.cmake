@@ -24,8 +24,9 @@ endif()
 add_library(near_options INTERFACE)
 
 if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    # C4127, "conditional expression is constant", fires on legitimate asserts and templates.
     target_compile_options(near_options INTERFACE
-        /W4 /WX /permissive- /utf-8 /Zc:__cplusplus /EHsc
+        /W4 /WX /wd4127 /permissive- /utf-8 /Zc:__cplusplus /EHsc
         /arch:AVX2 /fp:precise
         $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>
         # Clang may fuse a*b+c, which changes results; the simulation must not depend on that.

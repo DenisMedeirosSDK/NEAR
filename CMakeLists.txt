@@ -6,6 +6,8 @@ include(NearPlatform)
 project(near LANGUAGES C CXX)
 
 include(NearOptions)
+include(NearModule)
 enable_testing()
 
+add_subdirectory(engine/core)
 add_subdirectory(tests)

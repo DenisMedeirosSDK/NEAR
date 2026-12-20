@@ -1,0 +1,71 @@
+#include "support/death.h"
+
+#include "core/assert.h"
+#include "core/log.h"
+#include "support/temp_dir.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <map>
+
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
+
+namespace death {
+namespace {
+
+std::string g_executable;
+
+void assert_with_queued_log() {
+    nr::log::init();
+    for (int i = 0; i < 100; ++i) {
+        nr::log::info("test", "queued {}", i);
+    }
+    const int lives = -1;
+    NR_ASSERT(lives >= 0, "lives is {}", lives);
+}
+
+const std::map<std::string_view, void (*)()> kCases = {
+    {"assert_with_queued_log", assert_with_queued_log},
+};
+
+} // namespace
+
+Outcome run(std::string_view case_name) {
+    const TempDir temp;
+    const auto file = temp / "stderr.txt";
+    std::string command = std::format("\"{}\" --death {} 2> \"{}\"", g_executable, case_name, file.string());
+#ifdef _WIN32
+    command = "\"" + command + "\""; // cmd.exe strips the outer pair of quotes
+#endif
+    Outcome outcome;
+    outcome.exit_code = std::system(command.c_str());
+#ifndef _WIN32
+    outcome.exit_code = WIFEXITED(outcome.exit_code) ? WEXITSTATUS(outcome.exit_code) : -1;
+#endif
+    std::ifstream stream(file);
+    outcome.output.assign(std::istreambuf_iterator<char>(stream), {});
+    stream.close();
+    return outcome;
+}
+
+bool handle_child(int argc, char** argv) {
+    g_executable = std::filesystem::absolute(argv[0]).string();
+    if (argc < 3 || std::string_view(argv[1]) != "--death") {
+        return false;
+    }
+    const auto found = kCases.find(argv[2]);
+    if (found == kCases.end()) {
+        std::fprintf(stderr, "unknown death case %s\n", argv[2]);
+        std::exit(2);
+    }
+    found->second();
+    return true;
+}
+
+} // namespace death

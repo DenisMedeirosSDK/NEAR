@@ -3,7 +3,12 @@ find_package(doctest CONFIG REQUIRED)
 add_executable(near_tests
     main.cpp
     toolchain_test.cpp
+    core/error_test.cpp
+    core/log_test.cpp
+    support/death.cpp
+    support/temp_dir.cpp
 )
-target_link_libraries(near_tests PRIVATE near_options doctest::doctest)
+target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(near_tests PRIVATE near_options near::core doctest::doctest)
 
 add_test(NAME near_tests COMMAND near_tests)
