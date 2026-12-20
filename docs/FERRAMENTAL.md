@@ -139,9 +139,9 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
 | `run [cena]` | Abre o jogo |
-| `sim <cena> --ticks N [--bots K] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL. **Existe** |
+| `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
 | `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
-| `replay <arquivo> [--verify]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
+| `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
 | `mv A B` | Move asset e corrige referências |

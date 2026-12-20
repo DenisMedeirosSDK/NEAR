@@ -3,6 +3,7 @@
 #include "core/assert.h"
 #include "core/jobs.h"
 #include "core/log.h"
+#include "data/binary.h"
 #include "physics/jolt.h"
 #include "physics/jolt_jobs.h"
 #include "sim/world.h"
@@ -11,10 +12,12 @@
 #include <array>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -211,17 +214,31 @@ bool jolt_assert(const char* expression, const char* message, const char* file, 
 
 } // namespace
 
-// Everything Jolt keeps for one World. Lives in the registry's context.
-struct PhysicsWorld {
-    PhysicsWorld(JobSystem& jobs, const Limits& limits)
-        : jobs(jobs, JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers)
-        , temp(size_t{limits.temp_memory_mb} * 1024 * 1024) {
-        system.Init(limits.max_bodies, 0, limits.max_body_pairs, limits.max_contact_constraints, trees,
+// A body as it was created. Later changes to the components do not reach the body, so recreating it after a
+// snapshot uses these, not the components.
+struct BodyRecord {
+    JPH::BodyID id;
+    RigidBody body;
+    Collider collider;
+    Vec3 scale{1.f, 1.f, 1.f};
+};
+
+// Everything Jolt keeps for one World. Lives in the registry's context. One per World, so its padding does
+// not matter; the fields stay in the order that reads best.
+struct PhysicsWorld { // NOLINT(clang-analyzer-optin.performance.Padding)
+
+    PhysicsWorld(JobSystem& pool, const Limits& bounds)
+        : engine_jobs(pool)
+        , limits(bounds)
+        , jobs(pool, JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers)
+        , temp(size_t{bounds.temp_memory_mb} * 1024 * 1024) {
+        system.Init(bounds.max_bodies, 0, bounds.max_body_pairs, bounds.max_contact_constraints, trees,
                     layer_vs_tree, layer_vs_layer);
         system.SetContactListener(&contacts);
-        this->limits = limits;
     }
 
+    JobSystem& engine_jobs;
+    Limits limits;
     JoltJobs jobs;
     JPH::TempAllocatorImpl temp;
     Trees trees;
@@ -229,13 +246,16 @@ struct PhysicsWorld {
     LayerVsLayer layer_vs_layer;
     ContactRecorder contacts;
     JPH::PhysicsSystem system;
-    Limits limits;
 
-    // Bodies by entity, in entity order, and the reverse for contacts. Removed bodies stay in `entities` for
-    // one more step, since Jolt reports their lost contacts during the next update.
-    std::map<Entity, JPH::BodyID> bodies;
+    // Bodies by entity, in entity order, and the reverse for contacts. Bodies removed in this step stay in
+    // `entities` until it ends, since Jolt reports their lost contacts during the update.
+    std::map<Entity, BodyRecord> bodies;
     std::map<JPH::uint32, Entity> entities;
     std::vector<JPH::uint32> removed;
+    // Body ids are chosen here, not by Jolt, so a snapshot can recreate the same ones: free indices (last
+    // freed first) and the sequence number each index is at.
+    std::vector<JPH::uint32> free_indices;
+    std::vector<JPH::uint8> sequences;
     // Touching sub-shape pairs, and how many per body pair: a body pair begins at 1 and ends at 0. Jolt
     // reports contacts of bodies that fall asleep as removed; those stay in `touching` and also go to
     // `dormant` until the body wakes up (the contact comes back) or is removed.
@@ -294,12 +314,73 @@ const JPH::Shape* shape_of(PhysicsWorld& physics, const Collider& collider, cons
     return physics.shapes.emplace(key, std::move(shape)).first->second.GetPtr();
 }
 
-void remove_gone(World& world, PhysicsWorld& physics) {
-    // Last step's removed bodies have had their update to report lost contacts.
-    for (const JPH::uint32 id : physics.removed) {
-        physics.entities.erase(id);
+JPH::BodyID allocate_id(PhysicsWorld& physics, const World& world, Entity entity) {
+    JPH::uint32 index = 0;
+    if (!physics.free_indices.empty()) {
+        index = physics.free_indices.back();
+        physics.free_indices.pop_back();
+    } else {
+        index = static_cast<JPH::uint32>(physics.sequences.size());
+        NR_ASSERT(index < physics.limits.max_bodies,
+                  "more than {} bodies; raise physics::Limits::max_bodies (entity '{}')",
+                  physics.limits.max_bodies, world.name_of(entity));
+        physics.sequences.push_back(0);
     }
-    physics.removed.clear();
+    return JPH::BodyID(index, physics.sequences[index]);
+}
+
+void release_id(PhysicsWorld& physics, JPH::BodyID id) {
+    const JPH::uint32 index = id.GetIndex();
+    physics.sequences[index] = static_cast<JPH::uint8>(physics.sequences[index] + 1);
+    physics.free_indices.push_back(index);
+}
+
+JPH::BodyCreationSettings settings_of(PhysicsWorld& physics, Entity entity, const BodyRecord& record,
+                                      const Transform& transform) {
+    const RigidBody& body = record.body;
+    JPH::BodyCreationSettings settings(shape_of(physics, record.collider, record.scale),
+                                       to_jolt(transform.position), to_jolt(transform.rotation),
+                                       motion_type(body.motion), object_layer(body));
+    settings.mFriction = body.friction;
+    settings.mRestitution = body.restitution;
+    settings.mGravityFactor = body.gravity_factor;
+    settings.mIsSensor = body.layer == Layer::Sensor;
+    settings.mAllowDynamicOrKinematic = body.motion != Motion::Static;
+    if (body.mass > 0.f) {
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        settings.mMassPropertiesOverride.mMass = body.mass;
+    }
+    settings.mUserData = static_cast<JPH::uint64>(entt::to_integral(entity));
+    return settings;
+}
+
+// Creates and adds the bodies of `records`, with their ids, in one batch: adding bodies one by one degrades
+// the broad phase (docs/OTIMIZACOES.md, section 4).
+void add_bodies(World& world, PhysicsWorld& physics, std::span<const std::pair<Entity, BodyRecord>> records,
+                JPH::EActivation activation) {
+    if (records.empty()) {
+        return;
+    }
+    JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
+    std::vector<JPH::BodyID> ids;
+    ids.reserve(records.size());
+    for (const auto& [entity, record] : records) {
+        const JPH::Body* created = bodies.CreateBodyWithID(
+            record.id, settings_of(physics, entity, record, world.registry.get<Transform>(entity)));
+        NR_ASSERT(created != nullptr, "Jolt refused body {} of entity '{}'",
+                  record.id.GetIndexAndSequenceNumber(), world.name_of(entity));
+        ids.push_back(record.id);
+        physics.entities[record.id.GetIndexAndSequenceNumber()] = entity;
+    }
+    const int count = static_cast<int>(ids.size());
+    JPH::BodyInterface::AddState state = bodies.AddBodiesPrepare(ids.data(), count);
+    bodies.AddBodiesFinalize(ids.data(), count, state, activation);
+    if (count >= 64) {
+        physics.system.OptimizeBroadPhase();
+    }
+}
+
+void remove_gone(World& world, PhysicsWorld& physics) {
     std::vector<JPH::BodyID> gone;
     for (auto it = physics.bodies.begin(); it != physics.bodies.end();) {
         const Entity entity = it->first;
@@ -307,83 +388,58 @@ void remove_gone(World& world, PhysicsWorld& physics) {
             ++it;
             continue;
         }
-        gone.push_back(it->second);
-        physics.removed.push_back(it->second.GetIndexAndSequenceNumber());
+        gone.push_back(it->second.id);
+        physics.removed.push_back(it->second.id.GetIndexAndSequenceNumber());
         it = physics.bodies.erase(it);
     }
     if (!gone.empty()) {
         JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
         bodies.RemoveBodies(gone.data(), static_cast<int>(gone.size()));
         bodies.DestroyBodies(gone.data(), static_cast<int>(gone.size()));
+        for (const JPH::BodyID id : gone) {
+            release_id(physics, id);
+        }
     }
 }
 
 void add_new(World& world, PhysicsWorld& physics) {
-    std::vector<Entity> fresh;
-    for (const Entity entity : world.registry.view<RigidBody, Collider, Transform>()) {
+    std::vector<std::pair<Entity, BodyRecord>> fresh;
+    for (const auto [entity, body, collider, transform] :
+         world.registry.view<RigidBody, Collider, Transform>().each()) {
         if (!physics.bodies.contains(entity)) {
-            fresh.push_back(entity);
+            fresh.push_back({entity, BodyRecord{{}, body, collider, transform.scale}});
         }
     }
-    if (fresh.empty()) {
-        return;
+    // Creation order decides body ids, so it must not depend on the order of the pools.
+    std::ranges::sort(fresh, {}, &std::pair<Entity, BodyRecord>::first);
+    for (auto& [entity, record] : fresh) {
+        record.id = allocate_id(physics, world, entity);
+        physics.bodies.emplace(entity, record);
     }
-    std::ranges::sort(fresh); // creation order decides body ids, so it must not depend on pool order
-    JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
-    std::vector<JPH::BodyID> ids;
-    ids.reserve(fresh.size());
-    for (const Entity entity : fresh) {
-        const auto& [body, collider, transform] = world.registry.get<RigidBody, Collider, Transform>(entity);
-        JPH::BodyCreationSettings settings(shape_of(physics, collider, transform.scale),
-                                           to_jolt(transform.position), to_jolt(transform.rotation),
-                                           motion_type(body.motion), object_layer(body));
-        settings.mFriction = body.friction;
-        settings.mRestitution = body.restitution;
-        settings.mGravityFactor = body.gravity_factor;
-        settings.mIsSensor = body.layer == Layer::Sensor;
-        settings.mAllowDynamicOrKinematic = body.motion != Motion::Static;
-        if (body.mass > 0.f) {
-            settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-            settings.mMassPropertiesOverride.mMass = body.mass;
-        }
-        settings.mUserData = static_cast<JPH::uint64>(entt::to_integral(entity));
-        const JPH::Body* created = bodies.CreateBody(settings);
-        NR_ASSERT(created != nullptr, "more than {} bodies; raise physics::Limits::max_bodies (entity '{}')",
-                  physics.limits.max_bodies, world.name_of(entity));
-        ids.push_back(created->GetID());
-        physics.bodies.emplace(entity, created->GetID());
-        physics.entities[created->GetID().GetIndexAndSequenceNumber()] = entity;
-    }
-    // In one batch: adding bodies one by one degrades the broad phase (docs/OTIMIZACOES.md, section 4).
-    const int count = static_cast<int>(ids.size());
-    JPH::BodyInterface::AddState state = bodies.AddBodiesPrepare(ids.data(), count);
-    bodies.AddBodiesFinalize(ids.data(), count, state, JPH::EActivation::Activate);
-    if (count >= 64) {
-        physics.system.OptimizeBroadPhase();
-    }
+    add_bodies(world, physics, fresh, JPH::EActivation::Activate);
 }
 
 void move_kinematic(World& world, PhysicsWorld& physics) {
     JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
-    for (const auto& [entity, id] : physics.bodies) {
-        const auto& body = world.registry.get<RigidBody>(entity);
-        if (body.motion != Motion::Kinematic) {
+    for (const auto& [entity, record] : physics.bodies) {
+        if (record.body.motion != Motion::Kinematic) {
             continue;
         }
         const auto& transform = world.registry.get<Transform>(entity);
-        bodies.MoveKinematic(id, to_jolt(transform.position), to_jolt(transform.rotation), kTickSeconds);
+        bodies.MoveKinematic(record.id, to_jolt(transform.position), to_jolt(transform.rotation),
+                             kTickSeconds);
     }
 }
 
 void write_back(World& world, PhysicsWorld& physics) {
     const JPH::BodyInterface& bodies = physics.system.GetBodyInterfaceNoLock();
-    for (const auto& [entity, id] : physics.bodies) {
-        if (world.registry.get<RigidBody>(entity).motion != Motion::Dynamic || !bodies.IsActive(id)) {
+    for (const auto& [entity, record] : physics.bodies) {
+        if (record.body.motion != Motion::Dynamic || !bodies.IsActive(record.id)) {
             continue;
         }
         JPH::RVec3 position;
         JPH::Quat rotation;
-        bodies.GetPositionAndRotation(id, position, rotation);
+        bodies.GetPositionAndRotation(record.id, position, rotation);
         auto& transform = world.registry.get<Transform>(entity);
         transform.position = from_jolt(position);
         transform.rotation = from_jolt(rotation);
@@ -456,6 +512,157 @@ void emit_contacts(World& world, PhysicsWorld& physics) {
     }
 }
 
+// Jolt's state recorder over the snapshot's bytes, without the copies of its string stream.
+class ByteRecorder final : public JPH::StateRecorder {
+public:
+    explicit ByteRecorder(data::BinaryWriter& out)
+        : out_(&out) {}
+
+    explicit ByteRecorder(std::span<const std::byte> in)
+        : in_(in) {}
+
+    void WriteBytes(const void* data, size_t size) override { out_->raw(data, size); }
+
+    void ReadBytes(void* data, size_t size) override {
+        if (failed_ || size > in_.size() - position_) {
+            failed_ = true;
+            std::memset(data, 0, size);
+            return;
+        }
+        std::memcpy(data, in_.data() + position_, size);
+        position_ += size;
+    }
+
+    bool IsEOF() const override { return position_ >= in_.size(); }
+
+    bool IsFailed() const override { return failed_; }
+
+private:
+    data::BinaryWriter* out_ = nullptr;
+    std::span<const std::byte> in_;
+    size_t position_ = 0;
+    bool failed_ = false;
+};
+
+void save_pair(data::BinaryWriter& out, const SubPair& pair) {
+    out.pod(pair.body1);
+    out.pod(pair.sub1);
+    out.pod(pair.body2);
+    out.pod(pair.sub2);
+}
+
+SubPair load_pair(data::BinaryReader& in) {
+    SubPair pair{};
+    pair.body1 = in.pod<JPH::uint32>();
+    pair.sub1 = in.pod<JPH::uint32>();
+    pair.body2 = in.pod<JPH::uint32>();
+    pair.sub2 = in.pod<JPH::uint32>();
+    return pair;
+}
+
+const PhysicsWorld& physics_of(const World& world) {
+    const auto* context = world.registry.ctx().find<PhysicsContext>();
+    NR_ASSERT(context != nullptr, "physics state part without physics");
+    return *context->world;
+}
+
+// The "physics" snapshot section: the bodies as created, the id allocator, who touches whom, then Jolt's own
+// state (positions, velocities, sleep, contact cache), prefixed by its size.
+void save_part(const World& world, data::BinaryWriter& out) {
+    const PhysicsWorld& physics = physics_of(world);
+    NR_ASSERT(physics.removed.empty(), "snapshot in the middle of a physics step");
+    out.pod(static_cast<uint32_t>(physics.bodies.size()));
+    for (const auto& [entity, record] : physics.bodies) {
+        out.pod(entity);
+        out.pod(record.id.GetIndexAndSequenceNumber());
+        data::save(out, record.body);
+        data::save(out, record.collider);
+        data::save(out, record.scale);
+    }
+    out.pod(static_cast<uint32_t>(physics.free_indices.size()));
+    for (const JPH::uint32 index : physics.free_indices) {
+        out.pod(index);
+    }
+    out.pod(static_cast<uint32_t>(physics.sequences.size()));
+    out.raw(physics.sequences.data(), physics.sequences.size());
+    for (const std::set<SubPair>* pairs : {&physics.touching, &physics.dormant}) {
+        out.pod(static_cast<uint32_t>(pairs->size()));
+        for (const SubPair& pair : *pairs) {
+            save_pair(out, pair);
+        }
+    }
+    const size_t size_at = out.bytes.size();
+    out.pod(uint32_t{0});
+    ByteRecorder recorder(out);
+    physics.system.SaveState(recorder);
+    const auto size = static_cast<uint32_t>(out.bytes.size() - size_at - sizeof(uint32_t));
+    std::memcpy(out.bytes.data() + size_at, &size, sizeof(size));
+}
+
+// Jolt cannot undo bodies created or removed after the snapshot, and body ids must match: so a new physics
+// system is built with the saved bodies and ids, and Jolt's state is restored into it.
+Result<void> load_part(World& world, data::BinaryReader& in) {
+    auto& context = world.registry.ctx().get<PhysicsContext>();
+    auto physics = std::make_unique<PhysicsWorld>(context.world->engine_jobs, context.world->limits);
+
+    const auto count = in.pod<uint32_t>();
+    if (count > in.remaining()) {
+        return fail("physics section is damaged");
+    }
+    std::vector<std::pair<Entity, BodyRecord>> records(count);
+    for (auto& [entity, record] : records) {
+        entity = in.pod<Entity>();
+        record.id = JPH::BodyID(in.pod<JPH::uint32>());
+        data::load(in, record.body);
+        data::load(in, record.collider);
+        data::load(in, record.scale);
+        if (!in.failed() && !world.registry.all_of<Transform>(entity)) {
+            return fail("physics body {} belongs to no entity with a transform",
+                        record.id.GetIndexAndSequenceNumber());
+        }
+    }
+    const auto free_count = in.pod<uint32_t>();
+    if (free_count > in.remaining()) {
+        return fail("physics section is damaged");
+    }
+    physics->free_indices.resize(free_count);
+    for (JPH::uint32& index : physics->free_indices) {
+        index = in.pod<JPH::uint32>();
+    }
+    const auto sequence_count = in.pod<uint32_t>();
+    if (sequence_count > in.remaining() || sequence_count > physics->limits.max_bodies) {
+        return fail("physics section is damaged");
+    }
+    physics->sequences.resize(sequence_count);
+    in.raw(physics->sequences.data(), sequence_count);
+    for (std::set<SubPair>* pairs : {&physics->touching, &physics->dormant}) {
+        const auto pair_count = in.pod<uint32_t>();
+        for (uint32_t i = 0; i < pair_count && !in.failed(); ++i) {
+            pairs->insert(load_pair(in));
+        }
+    }
+    for (const SubPair& pair : physics->touching) {
+        ++physics->counts[pair.bodies()];
+    }
+    const auto jolt_size = in.pod<uint32_t>();
+    if (in.failed() || jolt_size > in.remaining()) {
+        return fail("physics section is damaged");
+    }
+    std::vector<std::byte> jolt(jolt_size);
+    in.raw(jolt.data(), jolt.size());
+
+    add_bodies(world, *physics, records, JPH::EActivation::DontActivate);
+    for (auto& [entity, record] : records) {
+        physics->bodies.emplace(entity, record);
+    }
+    ByteRecorder recorder(jolt);
+    if (!physics->system.RestoreState(recorder) || recorder.IsFailed() || !recorder.IsEOF()) {
+        return fail("Jolt could not restore its state; the snapshot is damaged or from another build");
+    }
+    context.world = std::move(physics);
+    return {};
+}
+
 } // namespace
 
 void initialize() {
@@ -473,6 +680,7 @@ void attach(World& world, JobSystem& jobs, const Limits& limits) {
     NR_ASSERT(JPH::Factory::sInstance != nullptr, "call nr::physics::initialize() before attach");
     NR_ASSERT(find_physics(world) == nullptr, "the World already has physics");
     world.registry.ctx().emplace<PhysicsContext>(std::make_unique<PhysicsWorld>(jobs, limits));
+    world.add_state_part({"physics", save_part, load_part});
 }
 
 void step(World& world) {
@@ -493,6 +701,11 @@ void step(World& world) {
               static_cast<uint32_t>(error));
     write_back(world, *physics);
     emit_contacts(world, *physics);
+    // Their lost contacts were reported in this update; nothing refers to them any more.
+    for (const JPH::uint32 id : physics->removed) {
+        physics->entities.erase(id);
+    }
+    physics->removed.clear();
 }
 
 uint32_t body_count(const World& world) {

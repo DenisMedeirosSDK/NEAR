@@ -61,6 +61,14 @@ void World::clear_events() {
     event_sequence_ = 0;
 }
 
+void World::add_state_part(StatePart part) {
+    NR_ASSERT(part.save != nullptr && part.load != nullptr, "state part '{}' needs save and load", part.name);
+    for (const StatePart& existing : parts_) {
+        NR_ASSERT(existing.name != part.name, "state part '{}' added twice", part.name);
+    }
+    parts_.push_back(std::move(part));
+}
+
 void World::begin_tick(std::span<const SlotCommand> commands) {
     tick += 1;
     players.previous = players.current;

@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 1. **Próxima etapa:** 1.8.
+**Fase atual:** 1. **Próxima etapa:** 1.9.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -109,7 +109,7 @@ Resultado: o jogo existe e é testável sem GPU nem janela.
 | [x] | **1.5** Filas de eventos tipadas e `--dump-events` | Ordem dos eventos idêntica entre execuções | `feat(sim): adiciona filas de eventos` |
 | [x] | **1.6** Cena JSON, prefabs e `near check` de assets | Carregar e salvar não gera diff; referência quebrada é acusada | `feat(sim): adiciona cenas e prefabs` |
 | [x] | **1.7** `physics`: Jolt com formas básicas, camadas, adaptador de jobs e contatos ordenados | Caixa cai e repousa na altura esperada | `feat(physics): integra Jolt Physics` |
-| [ ] | **1.8** Jolt dentro do snapshot e do hash | Replay com centenas de corpos dá o mesmo hash 100 vezes, com 1 e N threads | `feat(physics): inclui física em snapshot e replay` |
+| [x] | **1.8** Jolt dentro do snapshot e do hash | Replay com centenas de corpos dá o mesmo hash 100 vezes, com 1 e N threads | `feat(physics): inclui física em snapshot e replay` |
 | [ ] | **1.9** Fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 1` |
 
 **Risco:** a 1.8 é a mais delicada do projeto. `RestoreState` do Jolt não desfaz corpos criados ou removidos depois do snapshot, e os ids dos corpos precisam ser os mesmos. Não siga para a fase 2 com hash instável.

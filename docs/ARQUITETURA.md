@@ -264,6 +264,7 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 - Camadas de colisão em uma tabela única (`engine/physics/physics.cpp`): `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`. Na cena, `rigid_body.layer` vale `default` (static ou dynamic, conforme o movimento), `character`, `projectile`, `sensor` ou `debris`.
 - Entidade com `rigid_body`, `collider` e `transform` ganha corpo no passo seguinte. Corpo dinâmico escreve posição e rotação no `Transform`; o cinemático segue o `Transform`.
 - Os contatos viram `CollisionBegan` e `CollisionEnded` por par de corpos, em ordem fixa. O Jolt informa como removido o contato de corpo que adormece; para o jogo, ele continua encostado até acordar sem retomar o contato ou sumir.
+- **Snapshot:** a física é uma seção própria (`physics`). Os `BodyID` são escolhidos pela engine (lista livre e números de sequência salvos), não pelo Jolt. Na restauração, um `PhysicsSystem` novo recebe os corpos com os mesmos ids e as configurações da criação, e só então o `RestoreState` do Jolt devolve posições, velocidades, sono e cache de contatos. Assim, corpos criados ou removidos depois do snapshot não deixam resto.
 
 ## 8. Renderização
 

@@ -42,6 +42,16 @@ struct Snapshot {
 
 inline constexpr float kTickSeconds = 1.f / static_cast<float>(kTickRate);
 
+class World;
+
+// State that lives outside the registry, such as Jolt's bodies: saved after the components, as a snapshot
+// section of its own, and loaded after them, so it can look entities up.
+struct StatePart {
+    std::string name;
+    void (*save)(const World& world, data::BinaryWriter& out) = nullptr;
+    Result<void> (*load)(World& world, data::BinaryReader& in) = nullptr;
+};
+
 // Everything a game declares: its components and its events, in the order dumps and snapshots follow.
 struct Schema {
     ComponentTable components;
@@ -103,8 +113,10 @@ public:
     // Each section ("world", "entities", "name", then one per component) is recorded so its hash can point
     // at what diverged.
     void save(Snapshot& out) const;
-    // Replaces the whole state. Fails, without a partial state, if the snapshot is from another build.
+    // Replaces the whole state. Fails if the snapshot is from another build.
     Result<void> restore(std::span<const std::byte> bytes);
+    // Adds a part to every later snapshot. A snapshot loads only into a World with the same parts.
+    void add_state_part(StatePart part);
 
 private:
     struct StringHash {
@@ -121,6 +133,7 @@ private:
     void clear_events();
 
     Schema schema_;
+    std::vector<StatePart> parts_;
     uint32_t event_sequence_ = 0;
     // Names of entities destroyed by this tick's flush and by the previous one: events about them, emitted
     // then or in the next tick (a physics body goes away one step later), still name them.

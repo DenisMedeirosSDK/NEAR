@@ -14,10 +14,13 @@ constexpr uint32_t kMagic = 0x4E534E52; // "RNSN"
 constexpr uint32_t kVersion = 3;
 
 // Layout of the whole table, so a snapshot from another build is refused instead of misread.
-uint64_t schema_hash(const ComponentTable& table) {
+uint64_t schema_hash(const ComponentTable& table, const std::vector<StatePart>& parts) {
     std::string text = data::layout<Name>() + data::layout<PrefabRef>();
     for (const ComponentType& type : table.types()) {
         text += "|" + type.name + "=" + type.layout;
+    }
+    for (const StatePart& part : parts) {
+        text += "|part " + part.name;
     }
     return hash_string(text);
 }
@@ -40,7 +43,7 @@ void World::save(Snapshot& out) const {
     section("world", [&] {
         writer.pod(kMagic);
         writer.pod(kVersion);
-        writer.pod(schema_hash(schema_.components));
+        writer.pod(schema_hash(schema_.components, parts_));
         writer.pod(tick);
         writer.pod(rng.state);
         writer.pod(rng.increment);
@@ -69,6 +72,9 @@ void World::save(Snapshot& out) const {
     for (const ComponentType& type : schema_.components.types()) {
         section(type.name, [&] { type.save(registry, writer); });
     }
+    for (const StatePart& part : parts_) {
+        section(part.name, [&] { part.save(*this, writer); });
+    }
     out.bytes.swap(writer.bytes);
 }
 
@@ -77,7 +83,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     if (reader.pod<uint32_t>() != kMagic || reader.pod<uint32_t>() != kVersion) {
         return fail("not a NEAR snapshot, or from an older format");
     }
-    if (reader.pod<uint64_t>() != schema_hash(schema_.components)) {
+    if (reader.pod<uint64_t>() != schema_hash(schema_.components, parts_)) {
         return fail("snapshot made by a build with other components or fields; it can only be loaded by the "
                     "same build");
     }
@@ -126,7 +132,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
             type.load(registry, reader);
         }
     }
-    if (reader.failed() || reader.remaining() != 0) {
+    if (reader.failed()) {
         registry.clear();
         entities.clear();
         return fail("snapshot is damaged: {} of {} bytes read", reader.position(), bytes.size());
@@ -139,6 +145,15 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     players = saved_players;
     for (const auto [entity, name] : registry.view<Name>().each()) {
         names_.emplace(name.value, entity);
+    }
+    for (const StatePart& part : parts_) {
+        if (Result<void> loaded = part.load(*this, reader); !loaded) {
+            return std::unexpected(
+                std::move(loaded).error().with(std::format("in snapshot part '{}'", part.name)));
+        }
+    }
+    if (reader.failed() || reader.remaining() != 0) {
+        return fail("snapshot is damaged: {} of {} bytes read", reader.position(), bytes.size());
     }
     return {};
 }

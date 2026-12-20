@@ -1,4 +1,6 @@
 #include "core/jobs.h"
+#include "data/serialize.h"
+#include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
@@ -8,9 +10,12 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <cstddef>
+#include <format>
 #include <ostream> // doctest prints std::string_view with operator<<
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -107,4 +112,107 @@ TEST_CASE("physics: colliders and bodies are checked on load") {
         "t.json");
     REQUIRE_FALSE(bad);
     CHECK(bad.error().message == "t.json:1:47: invalid Collider: a sphere needs radius above 0, got 0");
+}
+
+namespace {
+
+// Sixty bodies falling in a pile, plus a ball spawned every 9 ticks that lives 50: bodies come and go.
+std::string pile_scene() {
+    std::string entities = R"("floor": {"transform": {}, "collider": {"half_extents": [10, 0.5, 10]},
+                               "rigid_body": {"motion": "static"}})";
+    for (int i = 0; i < 60; ++i) {
+        const float x = static_cast<float>(i % 4) * 0.9f - 1.3f;
+        const float z = static_cast<float>((i / 4) % 3) * 0.9f - 0.9f;
+        const int level = i / 12;
+        const float y = 1.f + static_cast<float>(level) * 1.1f;
+        const char* collider =
+            i % 3 == 0 ? R"({"shape": "sphere", "radius": 0.4})" : R"({"half_extents": [0.4, 0.4, 0.4]})";
+        entities +=
+            std::format(R"(, "body_{:02}": {{"transform": {{"position": [{}, {}, {}]}}, "collider": {},
+                                    "rigid_body": {{}}}})",
+                        i, x, y, z, collider);
+    }
+    return R"({"version": 1, "entities": {)" + entities + "}}";
+}
+
+struct Pile {
+    nr::JobSystem jobs;
+    nr::World world{game::make_schema()};
+
+    explicit Pile(uint32_t workers)
+        : jobs(workers) {
+        nr::physics::initialize();
+        nr::physics::attach(world, jobs);
+    }
+
+    void ticks(uint64_t until) {
+        while (world.tick < until) {
+            if (world.tick % 9 == 0) {
+                nr::json::Value components = nr::json::Value::object();
+                nr::Transform transform;
+                transform.position = {0.1f * static_cast<float>(world.tick % 5), 6.f, 0.f};
+                components.add("transform", nr::data::write(transform));
+                components.add("collider", nr::data::write(nr::physics::Collider{
+                                               .shape = nr::physics::Shape::Sphere, .radius = 0.3f}));
+                components.add("rigid_body", nr::data::write(nr::physics::RigidBody{.restitution = 0.3f}));
+                components.add("lifetime", nr::data::write(game::Lifetime{50}));
+                world.spawn_later("ball", std::move(components));
+            }
+            game::tick(world);
+        }
+    }
+
+    std::vector<std::byte> state() const {
+        nr::Snapshot snapshot;
+        world.save(snapshot);
+        return snapshot.bytes;
+    }
+};
+
+} // namespace
+
+TEST_CASE("physics: a restored snapshot continues exactly like the original") {
+    Pile original(3);
+    REQUIRE(nr::load_scene_text(original.world, pile_scene(), "pile.json"));
+    original.ticks(100);
+    nr::Snapshot at_100;
+    original.world.save(at_100);
+    original.ticks(260);
+
+    SUBCASE("in a new World") {
+        Pile copy(0);
+        REQUIRE(copy.world.restore(at_100.bytes));
+        CHECK(copy.state().size() == at_100.bytes.size());
+        copy.ticks(260);
+        CHECK(copy.state() == original.state());
+    }
+    SUBCASE("in the same World, after bodies were created and removed") {
+        const std::vector<std::byte> at_260 = original.state();
+        REQUIRE(original.world.restore(at_100.bytes));
+        original.ticks(260);
+        CHECK(original.state() == at_260);
+    }
+}
+
+TEST_CASE("physics: the hash of every tick is the same with 1 and 6 threads") {
+    Pile single(0);
+    Pile many(6);
+    REQUIRE(nr::load_scene_text(single.world, pile_scene(), "pile.json"));
+    REQUIRE(nr::load_scene_text(many.world, pile_scene(), "pile.json"));
+    for (uint64_t tick = 10; tick <= 200; tick += 10) {
+        single.ticks(tick);
+        many.ticks(tick);
+        REQUIRE(single.state() == many.state());
+    }
+    CHECK(nr::physics::body_count(single.world) > 60);
+}
+
+TEST_CASE("physics: a snapshot without physics does not load into a World with it") {
+    nr::World plain(game::make_schema());
+    nr::Snapshot snapshot;
+    plain.save(snapshot);
+    Pile pile(0);
+    auto restored = pile.world.restore(snapshot.bytes);
+    REQUIRE_FALSE(restored);
+    CHECK(restored.error().message.contains("other components"));
 }
