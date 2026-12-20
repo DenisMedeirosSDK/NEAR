@@ -20,10 +20,17 @@
       "inherits": "base",
       "displayName": "No optimization, for stepping through code",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "clang",
+      "inherits": "dev",
+      "displayName": "Second opinion: clang-cl on Windows, clang on Linux",
+      "cacheVariables": { "NEAR_COMPILER": "clang" }
     }
   ],
   "buildPresets": [
     { "name": "dev", "configurePreset": "dev" },
-    { "name": "debug", "configurePreset": "debug" }
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "clang", "configurePreset": "clang" }
   ]
 }

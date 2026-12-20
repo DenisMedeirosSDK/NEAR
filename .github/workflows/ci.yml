@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "fase-*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-msvc, os: windows-2022, preset: dev }
+          - { name: linux-gcc, os: ubuntu-26.04, preset: dev }
+          - { name: linux-clang, os: ubuntu-26.04, preset: clang }
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.near/vcpkg-cache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/cache@v6
+        with:
+          path: .near/vcpkg-cache
+          key: vcpkg-${{ matrix.name }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**') }}
+          restore-keys: vcpkg-${{ matrix.name }}-
+      - name: Create the binary cache folder
+        run: python -c "import os; os.makedirs(os.environ['VCPKG_DEFAULT_BINARY_CACHE'], exist_ok=True)"
+      - name: Doctor
+        run: python tools/near.py doctor
+      - name: Build and test
+        run: python tools/near.py test --preset ${{ matrix.preset }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logs-${{ matrix.name }}
+          path: .near/out/
+          include-hidden-files: true
