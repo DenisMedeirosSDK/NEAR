@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-20):** fase 1 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `sim`, `replay` e `diff-state` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
+**Estado (2026-12-20):** fase 1 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `sim`, `replay`, `diff-state` e `run` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
 
 ---
 
@@ -81,6 +81,7 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 
 - **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
 - **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
+- **Testes com janela usam o driver `offscreen` do SDL**, que não precisa de tela: rodam no CI e com a tela bloqueada.
 - **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
 
 ---
@@ -110,6 +111,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 
 - `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
 - Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
+- SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio, na fase 5), D-Bus e io_uring, que custam compilação e não são usados. `wayland` e `udev` (controles conectados com o jogo aberto) entram quando forem necessários.
 - Use a feature `rtti` do `joltphysics` (a `debugrenderer` entra na fase 2, com o `near shot --physics`). Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
 - Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
@@ -138,7 +140,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
-| `run [cena]` | Abre o jogo |
+| `run [cena] [--frames N] [--size WxH] [--video-driver D]` | Abre o jogo. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N` e `--video-driver offscreen`, roda sem tela, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
 | `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
 | `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
@@ -228,7 +230,8 @@ Jobs:
 2. Linux: GCC `dev`, Clang `clang`, Clang `asan` (com UBSan) e Clang `tsan`.
 3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
 4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
-5. A partir da fase 2: compilação dos shaders. A partir da fase 4: cozinha dos assets.
+5. Em todos os jobs de teste: `near run` com o driver `offscreen` por 120 frames, para abrir e fechar o jogo sem tela.
+6. A partir da fase 2: compilação dos shaders. A partir da fase 4: cozinha dos assets.
 
 O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam.
 

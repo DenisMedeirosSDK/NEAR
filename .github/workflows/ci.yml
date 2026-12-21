@@ -57,6 +57,8 @@ jobs:
           python tools/near.py replay .near/out/ci.replay --verify --preset ${{ matrix.preset }}
           python tools/near.py sim many_bodies --ticks 300 --threads 0 --record .near/out/many.replay --preset ${{ matrix.preset }}
           python tools/near.py replay .near/out/many.replay --verify --threads 3 --preset ${{ matrix.preset }}
+      - name: Open the game without a display
+        run: python tools/near.py run sandbox --frames 120 --video-driver offscreen --preset ${{ matrix.preset }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

@@ -1,0 +1,101 @@
+#pragma once
+
+// Window and operating system events, through SDL3. SDL's headers stay in platform.cpp (docs/ARQUITETURA.md,
+// section 2.2): the rest of the engine sees only these types.
+//
+//   nr::Result<nr::platform::Platform> platform = nr::platform::Platform::create();
+//   nr::Result<nr::platform::Window> window = nr::platform::Window::create(*platform, {.title = "NEAR"});
+//   while (!platform->poll().quit) { ... }
+
+#include "core/error.h"
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+struct SDL_Window;
+
+namespace nr::platform {
+
+struct Extent {
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    bool operator==(const Extent&) const = default;
+};
+
+struct PlatformDesc {
+    // Empty: SDL's choice, or the SDL_VIDEO_DRIVER environment variable. "offscreen" needs no display, so
+    // tests and CI use it.
+    std::string video_driver;
+};
+
+struct WindowDesc {
+    std::string title = "NEAR";
+    // In screen units; pixel_size() can be larger on high-DPI screens.
+    Extent size{.width = 1280, .height = 720};
+    bool resizable = true;
+    bool hidden = false;
+};
+
+// What happened since the last poll, summed over every window (there is only one so far).
+struct Events {
+    bool quit = false;    // a window was closed, Alt+F4, or Ctrl+C on the console
+    bool resized = false; // a window's pixel size changed: whatever is sized to it must follow
+};
+
+// Owns SDL's video subsystem. Create one per process, before any window, and destroy it after the last one.
+class Platform {
+public:
+    static Result<Platform> create(const PlatformDesc& desc = {});
+
+    Platform(Platform&& other) noexcept;
+    Platform& operator=(Platform&& other) noexcept;
+    Platform(const Platform&) = delete;
+    Platform& operator=(const Platform&) = delete;
+    ~Platform();
+
+    // The driver SDL picked: "windows", "x11", "wayland", "offscreen"...
+    std::string_view video_driver() const;
+
+    // Reads every pending event. Call once per frame, on the thread that created the Platform.
+    Events poll();
+
+    // Precise sleep, for pacing frames when nothing else waits (vsync, for example).
+    static void sleep(double seconds);
+
+    // Returns when an event arrives or after the timeout, without reading the event. For a minimized window.
+    static void wait(double timeout_seconds);
+
+private:
+    Platform() = default;
+    bool owner_ = false;
+};
+
+class Window {
+public:
+    static Result<Window> create(Platform& platform, const WindowDesc& desc);
+
+    Window(Window&& other) noexcept;
+    Window& operator=(Window&& other) noexcept;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+    ~Window();
+
+    // Size of the drawable area in pixels: what a swapchain must match.
+    Extent pixel_size() const;
+    bool minimized() const;
+
+    // In screen units, like WindowDesc::size. Waits until the system applied it, so pixel_size() and the next
+    // poll() already reflect it.
+    void set_size(Extent size);
+    void set_title(std::string_view title);
+
+private:
+    explicit Window(SDL_Window* window)
+        : window_(window) {}
+
+    SDL_Window* window_ = nullptr;
+};
+
+} // namespace nr::platform

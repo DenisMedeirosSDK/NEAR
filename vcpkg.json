@@ -8,13 +8,24 @@
     "enkits",
     "entt",
     "glm",
-    "spdlog",
     {
       "name": "joltphysics",
       "features": [
         "rtti"
       ]
     },
+    {
+      "name": "sdl3",
+      "default-features": false,
+      "features": [
+        "vulkan",
+        {
+          "name": "x11",
+          "platform": "linux"
+        }
+      ]
+    },
+    "spdlog",
     {
       "name": "tracy",
       "default-features": false,

@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 2. **Próxima etapa:** 2.1.
+**Fase atual:** 2. **Próxima etapa:** 2.2.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -120,7 +120,7 @@ Resultado: a IA consegue ver a cena por comando.
 
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
-| [ ] | **2.1** `platform`: janela SDL3 e laço principal em `near_game` | Abre, redimensiona e fecha sem vazamento no ASan | `feat(platform): adiciona janela SDL3 e laço principal` |
+| [x] | **2.1** `platform`: janela SDL3 e laço principal em `near_game` | Abre, redimensiona e fecha sem vazamento no ASan | `feat(platform): adiciona janela SDL3 e laço principal` |
 | [ ] | **2.2** `rhi`: instância, device, recursos obrigatórios, validation layers e nomes de objetos | Recurso ausente gera mensagem clara; erro de validação derruba o teste | `feat(rhi): inicializa Vulkan 1.3` |
 | [ ] | **2.3** `rhi`: memória, frames em voo, destruição adiada e swapchain | Redimensionar e minimizar sem erro de validação | `feat(rhi): adiciona swapchain e frames em voo` |
 | [ ] | **2.4** Slang no CMake, pipelines e cache em disco | Triângulo na tela; alterar um `.slang` recompila só ele | `feat(render): adiciona shaders Slang e pipelines` |
@@ -131,6 +131,8 @@ Resultado: a IA consegue ver a cena por comando.
 | [ ] | **2.9** ImGui, colisores do Jolt em `shot --physics` e tempos de GPU no Tracy | Colisores alinhados com as malhas | `feat(render): adiciona ImGui e debug de física` |
 | [ ] | **2.10** Testes de imagem no CI com lavapipe | CI verde com referências próprias | `ci: roda testes de imagem por software` |
 | [ ] | **2.11** Fechamento | Critérios da fase | `docs: conclui a fase 2` |
+
+**Na 2.1:** o ASan do Windows não tem detector de vazamento. O teste de janela roda no ASan local sem erro de memória, e o vazamento é conferido no job `linux-asan-ubsan` do CI, com o driver `offscreen` do SDL.
 
 Na 2.8, o glTF é lido direto, pela biblioteca que vira o cozinheiro na fase 4. O runtime final só lê o formato cozido.
 

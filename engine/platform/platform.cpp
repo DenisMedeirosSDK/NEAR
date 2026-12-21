@@ -1,0 +1,159 @@
+#include "platform/platform.h"
+
+#include "core/assert.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace nr::platform {
+
+namespace {
+
+std::string available_drivers() {
+    std::string names;
+    for (int i = 0; i < SDL_GetNumVideoDrivers(); ++i) {
+        names += (i == 0 ? "" : ", ");
+        names += SDL_GetVideoDriver(i);
+    }
+    return names.empty() ? "none" : names;
+}
+
+} // namespace
+
+Result<Platform> Platform::create(const PlatformDesc& desc) {
+    if (!desc.video_driver.empty()) {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, desc.video_driver.c_str());
+    }
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        const std::string driver = desc.video_driver.empty() ? "default" : desc.video_driver;
+        return fail(
+            "cannot start SDL video with the {} driver: {}; drivers built in: {}. Without a display, use the "
+            "offscreen driver",
+            driver, SDL_GetError(), available_drivers());
+    }
+    Platform platform;
+    platform.owner_ = true;
+    return platform;
+}
+
+Platform::Platform(Platform&& other) noexcept
+    : owner_(std::exchange(other.owner_, false)) {}
+
+Platform& Platform::operator=(Platform&& other) noexcept {
+    Platform old(std::move(other)); // releases what this one owned on the way out
+    std::swap(owner_, old.owner_);
+    return *this;
+}
+
+Platform::~Platform() {
+    if (!owner_) {
+        return;
+    }
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    // The last user also frees what SDL keeps outside the subsystems (hints, thread storage).
+    if (SDL_WasInit(0) == 0) {
+        SDL_Quit();
+    }
+    owner_ = false;
+}
+
+std::string_view Platform::video_driver() const {
+    const char* name = SDL_GetCurrentVideoDriver();
+    return name ? name : "";
+}
+
+Events Platform::poll() {
+    NR_ASSERT(owner_, "poll() on a Platform that was moved from");
+    Events events;
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            events.quit = true;
+            break;
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            events.resized = true;
+            break;
+        default:
+            break;
+        }
+    }
+    return events;
+}
+
+void Platform::sleep(double seconds) {
+    if (seconds > 0.0) {
+        SDL_DelayPrecise(static_cast<Uint64>(seconds * 1e9));
+    }
+}
+
+void Platform::wait(double timeout_seconds) {
+    const double milliseconds = std::clamp(timeout_seconds * 1000.0, 0.0, 60'000.0);
+    SDL_WaitEventTimeout(nullptr, static_cast<Sint32>(std::ceil(milliseconds)));
+}
+
+Result<Window> Window::create(Platform& platform, const WindowDesc& desc) {
+    static_cast<void>(platform); // proves SDL video is running
+    if (desc.size.width == 0 || desc.size.height == 0 || desc.size.width > 16384 ||
+        desc.size.height > 16384) {
+        return fail("window size {}x{} is invalid; use 1..16384 on each side", desc.size.width,
+                    desc.size.height);
+    }
+    SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (desc.resizable) {
+        flags |= SDL_WINDOW_RESIZABLE;
+    }
+    if (desc.hidden) {
+        flags |= SDL_WINDOW_HIDDEN;
+    }
+    SDL_Window* window = SDL_CreateWindow(desc.title.c_str(), static_cast<int>(desc.size.width),
+                                          static_cast<int>(desc.size.height), flags);
+    if (window == nullptr) {
+        return fail("cannot create the window: {}", SDL_GetError());
+    }
+    return Window(window);
+}
+
+Window::Window(Window&& other) noexcept
+    : window_(std::exchange(other.window_, nullptr)) {}
+
+Window& Window::operator=(Window&& other) noexcept {
+    Window old(std::move(other)); // destroys this one's window on the way out
+    std::swap(window_, old.window_);
+    return *this;
+}
+
+Window::~Window() {
+    if (window_ != nullptr) {
+        SDL_DestroyWindow(window_);
+        window_ = nullptr;
+    }
+}
+
+Extent Window::pixel_size() const {
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSizeInPixels(window_, &width, &height);
+    return {.width = static_cast<uint32_t>(std::max(width, 0)),
+            .height = static_cast<uint32_t>(std::max(height, 0))};
+}
+
+bool Window::minimized() const {
+    return (SDL_GetWindowFlags(window_) & SDL_WINDOW_MINIMIZED) != 0;
+}
+
+void Window::set_size(Extent size) {
+    SDL_SetWindowSize(window_, static_cast<int>(size.width), static_cast<int>(size.height));
+    SDL_SyncWindow(window_);
+}
+
+void Window::set_title(std::string_view title) {
+    const std::string text(title);
+    SDL_SetWindowTitle(window_, text.c_str());
+}
+
+} // namespace nr::platform

@@ -14,6 +14,10 @@ def headless_exe(preset: str) -> Path:
     return build.build_dir(preset) / "bin" / ("near_headless.exe" if IS_WINDOWS else "near_headless")
 
 
+def game_exe(preset: str) -> Path:
+    return build.build_dir(preset) / "bin" / ("near_game.exe" if IS_WINDOWS else "near_game")
+
+
 def resolve_scene(name: str) -> Path:
     """Accepts a path, or a name under assets/ or assets/scenes/, with or without .json."""
     candidates = [Path(name), ASSETS / name, ASSETS / "scenes" / name]
@@ -89,3 +93,26 @@ def replay(args) -> Result:
                                    "then near diff-state on the two dumps")
         return failure
     return Result(True, f"{rel(path)}: {_last_line(output)}", [f"dump: {rel(dump)}"], {"dump": rel(dump)})
+
+
+def run_game(args) -> Result:
+    """near run: opens the game. Without --frames it runs until the window closes, with no time limit."""
+    scene = resolve_scene(args.scene)
+    env = build.environment()
+    built = build.build_preset(args.preset, env)
+    if not built.ok:
+        return built
+    arguments = ["--scene", rel(scene), "--size", args.size]
+    if args.frames is not None:
+        arguments += ["--frames", str(args.frames)]
+    if args.video_driver:
+        arguments += ["--video-driver", args.video_driver]
+    log = new_log("run")
+    timeout = args.timeout if args.frames is not None else None
+    result = run([str(game_exe(args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
+    lines = [line for line in result.output.strip().splitlines() if line.strip()]
+    if result.timed_out:
+        return Result(False, f"near_game timed out after {result.seconds:.0f} s", log=log)
+    if not result.ok:
+        return Result(False, f"near_game failed with code {result.code}", lines[-30:], log=log)
+    return Result(True, f"{rel(scene)}: {_last_line(result.output)}", log=log)

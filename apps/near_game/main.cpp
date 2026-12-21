@@ -1,0 +1,208 @@
+// The game with a window: what `near run` opens. The simulation runs in fixed ticks paced by real time;
+// nothing is drawn yet (the renderer arrives in phase 2, docs/PLANO.md). Contract (docs/FERRAMENTAL.md,
+// section 4): errors on stderr, exit code 0 only on success.
+
+#include "core/assert.h"
+#include "core/file.h"
+#include "core/jobs.h"
+#include "core/log.h"
+#include "core/time.h"
+#include "game/sim/schema.h"
+#include "game/sim/tick.h"
+#include "physics/physics.h"
+#include "platform/platform.h"
+#include "sim/assets.h"
+#include "sim/scene.h"
+#include "sim/world.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <format>
+#include <optional>
+#include <print>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace {
+
+constexpr int kUsageError = 2;
+
+struct Options {
+    std::string scene = "assets/scenes/sandbox.json";
+    std::string assets = "assets";
+    std::string video_driver;
+    std::optional<uint64_t> frames;
+    std::optional<uint64_t> threads;
+    nr::platform::Extent size{.width = 1280, .height = 720};
+    bool hidden = false;
+};
+
+constexpr std::string_view kUsage = R"(usage: near_game [options]
+  --scene FILE    scene to load (default assets/scenes/sandbox.json)
+  --assets DIR    folder that prefab paths are relative to (default assets)
+  --size WxH      window size (default 1280x720)
+  --frames N      quit after N frames; for tests (default: when the window closes)
+  --threads N     worker threads besides the main one (default: one per hardware thread)
+  --video-driver NAME  SDL video driver, such as offscreen, which needs no display
+  --hidden        do not show the window)";
+
+std::optional<uint64_t> parse_number(std::string_view text) {
+    uint64_t value = 0;
+    const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (ec != std::errc{} || end != text.data() + text.size()) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::optional<nr::platform::Extent> parse_size(std::string_view text) {
+    const size_t x = text.find('x');
+    if (x == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const std::optional<uint64_t> width = parse_number(text.substr(0, x));
+    const std::optional<uint64_t> height = parse_number(text.substr(x + 1));
+    if (!width || !height || *width == 0 || *height == 0 || *width > 16384 || *height > 16384) {
+        return std::nullopt;
+    }
+    return nr::platform::Extent{.width = static_cast<uint32_t>(*width),
+                                .height = static_cast<uint32_t>(*height)};
+}
+
+std::optional<Options> parse_options(const std::vector<std::string_view>& args) {
+    Options options;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string_view arg = args[i];
+        if (arg == "--hidden") {
+            options.hidden = true;
+            continue;
+        }
+        if (i + 1 >= args.size()) {
+            std::println(stderr, "error: {} needs a value\n{}", arg, kUsage);
+            return std::nullopt;
+        }
+        const std::string_view value = args[++i];
+        if (arg == "--scene") {
+            options.scene = value;
+        } else if (arg == "--assets") {
+            options.assets = value;
+        } else if (arg == "--video-driver") {
+            options.video_driver = value;
+        } else if (arg == "--size") {
+            const std::optional<nr::platform::Extent> size = parse_size(value);
+            if (!size) {
+                std::println(stderr, "error: --size expects WIDTHxHEIGHT, each 1..16384, got '{}'", value);
+                return std::nullopt;
+            }
+            options.size = *size;
+        } else if (arg == "--frames" || arg == "--threads") {
+            const std::optional<uint64_t> number = parse_number(value);
+            if (!number) {
+                std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
+                return std::nullopt;
+            }
+            (arg == "--frames" ? options.frames : options.threads) = number;
+        } else {
+            std::println(stderr, "error: unknown option '{}'\n{}", arg, kUsage);
+            return std::nullopt;
+        }
+    }
+    return options;
+}
+
+template <class T>
+bool report(const nr::Result<T>& result) {
+    if (!result) {
+        std::println(stderr, "error: {}", result.error().to_string());
+    }
+    return static_cast<bool>(result);
+}
+
+int run(const Options& options) {
+    nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
+    if (!report(scene)) {
+        return 1;
+    }
+    // Before the World, which uses it until it is gone.
+    nr::JobSystem jobs(options.threads ? static_cast<uint32_t>(std::min<uint64_t>(*options.threads, 255))
+                                       : nr::JobSystem::default_worker_count());
+    nr::physics::initialize();
+    nr::World world(game::make_schema(), 1);
+    nr::physics::attach(world, jobs);
+    nr::Assets assets(nr::path_from_utf8(options.assets));
+    world.assets = &assets;
+    if (!report(nr::load_scene_text(world, *scene, options.scene))) {
+        return 1;
+    }
+
+    nr::Result<nr::platform::Platform> platform =
+        nr::platform::Platform::create({.video_driver = options.video_driver});
+    if (!report(platform)) {
+        return 1;
+    }
+    nr::Result<nr::platform::Window> window =
+        nr::platform::Window::create(*platform, {.title = "NEAR - " + options.scene,
+                                                 .size = options.size,
+                                                 .resizable = true,
+                                                 .hidden = options.hidden});
+    if (!report(window)) {
+        return 1;
+    }
+    const nr::platform::Extent pixels = window->pixel_size();
+    nr::log::info("game", "window {}x{} pixels, video driver {}", pixels.width, pixels.height,
+                  platform->video_driver());
+
+    nr::FixedStep step;
+    nr::Stopwatch frame_clock;
+    uint64_t frames = 0;
+    double dropped = 0.0;
+    while (!options.frames || frames < *options.frames) {
+        const nr::platform::Events events = platform->poll();
+        if (events.quit) {
+            break;
+        }
+        if (events.resized) {
+            const nr::platform::Extent size = window->pixel_size();
+            nr::log::info("game", "window resized to {}x{} pixels", size.width, size.height);
+        }
+        ++frames;
+        if (window->minimized()) {
+            // Nothing to show: the game pauses, and the time away does not count.
+            nr::platform::Platform::wait(0.1);
+            frame_clock.restart();
+            continue;
+        }
+        const double frame_seconds = frame_clock.seconds();
+        frame_clock.restart();
+        const nr::FixedStep::Advance advance = step.advance(frame_seconds);
+        if (advance.dropped_seconds > 0.0) {
+            dropped += advance.dropped_seconds;
+            nr::log::warn("game", "frame took {:.0f} ms; the simulation slowed down and skipped {:.0f} ms",
+                          frame_seconds * 1000.0, advance.dropped_seconds * 1000.0);
+        }
+        for (uint32_t i = 0; i < advance.ticks; ++i) {
+            game::tick(world); // no commands: input by slot arrives in phase 3
+        }
+        // No renderer and so no vsync yet: sleep until the next tick is due instead of spinning.
+        nr::platform::Platform::sleep(step.until_next_tick());
+    }
+    std::println("{} frames, tick {}{}", frames, world.tick,
+                 dropped > 0.0 ? std::format(", {:.0f} ms skipped", dropped * 1000.0) : std::string());
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    nr::disable_crash_dialogs();
+    nr::log::init({.console_level = nr::log::Level::Info, .jsonl_path = {}});
+    const std::vector<std::string_view> args(argv + 1, argv + argc);
+    const std::optional<Options> options = parse_options(args);
+    const int code = options ? run(*options) : kUsageError;
+    nr::log::shutdown();
+    return code;
+}

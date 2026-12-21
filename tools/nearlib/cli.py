@@ -55,6 +55,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=sim.sim)
 
+    p = commands.add_parser("run", parents=[common], help="open the game in a window")
+    p.add_argument("scene", nargs="?", default="sandbox", help="path, or name under assets/scenes/ (default sandbox)")
+    p.add_argument("--size", default="1280x720", help="window size, WIDTHxHEIGHT (default 1280x720)")
+    p.add_argument("--frames", type=int, help="quit after N frames (default: when the window closes)")
+    p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300, help="only with --frames")
+    p.set_defaults(run=sim.run_game)
+
     p = commands.add_parser("replay", parents=[common], help="play a replay; --verify compares every tick's hash")
     p.add_argument("file")
     p.add_argument("--verify", action="store_true", help="stop at the first tick whose state hash differs")
