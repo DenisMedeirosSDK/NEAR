@@ -75,6 +75,9 @@ def collect() -> list[Check]:
         checks += compilers
         if all(c.status != OK for c in compilers):
             checks.append(Check("compiler", FAIL, "no usable C++23 compiler", "install clang 19+ or gcc 14+"))
+        # vcpkg builds SDL's X11 libraries with autotools.
+        autotools = "sudo apt install autoconf autoconf-archive automake libtool"
+        checks += [check_tool(tool, env, fix=autotools) for tool in ("autoconf", "automake", "libtoolize")]
     checks += [
         check_tool("cmake", env, minimum="3.28", fix="https://cmake.org/download"),
         check_tool("ninja", env, minimum="1.11", fix="https://ninja-build.org"),

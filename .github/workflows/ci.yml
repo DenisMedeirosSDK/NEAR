@@ -47,6 +47,10 @@ jobs:
           restore-keys: vcpkg-${{ matrix.name }}-
       - name: Create the binary cache folder
         run: python -c "import os; os.makedirs(os.environ['VCPKG_DEFAULT_BINARY_CACHE'], exist_ok=True)"
+      # vcpkg builds SDL's X11 libraries with autotools, which the runner lacks.
+      - name: Install build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q autoconf autoconf-archive automake libtool
       - name: Doctor
         run: python tools/near.py doctor
       - name: Build and test
