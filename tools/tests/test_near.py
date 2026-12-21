@@ -41,6 +41,21 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(check.status, doctor.WARN)
 
 
+class ToolPathTest(unittest.TestCase):
+    def test_user_cmake_stays_ahead_of_the_visual_studio_copy(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as user, tempfile.TemporaryDirectory() as bundled:
+            name = "cmake.exe" if common.IS_WINDOWS else "cmake"
+            for folder in (user, bundled):
+                tool = Path(folder) / name
+                tool.write_text("")
+                tool.chmod(0o755)
+            path = toolchain.prefer_user_tools(os.pathsep.join([bundled, user]), user, ("cmake",))
+            self.assertEqual(path.split(os.pathsep)[0], user)
+            self.assertEqual(toolchain.prefer_user_tools(bundled, "", ("cmake",)), bundled)
+
+
 class RunTest(unittest.TestCase):
     def test_timeout_is_a_failure(self):
         result = common.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
