@@ -18,6 +18,12 @@ Result<std::unique_ptr<Swapchain>> Swapchain::create(Device& device, VkSurfaceKH
         return fail("{} cannot present to this window; it is probably connected to another GPU",
                     device.gpu().name);
     }
+    VkSurfaceCapabilitiesKHR capabilities{};
+    require(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device.physical_device(), surface, &capabilities),
+            "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
+    if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0) {
+        return fail("the window's images cannot be copied to, and the engine draws to its own image first");
+    }
     if (Result<void> chosen = swapchain->choose_format(); !chosen) {
         return std::unexpected(std::move(chosen).error());
     }
@@ -111,8 +117,7 @@ bool Swapchain::rebuild() {
         .imageColorSpace = format_.colorSpace,
         .imageExtent = extent,
         .imageArrayLayers = 1,
-        .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-                      (surface.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT),
+        .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .preTransform = surface.currentTransform,
         .compositeAlpha = (surface.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) != 0

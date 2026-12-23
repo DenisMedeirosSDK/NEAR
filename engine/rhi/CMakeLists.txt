@@ -6,6 +6,7 @@ near_module(rhi
         commands.cpp
         device.cpp
         frames.cpp
+        pipeline.cpp
         resources.cpp
         swapchain.cpp
         vma.cpp

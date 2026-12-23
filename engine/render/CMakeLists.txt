@@ -7,3 +7,6 @@ near_module(render
     PRIVATE
         near::rhi
 )
+near_shaders(near_render
+    shaders/triangle.slang
+)

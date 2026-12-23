@@ -1,0 +1,13 @@
+#pragma once
+
+// Every shader of the engine, as SPIR-V embedded in the executable by cmake/NearShaders.cmake. The source of
+// `name` is engine/render/shaders/name.slang, and its entry points are vertex_main and fragment_main.
+
+#include <cstdint>
+#include <span>
+
+namespace nr::render::shaders {
+
+std::span<const uint32_t> triangle();
+
+} // namespace nr::render::shaders

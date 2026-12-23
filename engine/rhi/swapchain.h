@@ -39,6 +39,7 @@ public:
 
     void present(const Target& target);
 
+    // The images can be drawn to and copied to.
     VkFormat format() const { return format_.format; }
 
     VkPresentModeKHR present_mode() const { return present_mode_; }

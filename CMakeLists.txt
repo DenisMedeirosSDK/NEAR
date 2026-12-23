@@ -7,6 +7,7 @@ project(near LANGUAGES C CXX)
 
 include(NearOptions)
 include(NearModule)
+include(NearShaders)
 enable_testing()
 
 add_subdirectory(engine/core)

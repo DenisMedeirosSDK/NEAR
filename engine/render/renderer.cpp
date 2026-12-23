@@ -1,21 +1,135 @@
 #include "render/renderer.h"
 
+#include "core/assert.h"
+#include "render/shaders.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
 #include "rhi/frames.h"
+#include "rhi/pipeline.h"
 #include "rhi/swapchain.h"
 
+#include <cstring>
 #include <optional>
 #include <utility>
 
 namespace nr::render {
 
+namespace {
+
+constexpr VkFormat kColorFormat = VK_FORMAT_R8G8B8A8_SRGB;
+constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
+constexpr VkClearColorValue kBackground{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
+// First use of a swapchain image as the target of a copy.
+constexpr rhi::ImageUse kAcquiredForCopy{.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT};
+
+VkImageSubresourceLayers color_layer() {
+    return {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1};
+}
+
+} // namespace
+
 // In the order of creation: the members are destroyed in reverse, and the device goes last.
 struct Renderer::Impl {
     std::unique_ptr<rhi::Device> device;
-    std::unique_ptr<rhi::Swapchain> swapchain;
+    std::unique_ptr<rhi::Swapchain> swapchain; // null without a window
     std::unique_ptr<rhi::Frames> frames;
+    VkPipeline triangle = VK_NULL_HANDLE;
+    // What every view is drawn to, at the size of the last frame.
+    rhi::ImageHandle color;
+    rhi::ImageHandle depth;
+    VkExtent2D extent{};
+
+    ~Impl() {
+        if (device && triangle != VK_NULL_HANDLE) {
+            device->destroy(triangle);
+        }
+    }
+
+    Result<void> create_pipelines();
+    Result<void> size_targets(VkExtent2D size);
+    // Leaves `color` ready to be copied from.
+    void draw_scene(VkCommandBuffer commands);
 };
+
+Result<void> Renderer::Impl::create_pipelines() {
+    Result<VkPipeline> created = device->create_pipeline(
+        {.name = "triangle", .code = shaders::triangle(), .color = kColorFormat, .depth = kDepthFormat});
+    if (!created) {
+        return std::unexpected(std::move(created).error());
+    }
+    triangle = *created;
+    device->end_loading();
+    return {};
+}
+
+Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
+    if (color.valid() && size.width == extent.width && size.height == extent.height) {
+        return {};
+    }
+    Result<rhi::ImageHandle> new_color = device->create_image(
+        {.name = "scene_color",
+         .extent = size,
+         .format = kColorFormat,
+         .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT});
+    if (!new_color) {
+        return std::unexpected(std::move(new_color).error());
+    }
+    Result<rhi::ImageHandle> new_depth =
+        device->create_image({.name = "scene_depth",
+                              .extent = size,
+                              .format = kDepthFormat,
+                              .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT});
+    if (!new_depth) {
+        device->destroy(*new_color);
+        return std::unexpected(std::move(new_depth).error());
+    }
+    if (color.valid()) {
+        device->destroy(color);
+        device->destroy(depth);
+    }
+    color = *new_color;
+    depth = *new_depth;
+    extent = size;
+    return {};
+}
+
+void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
+    const rhi::Image& color_image = device->get(color);
+    const rhi::Image& depth_image = device->get(depth);
+    // The previous frame may still be copying the color or testing the depth: its contents are dropped, but
+    // not before it is done.
+    rhi::barrier(commands, color_image.image, {.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT},
+                 rhi::use::kColorTarget);
+    rhi::barrier(commands, depth_image.image,
+                 {.stage = rhi::use::kDepthTarget.stage, .access = rhi::use::kDepthTarget.access},
+                 rhi::use::kDepthTarget, VK_IMAGE_ASPECT_DEPTH_BIT);
+
+    const VkRenderingAttachmentInfo color_target{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+                                                 .imageView = color_image.view,
+                                                 .imageLayout = rhi::use::kColorTarget.layout,
+                                                 .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+                                                 .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+                                                 .clearValue = {.color = kBackground}};
+    // Reverse-Z: the far plane is 0.
+    const VkRenderingAttachmentInfo depth_target{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+                                                 .imageView = depth_image.view,
+                                                 .imageLayout = rhi::use::kDepthTarget.layout,
+                                                 .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+                                                 .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                                                 .clearValue = {.depthStencil = {.depth = 0.f}}};
+    const VkRenderingInfo rendering{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+                                    .renderArea = {.extent = extent},
+                                    .layerCount = 1,
+                                    .colorAttachmentCount = 1,
+                                    .pColorAttachments = &color_target,
+                                    .pDepthAttachment = &depth_target};
+    vkCmdBeginRendering(commands, &rendering);
+    rhi::set_view_rect(commands, {.extent = extent});
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, triangle);
+    vkCmdDraw(commands, 3, 1, 0, 0);
+    vkCmdEndRendering(commands);
+    rhi::barrier(commands, color_image.image, rhi::use::kColorTarget, rhi::use::kCopySource);
+}
 
 Renderer::Renderer(std::unique_ptr<Impl> impl)
     : impl_(std::move(impl)) {}
@@ -24,65 +138,111 @@ Renderer::Renderer(Renderer&&) noexcept = default;
 Renderer& Renderer::operator=(Renderer&&) noexcept = default;
 Renderer::~Renderer() = default;
 
-Result<Renderer> Renderer::create(const platform::Platform& platform, const platform::Window& window) {
+Result<Renderer> Renderer::create(const RendererDesc& desc) {
+    NR_ASSERT((desc.platform == nullptr) == (desc.window == nullptr),
+              "RendererDesc needs both the platform and the window, or neither");
+    const bool windowed = desc.window != nullptr;
     auto impl = std::make_unique<Impl>();
-    Result<std::unique_ptr<rhi::Device>> device = rhi::Device::create(
-        {.instance_extensions = platform.vulkan_instance_extensions(), .presentation = true});
+    rhi::DeviceDesc device_desc{.presentation = windowed, .pipeline_cache = desc.pipeline_cache};
+    if (windowed) {
+        device_desc.instance_extensions = desc.platform->vulkan_instance_extensions();
+    }
+    Result<std::unique_ptr<rhi::Device>> device = rhi::Device::create(device_desc);
     if (!device) {
         return std::unexpected(std::move(device).error());
     }
     impl->device = std::move(*device);
 
-    const Result<uint64_t> surface = window.create_vulkan_surface(impl->device->instance());
-    if (!surface) {
-        return std::unexpected(surface.error());
+    if (windowed) {
+        const Result<uint64_t> surface = desc.window->create_vulkan_surface(impl->device->instance());
+        if (!surface) {
+            return std::unexpected(surface.error());
+        }
+        const platform::Extent size = desc.window->pixel_size();
+        Result<std::unique_ptr<rhi::Swapchain>> swapchain =
+            rhi::Swapchain::create(*impl->device, rhi::handle_from<VkSurfaceKHR>(*surface),
+                                   {.width = size.width, .height = size.height});
+        if (!swapchain) {
+            return std::unexpected(std::move(swapchain).error());
+        }
+        impl->swapchain = std::move(*swapchain);
     }
-    const platform::Extent size = window.pixel_size();
-    Result<std::unique_ptr<rhi::Swapchain>> swapchain =
-        rhi::Swapchain::create(*impl->device, rhi::handle_from<VkSurfaceKHR>(*surface),
-                               {.width = size.width, .height = size.height});
-    if (!swapchain) {
-        return std::unexpected(std::move(swapchain).error());
-    }
-    impl->swapchain = std::move(*swapchain);
 
     Result<std::unique_ptr<rhi::Frames>> frames = rhi::Frames::create(*impl->device);
     if (!frames) {
         return std::unexpected(std::move(frames).error());
     }
     impl->frames = std::move(*frames);
+    if (Result<void> ready = impl->create_pipelines(); !ready) {
+        return std::unexpected(std::move(ready).error());
+    }
     return Renderer(std::move(impl));
 }
 
 void Renderer::resize(platform::Extent size) {
+    NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window");
     impl_->swapchain->resize({.width = size.width, .height = size.height});
 }
 
-bool Renderer::draw() {
+Result<bool> Renderer::draw() {
+    NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window; use capture()");
     rhi::Frames& frames = *impl_->frames;
     VkCommandBuffer commands = frames.begin();
     const std::optional<rhi::Swapchain::Target> target = impl_->swapchain->acquire(frames.acquired());
     if (!target) {
         return false;
     }
-    rhi::barrier(commands, target->image, rhi::use::kAcquired, rhi::use::kColorTarget);
-    const VkRenderingAttachmentInfo color{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-                                          .imageView = target->view,
-                                          .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                          .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
-                                          .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-                                          .clearValue = {.color = {.float32 = {0.02f, 0.03f, 0.05f, 1.f}}}};
-    const VkRenderingInfo rendering{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
-                                    .renderArea = {.extent = target->extent},
-                                    .layerCount = 1,
-                                    .colorAttachmentCount = 1,
-                                    .pColorAttachments = &color};
-    vkCmdBeginRendering(commands, &rendering);
-    vkCmdEndRendering(commands);
-    rhi::barrier(commands, target->image, rhi::use::kColorTarget, rhi::use::kPresent);
-    frames.end({.wait = frames.acquired(), .signal = target->drawn});
+    if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
+        return std::unexpected(std::move(sized).error());
+    }
+    impl_->draw_scene(commands);
+
+    rhi::barrier(commands, target->image, kAcquiredForCopy, rhi::use::kCopyTarget);
+    const VkOffset3D corner{.x = static_cast<int32_t>(target->extent.width),
+                            .y = static_cast<int32_t>(target->extent.height),
+                            .z = 1};
+    // A blit, not a copy: the window's channels may be in another order.
+    const VkImageBlit region{.srcSubresource = color_layer(),
+                             .srcOffsets = {{}, corner},
+                             .dstSubresource = color_layer(),
+                             .dstOffsets = {{}, corner}};
+    vkCmdBlitImage(commands, impl_->device->get(impl_->color).image, rhi::use::kCopySource.layout,
+                   target->image, rhi::use::kCopyTarget.layout, 1, &region, VK_FILTER_NEAREST);
+    rhi::barrier(commands, target->image, rhi::use::kCopyTarget, rhi::use::kPresent);
+    frames.end(
+        {.wait = frames.acquired(), .signal = target->drawn, .wait_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT});
     impl_->swapchain->present(*target);
     return true;
+}
+
+Result<Picture> Renderer::capture(platform::Extent size) {
+    const VkExtent2D extent{.width = size.width, .height = size.height};
+    if (Result<void> sized = impl_->size_targets(extent); !sized) {
+        return std::unexpected(std::move(sized).error());
+    }
+    Picture picture{.width = size.width, .height = size.height, .rgba = {}};
+    picture.rgba.resize(static_cast<size_t>(size.width) * size.height * 4);
+    rhi::Device& device = *impl_->device;
+    const Result<rhi::BufferHandle> readback =
+        device.create_buffer({.name = "capture",
+                              .size = picture.rgba.size(),
+                              .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                              .memory = rhi::Memory::Readback});
+    if (!readback) {
+        return std::unexpected(readback.error());
+    }
+    VkCommandBuffer commands = impl_->frames->begin();
+    impl_->draw_scene(commands);
+    const VkBufferImageCopy region{.imageSubresource = color_layer(),
+                                   .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};
+    vkCmdCopyImageToBuffer(commands, device.get(impl_->color).image, rhi::use::kCopySource.layout,
+                           device.get(*readback).buffer, 1, &region);
+    rhi::barrier(commands, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                 VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+    device.wait(impl_->frames->end());
+    std::memcpy(picture.rgba.data(), device.get(*readback).mapped, picture.rgba.size());
+    device.destroy(*readback);
+    return picture;
 }
 
 } // namespace nr::render

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import build
-from .common import IS_WINDOWS, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
+from .common import IS_WINDOWS, NEAR_DIR, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
 
 ASSETS = ROOT / "assets"
 
@@ -102,7 +102,7 @@ def run_game(args) -> Result:
     built = build.build_preset(args.preset, env)
     if not built.ok:
         return built
-    arguments = ["--scene", rel(scene), "--size", args.size]
+    arguments = ["--scene", rel(scene), "--size", args.size, "--cache", rel(NEAR_DIR / "cache")]
     if args.frames is not None:
         arguments += ["--frames", str(args.frames)]
     if args.video_driver:

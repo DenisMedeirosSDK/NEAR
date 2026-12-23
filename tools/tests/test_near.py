@@ -117,6 +117,11 @@ class ErrorParsingTest(unittest.TestCase):
         self.check("lld-link: error: undefined symbol: f", "undefined symbol: f")
         self.check("a.cpp:(.text+0x5): undefined reference to `f()'", "undefined reference")
 
+    def test_shaders(self):
+        self.check("error[E30027]: member not found\n  --> D:/x/a.slang:23:26\n   |\n23 | return v.colour;\n"
+                   "   |          ^^^^^^ 'colour' is not a member of 'Vertex'.\n---'",
+                   "a.slang:23: error E30027: member not found ('colour' is not a member of 'Vertex'.)")
+
     def test_warning_promoted_to_error_shows_the_cause(self):
         output = ("a.cpp(3): error C2220: the following warning is treated as an error\n"
                   "a.cpp(3): warning C4100: 'x': unreferenced parameter\n")

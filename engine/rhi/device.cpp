@@ -344,6 +344,7 @@ Result<std::unique_ptr<Device>> Device::create(const DeviceDesc& desc) {
 
     std::unique_ptr<Device> device(new Device());
     device->abort_on_validation_error_ = desc.abort_on_validation_error;
+    device->pipeline_cache_path_ = desc.pipeline_cache;
 
     const VkApplicationInfo app{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
                                 .pApplicationName = "NEAR",
@@ -479,6 +480,9 @@ Result<std::unique_ptr<Device>> Device::create(const DeviceDesc& desc) {
     if (Result<void> ready = device->create_allocator(); !ready) {
         return std::unexpected(std::move(ready).error());
     }
+    if (Result<void> ready = device->create_pipeline_objects(); !ready) {
+        return std::unexpected(std::move(ready).error());
+    }
     log::info("rhi", "{} ({}), Vulkan {}, {}{}", device->gpu_.name, device->gpu_.type,
               version_string(device->gpu_.api_version), device->gpu_.driver,
               desc.validation ? ", validation on" : "");
@@ -488,6 +492,7 @@ Result<std::unique_ptr<Device>> Device::create(const DeviceDesc& desc) {
 Device::~Device() {
     if (device_ != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(device_);
+        destroy_pipeline_objects();
         release_everything();
         vkDestroyDevice(device_, nullptr);
     }

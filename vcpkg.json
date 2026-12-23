@@ -25,6 +25,10 @@
         }
       ]
     },
+    {
+      "name": "shader-slang",
+      "host": true
+    },
     "spdlog",
     {
       "name": "tracy",

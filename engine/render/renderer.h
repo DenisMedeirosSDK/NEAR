@@ -1,18 +1,29 @@
 #pragma once
 
-// Draws frames to a window. Vulkan stays inside the module: callers only see this class.
+// Draws frames, to a window or to a picture. Both go through the same images and passes, so `near shot` shows
+// what the player sees. Vulkan stays inside the module: callers only see this class.
 
 #include "core/error.h"
 #include "platform/platform.h"
+#include "render/picture.h"
 
+#include <filesystem>
 #include <memory>
 
 namespace nr::render {
 
+struct RendererDesc {
+    // Both or neither. The window must have been created with WindowDesc::vulkan, and outlive the renderer.
+    // Without them there is only capture().
+    const platform::Platform* platform = nullptr;
+    const platform::Window* window = nullptr;
+    // Where the driver's compiled pipelines are kept between runs. Empty: nowhere.
+    std::filesystem::path pipeline_cache;
+};
+
 class Renderer {
 public:
-    // The window must have been created with WindowDesc::vulkan, and outlive the renderer.
-    static Result<Renderer> create(const platform::Platform& platform, const platform::Window& window);
+    static Result<Renderer> create(const RendererDesc& desc);
 
     Renderer(Renderer&&) noexcept;
     Renderer& operator=(Renderer&&) noexcept;
@@ -21,8 +32,11 @@ public:
     // The window's size in pixels changed.
     void resize(platform::Extent size);
 
-    // False when there was nothing to draw to, such as in a minimized window.
-    bool draw();
+    // Draws to the window. False when there was nothing to draw to, such as in a minimized window.
+    Result<bool> draw();
+
+    // Draws to a picture and waits for it.
+    Result<Picture> capture(platform::Extent size);
 
 private:
     struct Impl;

@@ -20,6 +20,7 @@
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <print>
@@ -37,6 +38,7 @@ struct Options {
     std::string scene = "assets/scenes/sandbox.json";
     std::string assets = "assets";
     std::string video_driver;
+    std::string cache;
     std::optional<uint64_t> frames;
     std::optional<uint64_t> threads;
     nr::platform::Extent size{.width = 1280, .height = 720};
@@ -51,6 +53,7 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --frames N      quit after N frames; for tests (default: when the window closes)
   --threads N     worker threads besides the main one (default: one per hardware thread)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
+  --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none)
   --hidden        do not show the window
   --no-render     do not draw; for machines without a GPU)";
 
@@ -98,6 +101,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.scene = value;
         } else if (arg == "--assets") {
             options.assets = value;
+        } else if (arg == "--cache") {
+            options.cache = value;
         } else if (arg == "--video-driver") {
             options.video_driver = value;
         } else if (arg == "--size") {
@@ -166,7 +171,11 @@ int run(const Options& options) {
                   platform->video_driver());
     std::optional<nr::render::Renderer> renderer;
     if (options.render) {
-        nr::Result<nr::render::Renderer> created = nr::render::Renderer::create(*platform, *window);
+        nr::Result<nr::render::Renderer> created = nr::render::Renderer::create(
+            {.platform = &*platform,
+             .window = &*window,
+             .pipeline_cache = options.cache.empty() ? std::filesystem::path()
+                                                     : nr::path_from_utf8(options.cache) / "pipelines.bin"});
         if (!report(created)) {
             return 1;
         }
@@ -208,7 +217,9 @@ int run(const Options& options) {
             game::tick(world); // no commands: input by slot arrives in phase 3
         }
         if (renderer) {
-            renderer->draw();
+            if (!report(renderer->draw())) {
+                return 1;
+            }
         }
         // One frame per tick: mailbox presentation does not wait for the display, so without this it would
         // spin.

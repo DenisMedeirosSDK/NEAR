@@ -7,12 +7,14 @@
 //   device->set_name(buffer, "shadow_atlas");
 
 #include "core/error.h"
+#include "rhi/pipeline.h"
 #include "rhi/resources.h"
 #include "rhi/vulkan.h"
 
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -32,6 +34,8 @@ struct DeviceDesc {
     bool presentation = false;
     // Part of the GPU's name, case ignored, to choose one when several qualify. Empty: the best one.
     std::string gpu;
+    // File with the driver's compiled pipelines, read now and written after loading. Empty: none.
+    std::filesystem::path pipeline_cache;
 };
 
 // What a GPU offers of the base features. Filled from the driver, or by hand in tests.
@@ -106,6 +110,16 @@ public:
 
     const Image& get(ImageHandle handle) const { return images_.get(handle); }
 
+    // The caller destroys it.
+    Result<VkPipeline> create_pipeline(const PipelineDesc& desc);
+
+    // Shared by every pipeline: kPushConstantBytes of push constants, visible to every stage.
+    VkPipelineLayout pipeline_layout() const { return pipeline_layout_; }
+
+    // Everything the game needs is loaded: the pipeline cache is saved, and creating another pipeline is
+    // logged as an error, because it stalls the frame.
+    void end_loading();
+
     // The handle dies now; the memory is freed by collect() after the GPU finishes the next submission, so
     // the commands being recorded may still use it.
     void destroy(BufferHandle handle);
@@ -141,6 +155,9 @@ private:
 
     Device() = default;
     Result<void> create_allocator();
+    Result<void> create_pipeline_objects();
+    void destroy_pipeline_objects();
+    void save_pipeline_cache();
     void retire(Retired retired);
     void release(const Retired& retired);
     void release_everything();
@@ -157,6 +174,10 @@ private:
     VmaAllocator allocator_ = VK_NULL_HANDLE;
     VkSemaphore timeline_ = VK_NULL_HANDLE;
     uint64_t submitted_ = 0;
+    VkPipelineCache pipeline_cache_ = VK_NULL_HANDLE;
+    VkPipelineLayout pipeline_layout_ = VK_NULL_HANDLE;
+    std::filesystem::path pipeline_cache_path_;
+    uint64_t pipeline_cache_hash_ = 0; // of what is on disk
     Pool<Buffer> buffers_;
     Pool<Image> images_;
     std::deque<Retired> retired_; // in the order of `after`
@@ -164,6 +185,7 @@ private:
     std::atomic<uint32_t> validation_errors_ = 0;
     uint32_t queue_family_ = 0;
     bool abort_on_validation_error_ = true;
+    bool loading_ = true;
 };
 
 template <class Handle>
@@ -183,6 +205,7 @@ NR_RHI_OBJECT_TYPE(VkFence, VK_OBJECT_TYPE_FENCE)
 NR_RHI_OBJECT_TYPE(VkCommandPool, VK_OBJECT_TYPE_COMMAND_POOL)
 NR_RHI_OBJECT_TYPE(VkCommandBuffer, VK_OBJECT_TYPE_COMMAND_BUFFER)
 NR_RHI_OBJECT_TYPE(VkPipeline, VK_OBJECT_TYPE_PIPELINE)
+NR_RHI_OBJECT_TYPE(VkPipelineCache, VK_OBJECT_TYPE_PIPELINE_CACHE)
 NR_RHI_OBJECT_TYPE(VkPipelineLayout, VK_OBJECT_TYPE_PIPELINE_LAYOUT)
 NR_RHI_OBJECT_TYPE(VkShaderModule, VK_OBJECT_TYPE_SHADER_MODULE)
 NR_RHI_OBJECT_TYPE(VkDescriptorSet, VK_OBJECT_TYPE_DESCRIPTOR_SET)
