@@ -152,7 +152,9 @@ def build_preset(preset: str, env: dict) -> Result:
         failed = configure(preset, env, log)
         if failed:
             return failed
-    result = run(["cmake", "--build", "--preset", preset], env=env, log=log, timeout=3600)
+    # In CI, where a round takes half an hour, go on after an error to report all of them at once.
+    keep_going = ["--", "-k", "0"] if os.environ.get("CI") else []
+    result = run(["cmake", "--build", "--preset", preset, *keep_going], env=env, log=log, timeout=3600)
     if not result.ok:
         return _failure(result, f"build ({preset})", log)
     return Result(True, f"build ({preset}) in {result.seconds:.1f} s", data={"seconds": round(result.seconds, 2)},

@@ -40,7 +40,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           lfs: true
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: .near/vcpkg-cache
           key: vcpkg-${{ matrix.name }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**') }}
@@ -51,8 +52,22 @@ jobs:
       - name: Install system packages
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev
+      # Lavapipe, Vulkan on the CPU. Not in the sanitizer jobs: they would watch the driver too.
+      - name: Install a software GPU
+        if: runner.os == 'Linux' && (matrix.preset == 'dev' || matrix.preset == 'clang')
+        run: |
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
+          echo "NEAR_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - name: Doctor
         run: python tools/near.py doctor
+      - name: Install the dependencies
+        run: python tools/near.py setup --preset ${{ matrix.preset }}
+      # Before the build, so that a job that fails later does not compile them all again on the next run.
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .near/vcpkg-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Build and test
         run: python tools/near.py test --preset ${{ matrix.preset }}
       - name: Simulate scenes and verify their replays, also across thread counts
@@ -63,6 +78,11 @@ jobs:
           python tools/near.py replay .near/out/many.replay --verify --threads 3 --preset ${{ matrix.preset }}
       - name: Open the game without a display
         run: python tools/near.py run sandbox --frames 120 --video-driver offscreen --no-render --preset ${{ matrix.preset }}
+      - name: Render without a display
+        if: env.NEAR_REQUIRE_GPU == '1'
+        run: |
+          python tools/near.py shot sandbox --tick 120 --physics --size 640x360 --preset ${{ matrix.preset }}
+          python tools/near.py run sandbox --frames 60 --size 640x360 --debug --video-driver offscreen --preset ${{ matrix.preset }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -80,13 +100,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           lfs: true
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: .near/vcpkg-cache
           key: vcpkg-check-${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**') }}
           restore-keys: vcpkg-check-
       - name: Create the binary cache folder
         run: python -c "import os; os.makedirs(os.environ['VCPKG_DEFAULT_BINARY_CACHE'], exist_ok=True)"
+      - name: Install the dependencies
+        run: python tools/near.py setup
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .near/vcpkg-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       # Formatting is checked only here: clang-format output changes between versions, and this is the version
       # that ships with Visual Studio on the development machine.
       - name: Check
