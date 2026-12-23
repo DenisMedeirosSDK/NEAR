@@ -42,7 +42,9 @@ else()
     target_compile_options(near_options INTERFACE
         -Wall -Wextra -Wshadow -Werror -march=x86-64-v3 -ffp-contract=off
         $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>
-        $<$<CXX_COMPILER_ID:Clang>:-Wno-missing-designated-field-initializers>)
+        $<$<CXX_COMPILER_ID:Clang>:-Wno-missing-designated-field-initializers>
+        # GCC has no separate switch for designated initializers; Clang still reports the positional ones.
+        $<$<CXX_COMPILER_ID:GNU>:-Wno-missing-field-initializers>)
 endif()
 
 if(NEAR_SANITIZER)

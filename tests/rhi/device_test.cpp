@@ -64,7 +64,9 @@ TEST_CASE("rhi: the device starts with validation and names objects") {
     if (!device) {
         return;
     }
+#if NR_ASSERTS // like the device, whose validation is off in ship
     CHECK(device->validation());
+#endif
     CHECK(device->queue() != VK_NULL_HANDLE);
     CHECK_FALSE(device->gpu().name.empty());
     VkFence fence = VK_NULL_HANDLE;
