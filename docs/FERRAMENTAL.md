@@ -149,9 +149,9 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
-| `run [cena] [--frames N] [--size WxH] [--video-driver D] [--no-render]` | Abre o jogo. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
+| `run [cena] [--frames N] [--size WxH] [--fps N] [--video-driver D] [--no-render]` | Abre o jogo, com no máximo N quadros por segundo (padrão: a taxa do monitor). Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
-| `shot <cena> [--tick N] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). **Existe** |
+| `shot <cena> [--tick N] [--camera C] [--players K] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1. **Existe** |
 | `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |

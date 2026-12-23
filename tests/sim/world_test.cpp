@@ -108,7 +108,7 @@ TEST_CASE("scene: errors name the file, the line and what is accepted") {
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().to_string() ==
           "s.json:1:35: unknown component 'helth'; accepted: transform, "
-          "mover, lifetime, spawner, player_controlled, score, rigid_body, collider\n"
+          "mover, lifetime, spawner, player_controlled, score, rigid_body, collider, visual, viewpoint\n"
           "  in entity 'a'");
 
     nr::World other(game::make_schema());

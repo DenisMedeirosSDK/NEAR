@@ -5,6 +5,7 @@
 #include "core/file.h"
 #include "core/jobs.h"
 #include "core/log.h"
+#include "game/present/extract.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
@@ -14,6 +15,7 @@
 #include "sim/scene.h"
 #include "sim/world.h"
 
+#include <array>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -23,6 +25,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -34,6 +37,8 @@ struct Options {
     std::string output;
     std::string assets = "assets";
     std::string cache;
+    std::string camera;
+    uint32_t players = 0;
     uint64_t tick = 0;
     nr::platform::Extent size{.width = 1280, .height = 720};
 };
@@ -42,6 +47,9 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
   --scene FILE    scene to load
   --output FILE   picture to write, PNG
   --tick N        ticks to simulate before the picture, 60 per second (default 0: the scene as loaded)
+  --camera C      an entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at (default: the
+                  scene's first viewpoint)
+  --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera
   --size WxH      picture size (default 1280x720)
   --assets DIR    folder that prefab paths are relative to (default assets)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
@@ -76,6 +84,13 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.assets = value;
         } else if (arg == "--cache") {
             options.cache = value;
+        } else if (arg == "--camera") {
+            options.camera = value;
+        } else if (arg == "--players") {
+            if (!parse_number(value, options.players) || options.players < 1 || options.players > 4) {
+                std::println(stderr, "error: --players expects 1..4, got '{}'", value);
+                return std::nullopt;
+            }
         } else if (arg == "--tick") {
             if (!parse_number(value, options.tick)) {
                 std::println(stderr, "error: --tick expects a whole number, got '{}'", value);
@@ -91,6 +106,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             return std::nullopt;
         }
     }
+    if (options.players > 0 && !options.camera.empty()) {
+        std::println(stderr, "error: give either --camera or --players");
+        return std::nullopt;
+    }
     if (options.scene.empty() || options.output.empty()) {
         std::println(stderr, "error: --scene and --output are required\n{}", kUsage);
         return std::nullopt;
@@ -104,6 +123,52 @@ bool report(const nr::Result<T>& result) {
         std::println(stderr, "error: {}", result.error().to_string());
     }
     return static_cast<bool>(result);
+}
+
+// "0,6,12:0,1,0". Empty when the text is not that.
+std::optional<nr::render::Camera> parse_camera(std::string_view text) {
+    std::array<float, 6> numbers{};
+    for (size_t i = 0; i < numbers.size(); ++i) {
+        const char separator = i == 2 ? ':' : ',';
+        const size_t end = i == 5 ? text.size() : text.find(separator);
+        if (end == std::string_view::npos || !parse_number(text.substr(0, end), numbers[i])) {
+            return std::nullopt;
+        }
+        text.remove_prefix(i == 5 ? end : end + 1);
+    }
+    const nr::Vec3 position{numbers[0], numbers[1], numbers[2]};
+    const nr::Vec3 target{numbers[3], numbers[4], numbers[5]};
+    if (position == target) {
+        return std::nullopt;
+    }
+    return nr::render::look_from(position, target);
+}
+
+nr::Result<std::vector<nr::render::View>> choose_views(const Options& options,
+                                                       const game::Extractor& extractor) {
+    std::vector<nr::render::View> views;
+    if (options.players > 0) {
+        const std::vector<nr::render::Rect> rects = nr::render::split_screen(options.players);
+        for (uint32_t i = 0; i < options.players; ++i) {
+            const auto slot = static_cast<uint8_t>(i);
+            const nr::Result<nr::render::Camera> camera = extractor.follow(slot, 1.f);
+            if (!camera) {
+                return std::unexpected(camera.error());
+            }
+            views.push_back({.camera = *camera, .rect = rects[i], .slot = slot});
+        }
+        return views;
+    }
+    if (const std::optional<nr::render::Camera> camera = parse_camera(options.camera)) {
+        views.push_back({.camera = *camera});
+        return views;
+    }
+    const nr::Result<nr::render::Camera> camera = extractor.camera(options.camera);
+    if (!camera) {
+        return std::unexpected(camera.error());
+    }
+    views.push_back({.camera = *camera});
+    return views;
 }
 
 int run(const Options& options) {
@@ -131,7 +196,18 @@ int run(const Options& options) {
     if (!report(renderer)) {
         return 1;
     }
-    const nr::Result<nr::render::Picture> picture = renderer->capture({}, options.size);
+    game::Extractor extractor([&](std::string_view name, const nr::render::MeshData& mesh) {
+        return renderer->add_mesh(name, mesh);
+    });
+    extractor.capture(world);
+    nr::Result<std::vector<nr::render::View>> views = choose_views(options, extractor);
+    if (!report(views)) {
+        return 1;
+    }
+    nr::render::Frame frame;
+    frame.views = std::move(*views);
+    extractor.extract(1.f, frame);
+    const nr::Result<nr::render::Picture> picture = renderer->capture(frame, options.size);
     if (!report(picture) || !report(nr::render::write_png(nr::path_from_utf8(options.output), *picture))) {
         return 1;
     }

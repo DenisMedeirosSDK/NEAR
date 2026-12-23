@@ -1,6 +1,15 @@
 {
   "version": 1,
   "entities": {
+    "camera": {
+      "transform": {
+        "position": [0, 6, 13]
+      },
+      "viewpoint": {
+        "target": [0, 1, 0],
+        "fov_y_deg": 50
+      }
+    },
     "crate_01": {
       "prefab": "prefabs/crate.json",
       "transform": {
@@ -32,6 +41,9 @@
       },
       "collider": {
         "half_extents": [20, 0.5, 20]
+      },
+      "visual": {
+        "color": [0.45, 0.5, 0.45]
       }
     },
     "fountain": {
@@ -47,24 +59,32 @@
     "player_0": {
       "prefab": "prefabs/player.json",
       "transform": {
-        "position": [0, 0, 4]
+        "position": [0, 1.4, 4]
       }
     },
     "player_1": {
       "prefab": "prefabs/player.json",
       "transform": {
-        "position": [4, 0, 4]
+        "position": [4, 1.4, 4]
       },
       "player_controlled": {
         "slot": 1
+      },
+      "visual": {
+        "color": [0.9, 0.55, 0.3]
       }
     },
     "walker": {
       "transform": {
-        "position": [-5, 0, 2]
+        "position": [-5, 1, 2]
       },
       "mover": {
         "velocity": [1, 0, 0]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [0.5, 1, 0.5],
+        "color": [0.6, 0.35, 0.75]
       }
     }
   }

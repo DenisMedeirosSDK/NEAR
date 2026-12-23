@@ -41,6 +41,9 @@ void run_spawners(nr::World& world) {
         components.add(
             "mover", nr::data::write(Mover{nr::Vec3{std::cos(angle), 0.f, std::sin(angle)} * spawner.speed}));
         components.add("lifetime", nr::data::write(Lifetime{spawner.lifetime}));
+        components.add("visual", nr::data::write(nr::Visual{.shape = nr::VisualShape::Sphere,
+                                                            .size = nr::Vec3(0.25f),
+                                                            .color = {0.95f, 0.8f, 0.25f}}));
         world.spawn_later("mover", std::move(components));
         nr::emit(world, Spawned{entity});
     }

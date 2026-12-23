@@ -16,6 +16,8 @@ nr::Schema make_schema() {
     schema.components.add<Score>();
     schema.components.add<nr::physics::RigidBody>();
     schema.components.add<nr::physics::Collider>();
+    schema.components.add<nr::Visual>();
+    schema.components.add<nr::Viewpoint>();
 
     schema.events.add<Spawned>();
     schema.events.add<Expired>();

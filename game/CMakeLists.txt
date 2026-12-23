@@ -6,3 +6,11 @@ add_library(near_game_sim STATIC
 add_library(near::game_sim ALIAS near_game_sim)
 target_include_directories(near_game_sim PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(near_game_sim PUBLIC near::sim near::physics PRIVATE near_options)
+
+# What the player sees and hears: reads the simulation and never writes to it.
+add_library(near_game_present STATIC
+    present/extract.cpp
+)
+add_library(near::game_present ALIAS near_game_present)
+target_include_directories(near_game_present PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(near_game_present PUBLIC near::game_sim near::render PRIVATE near_options)

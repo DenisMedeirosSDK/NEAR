@@ -7,6 +7,7 @@
 #include "core/jobs.h"
 #include "core/log.h"
 #include "core/time.h"
+#include "game/present/extract.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
@@ -41,6 +42,7 @@ struct Options {
     std::string cache;
     std::optional<uint64_t> frames;
     std::optional<uint64_t> threads;
+    std::optional<uint64_t> fps;
     nr::platform::Extent size{.width = 1280, .height = 720};
     bool hidden = false;
     bool render = true;
@@ -51,6 +53,7 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --assets DIR    folder that prefab paths are relative to (default assets)
   --size WxH      window size (default 1280x720)
   --frames N      quit after N frames; for tests (default: when the window closes)
+  --fps N         frames per second at most (default: the display's refresh rate)
   --threads N     worker threads besides the main one (default: one per hardware thread)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none)
@@ -112,13 +115,19 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
                 return std::nullopt;
             }
             options.size = *size;
-        } else if (arg == "--frames" || arg == "--threads") {
+        } else if (arg == "--frames" || arg == "--threads" || arg == "--fps") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
                 std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
                 return std::nullopt;
             }
-            (arg == "--frames" ? options.frames : options.threads) = number;
+            if (arg == "--fps" && (*number < 1 || *number > 1000)) {
+                std::println(stderr, "error: --fps expects 1..1000, got {}", *number);
+                return std::nullopt;
+            }
+            (arg == "--frames"    ? options.frames
+             : arg == "--threads" ? options.threads
+                                  : options.fps) = number;
         } else {
             std::println(stderr, "error: unknown option '{}'\n{}", arg, kUsage);
             return std::nullopt;
@@ -181,6 +190,20 @@ int run(const Options& options) {
         }
         renderer = std::move(*created);
     }
+    game::Extractor extractor([&](std::string_view name, const nr::render::MeshData& mesh) {
+        return renderer->add_mesh(name, mesh);
+    });
+    nr::render::Frame frame;
+    if (renderer) {
+        extractor.capture(world);
+        const nr::Result<nr::render::Camera> camera = extractor.camera();
+        if (!report(camera)) {
+            return 1;
+        }
+        frame.views = {{.camera = *camera}};
+    }
+    const double frame_seconds_wanted =
+        1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
 
     nr::FixedStep step;
     nr::Stopwatch frame_clock;
@@ -215,15 +238,22 @@ int run(const Options& options) {
         }
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             game::tick(world); // no commands: input by slot arrives in phase 3
-        }
-        if (renderer) {
-            if (!report(renderer->draw({}))) {
-                return 1;
+            if (renderer) {
+                extractor.capture(world);
             }
         }
-        // One frame per tick: mailbox presentation does not wait for the display, so without this it would
-        // spin.
-        nr::platform::Platform::sleep(step.until_next_tick());
+        if (!renderer) {
+            nr::platform::Platform::sleep(step.until_next_tick());
+            continue;
+        }
+        extractor.extract(static_cast<float>(step.alpha()), frame);
+        if (!report(renderer->draw(frame))) {
+            return 1;
+        }
+        // Mailbox presentation does not wait for the display, so without a limit it would spin.
+        if (const double left = frame_seconds_wanted - frame_clock.seconds(); left > 0.0) {
+            nr::platform::Platform::sleep(left);
+        }
     }
     std::println("{} frames, tick {}{}", frames, world.tick,
                  dropped > 0.0 ? std::format(", {:.0f} ms skipped", dropped * 1000.0) : std::string());

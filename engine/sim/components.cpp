@@ -2,6 +2,35 @@
 
 #include <format>
 
+namespace nr {
+
+Result<void> nr_validate(const Visual& visual) {
+    if (!(visual.size.x > 0.f && visual.size.y > 0.f && visual.size.z > 0.f)) {
+        return fail("size must be above 0 in every axis, got [{}, {}, {}]", visual.size.x, visual.size.y,
+                    visual.size.z);
+    }
+    if (visual.shape == VisualShape::Capsule && visual.size.y < visual.size.x) {
+        return fail("a capsule's height (size y, {}) cannot be less than its diameter (size x, {})",
+                    visual.size.y, visual.size.x);
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (!(visual.color[i] >= 0.f && visual.color[i] <= 1.f)) {
+            return fail("color goes from 0 to 1, got [{}, {}, {}]", visual.color.x, visual.color.y,
+                        visual.color.z);
+        }
+    }
+    return {};
+}
+
+Result<void> nr_validate(const Viewpoint& viewpoint) {
+    if (!(viewpoint.fov_y_deg >= 1.f && viewpoint.fov_y_deg <= 170.f)) {
+        return fail("fov_y_deg must be between 1 and 170, got {}", viewpoint.fov_y_deg);
+    }
+    return {};
+}
+
+} // namespace nr
+
 namespace nr::data {
 
 json::Value Codec<Entity>::write(Entity entity, const WriteContext& context) {

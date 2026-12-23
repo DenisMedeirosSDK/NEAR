@@ -3,6 +3,9 @@
   "components": {
     "transform": {},
     "rigid_body": {},
-    "collider": {}
+    "collider": {},
+    "visual": {
+      "color": [0.72, 0.48, 0.27]
+    }
   }
 }

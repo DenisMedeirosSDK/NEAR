@@ -52,7 +52,9 @@ def shot(args) -> Result:
     output = Path(args.output).resolve() if args.output else OUT_DIR / "shot" / f"{scene.stem}.png"
     log = new_log("shot")
     result = run([str(app_exe("near_shot", args.preset)), "--scene", rel(scene), "--output", str(output),
-                  "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache")],
+                  "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
+                  *(["--camera", args.camera] if args.camera else []),
+                  *(["--players", str(args.players)] if args.players else [])],
                  env=env, log=log, timeout=args.timeout, cwd=ROOT)
     if result.timed_out:
         return Result(False, f"near_shot timed out after {result.seconds:.0f} s", log=log)
@@ -126,6 +128,8 @@ def run_game(args) -> Result:
         arguments += ["--video-driver", args.video_driver]
     if args.no_render:
         arguments.append("--no-render")
+    if args.fps is not None:
+        arguments += ["--fps", str(args.fps)]
     log = new_log("run")
     timeout = args.timeout if args.frames is not None else None
     result = run([str(app_exe("near_game", args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)

@@ -168,6 +168,11 @@ void Window::set_size(Extent size) {
     SDL_SyncWindow(window_);
 }
 
+double Window::refresh_rate() const {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_));
+    return mode != nullptr && mode->refresh_rate > 0.f ? static_cast<double>(mode->refresh_rate) : 60.0;
+}
+
 void Window::minimize() {
     SDL_MinimizeWindow(window_);
     SDL_SyncWindow(window_);

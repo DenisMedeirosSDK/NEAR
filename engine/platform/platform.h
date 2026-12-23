@@ -96,6 +96,9 @@ public:
     // poll() already reflect it.
     void set_size(Extent size);
     void set_title(std::string_view title);
+    // Of the display the window is on, in Hz; 60 when it is unknown.
+    double refresh_rate() const;
+
     void minimize();
     void restore();
 

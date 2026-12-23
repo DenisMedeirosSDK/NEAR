@@ -28,6 +28,7 @@ TEST_CASE("platform: a window opens, resizes and closes") {
     REQUIRE_MESSAGE(window, (window ? "" : window.error().to_string()));
     CHECK(window->pixel_size() == Extent{.width = 320, .height = 200});
     CHECK_FALSE(window->minimized());
+    CHECK(window->refresh_rate() >= 1.0);
     platform.poll();
 
     window->set_size({.width = 640, .height = 480});
