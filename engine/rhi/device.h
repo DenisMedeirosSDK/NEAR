@@ -160,6 +160,10 @@ public:
     template <class Handle>
     void set_name(Handle handle, std::string_view name) const;
 
+    // The commands in between belong to the pass `name`, in the same messages and tools.
+    void begin_label(VkCommandBuffer commands, const char* name) const;
+    void end_label(VkCommandBuffer commands) const;
+
 private:
     // Something destroyed that the GPU may still be using.
     struct Retired {

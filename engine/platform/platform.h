@@ -41,10 +41,22 @@ struct WindowDesc {
     bool vulkan = false;
 };
 
+// In pixels of the window it is over, from the top left.
+struct Mouse {
+    float x = -1.f;
+    float y = -1.f;
+    bool left = false;
+    bool right = false;
+    bool middle = false;
+    float wheel = 0.f; // steps since the last poll, positive away from the user
+};
+
 // What happened since the last poll, summed over every window (there is only one so far).
 struct Events {
-    bool quit = false;    // a window was closed, Alt+F4, or Ctrl+C on the console
-    bool resized = false; // a window's pixel size changed: whatever is sized to it must follow
+    bool quit = false;          // a window was closed, Alt+F4, or Ctrl+C on the console
+    bool resized = false;       // a window's pixel size changed: whatever is sized to it must follow
+    uint32_t function_keys = 0; // bit 0 is F1, bit 11 is F12: pressed since the last poll
+    Mouse mouse;                // for tools; the game's input goes through PlayerCommand
 };
 
 // Owns SDL's video subsystem. Create one per process, before any window, and destroy it after the last one.

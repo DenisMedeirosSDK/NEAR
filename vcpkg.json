@@ -9,6 +9,7 @@
     "entt",
     "fastgltf",
     "glm",
+    "imgui",
     {
       "name": "joltphysics",
       "features": [

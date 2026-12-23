@@ -77,8 +77,16 @@ struct Sun {
     Vec3 ambient{0.25f, 0.28f, 0.33f};
 };
 
+// For debugging: one pixel wide, darker where something is in front of it.
+struct Line {
+    Vec3 from{0.f};
+    Vec3 to{0.f};
+    Vec3 color{1.f}; // linear
+};
+
 struct Frame {
     std::vector<Instance> instances;
+    std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;
 };

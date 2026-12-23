@@ -7,6 +7,7 @@ near_module(rhi
         commands.cpp
         device.cpp
         frames.cpp
+        gpu_timer.cpp
         pipeline.cpp
         resources.cpp
         swapchain.cpp

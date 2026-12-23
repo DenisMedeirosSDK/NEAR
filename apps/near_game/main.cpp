@@ -6,7 +6,9 @@
 #include "core/file.h"
 #include "core/jobs.h"
 #include "core/log.h"
+#include "core/profile.h"
 #include "core/time.h"
+#include "game/present/debug.h"
 #include "game/present/extract.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
@@ -43,6 +45,8 @@ struct Options {
     std::optional<uint64_t> frames;
     std::optional<uint64_t> threads;
     std::optional<uint64_t> fps;
+    bool debug = false;
+    bool profile = false;
     nr::platform::Extent size{.width = 1280, .height = 720};
     bool hidden = false;
     bool render = true;
@@ -54,6 +58,8 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --size WxH      window size (default 1280x720)
   --frames N      quit after N frames; for tests (default: when the window closes)
   --fps N         frames per second at most (default: the display's refresh rate)
+  --debug         start with the debug panel open (F1 opens and closes it)
+  --profile       let Tracy connect, from this machine only
   --threads N     worker threads besides the main one (default: one per hardware thread)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none)
@@ -89,6 +95,14 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         const std::string_view arg = args[i];
         if (arg == "--no-render") {
             options.render = false;
+            continue;
+        }
+        if (arg == "--debug") {
+            options.debug = true;
+            continue;
+        }
+        if (arg == "--profile") {
+            options.profile = true;
             continue;
         }
         if (arg == "--hidden") {
@@ -209,11 +223,13 @@ int run(const Options& options) {
     const double frame_seconds_wanted =
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
 
+    game::DebugPanel panel{.open = options.debug};
     nr::FixedStep step;
     nr::Stopwatch frame_clock;
     uint64_t frames = 0;
     double dropped = 0.0;
     while (!options.frames || frames < *options.frames) {
+        NR_FRAME_MARK();
         const nr::platform::Events events = platform->poll();
         if (events.quit) {
             break;
@@ -241,6 +257,7 @@ int run(const Options& options) {
                           frame_seconds * 1000.0, advance.dropped_seconds * 1000.0);
         }
         for (uint32_t i = 0; i < advance.ticks; ++i) {
+            NR_ZONE("tick");
             game::tick(world); // no commands: input by slot arrives in phase 3
             if (renderer && !report(extractor.capture(world))) {
                 return 1;
@@ -250,7 +267,22 @@ int run(const Options& options) {
             nr::platform::Platform::sleep(step.until_next_tick());
             continue;
         }
-        extractor.extract(static_cast<float>(step.alpha()), frame);
+        if ((events.function_keys & 1u) != 0) {
+            panel.open = !panel.open;
+        }
+        NR_ZONE("render");
+        // The lines are where the bodies are now, so the meshes go there too instead of in between.
+        extractor.extract(panel.colliders ? 1.f : static_cast<float>(step.alpha()), frame);
+        frame.lines.clear();
+        if (panel.colliders) {
+            game::add_colliders(world, frame);
+        }
+        panel.frame_ms[panel.next] = static_cast<float>(frame_seconds * 1000.0);
+        panel.next = (panel.next + 1) % panel.frame_ms.size();
+        if (panel.open) {
+            renderer->begin_ui(events.mouse, window->pixel_size(), static_cast<float>(frame_seconds));
+            game::draw_debug_panel(panel, world, *renderer);
+        }
         if (!report(renderer->draw(frame))) {
             return 1;
         }
@@ -271,7 +303,14 @@ int main(int argc, char** argv) {
     nr::log::init({.console_level = nr::log::Level::Info, .jsonl_path = {}});
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);
+    const bool profile = options && options->profile;
+    if (profile) {
+        nr::profiler::start(); // before any thread exists, so all of them have names
+    }
     const int code = options ? run(*options) : kUsageError;
+    if (profile) {
+        nr::profiler::stop();
+    }
     nr::log::shutdown();
     return code;
 }

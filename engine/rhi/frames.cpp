@@ -1,6 +1,7 @@
 #include "rhi/frames.h"
 
 #include <format>
+#include <utility>
 
 namespace nr::rhi {
 
@@ -32,6 +33,11 @@ Result<std::unique_ptr<Frames>> Frames::create(Device& device) {
         }
         device.set_name(slot.acquired, std::format("frame_{}_acquired", i));
     }
+    Result<std::unique_ptr<GpuTimer>> timer = GpuTimer::create(device, kFramesInFlight);
+    if (!timer) {
+        return std::unexpected(std::move(timer).error());
+    }
+    frames->timer_ = std::move(*timer);
     return frames;
 }
 
@@ -51,6 +57,7 @@ VkCommandBuffer Frames::begin() {
     const VkCommandBufferBeginInfo info{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                         .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     require(vkBeginCommandBuffer(slot.commands, &info), "vkBeginCommandBuffer");
+    timer_->start(slot.commands, slot_);
     return slot.commands;
 }
 
@@ -58,6 +65,7 @@ uint64_t Frames::end(const SubmitSync& sync) {
     Slot& slot = slots_[slot_];
     require(vkEndCommandBuffer(slot.commands), "vkEndCommandBuffer");
     slot.done = device_.submit(slot.commands, sync);
+    timer_->submitted();
     slot_ = (slot_ + 1) % kFramesInFlight;
     return slot.done;
 }

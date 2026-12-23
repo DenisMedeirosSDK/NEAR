@@ -119,7 +119,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
 - Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
 - SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio, na fase 5), D-Bus e io_uring, que custam compilação e não são usados. `wayland` e `udev` (controles conectados com o jogo aberto) entram quando forem necessários. No Linux, os ports do X11 no vcpkg usam os pacotes de desenvolvimento do sistema, e o resto é compilado com autotools: `sudo apt install autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev` (o último é exigido pelas validation layers; o `doctor` confere os autotools, e o CI instala tudo).
-- Use a feature `rtti` do `joltphysics` (a `debugrenderer` entra na fase 2, com o `near shot --physics`). Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
+- Use a feature `rtti` do `joltphysics`. A `debugrenderer` fica de fora: o renderizador de debug do Jolt é um singleton, e os dois `World` de um teste o disputariam. O `near shot --physics` lê os triângulos das próprias formas (`physics::debug_lines`), que é o que a simulação usa. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
 - Nos triplets de sanitizer, as validation layers e as bibliotecas ligadas só a elas são compiladas sem sanitizer: são uma biblioteca que o loader do Vulkan abre à parte, e sob ASan o alocador delas (mimalloc) quebra.
 - Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
@@ -149,9 +149,9 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena, prefab e modelo glTF carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
-| `run [cena] [--frames N] [--size WxH] [--fps N] [--video-driver D] [--no-render]` | Abre o jogo, com no máximo N quadros por segundo (padrão: a taxa do monitor). Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
+| `run [cena] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--no-render]` | Abre o jogo, com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
-| `shot <cena> [--tick N] [--camera C] [--players K] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1. **Existe** |
+| `shot <cena> [--tick N] [--camera C] [--players K] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). **Existe** |
 | `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
@@ -202,8 +202,8 @@ Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de im
 | --- | --- | --- |
 | Validation layers, com sync validation | Erros de Vulkan; ligadas em `debug`, `dev` e testes. Um erro derruba o teste | Sim, texto |
 | ASan, UBSan, TSan | Memória, UB e corridas | Sim, texto |
-| Tracy | Tempo de CPU e GPU, memória e locks. Desligado até `nr::profiler::start()`, e só em localhost | Sim: `tracy-capture` e `tracy-csvexport` (feature `cli-tools`, a adicionar quando for usada) |
-| Debug renderer do Jolt | Ver colisores e contatos em `near shot --physics` | Sim, imagem |
+| Tracy | Tempo de CPU e GPU, memória e locks. Desligado sem `near run --profile`, e só em localhost. Cada passe do render é um `rhi::GpuZone`, que aparece também no painel do F1 | Sim: `tracy-capture -o t.tracy -s 3` e `tracy-csvexport -g t.tracy` para a GPU (feature `cli-tools`, fora do `vcpkg.json` até o `near bench` usá-la) |
+| Colisores | `near shot --physics`, ou a caixa `colliders` do painel. Os contatos estão nos eventos (`near sim --dump-events`) | Sim, imagem e texto |
 | RenderDoc | Inspecionar um frame | Parcial: captura por API, análise sobretudo humana |
 | Nsight Graphics | Desempenho fino da GPU | Humano. Confirme antes se a versão ainda suporta a série 10 |
 | Visual Studio | Depurador | Humano |

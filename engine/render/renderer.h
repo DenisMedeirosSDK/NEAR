@@ -26,6 +26,11 @@ struct RendererDesc {
     std::filesystem::path pipeline_cache;
 };
 
+struct GpuTime {
+    const char* pass = nullptr;
+    double milliseconds = 0.0;
+};
+
 class Renderer {
 public:
     static Result<Renderer> create(const RendererDesc& desc);
@@ -47,6 +52,14 @@ public:
 
     // The window's size in pixels changed.
     void resize(platform::Extent size);
+
+    // Starts a frame of the debug interface: until the next draw() or capture(), which shows it, call ImGui
+    // directly. Without this call there is none, and it costs nothing.
+    void begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds);
+
+    // What each pass took on the GPU in the last frame it finished, "frame" being the whole. Empty before
+    // that.
+    std::vector<GpuTime> gpu_times() const;
 
     // Draws to the window. False when there was nothing to draw to, such as in a minimized window.
     Result<bool> draw(const Frame& frame);

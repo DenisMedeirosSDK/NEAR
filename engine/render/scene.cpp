@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <cmath>
 #include <cstring>
 
 namespace nr::render {
@@ -55,27 +54,6 @@ static_assert(sizeof(Constants) <= rhi::kPushConstantBytes);
 constexpr uint32_t kMaxVertices = 1'000'000;
 constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
-constexpr VkDeviceSize kFirstFrameBytes = VkDeviceSize{1} << 20;
-constexpr VkDeviceSize kAlignment = 16;
-
-constexpr VkDeviceSize aligned(VkDeviceSize size) {
-    return (size + kAlignment - 1) & ~(kAlignment - 1);
-}
-
-VkRect2D pixels(const Rect& rect, VkExtent2D extent) {
-    // Each edge is rounded by itself, so neighbors share it and no pixel is left between them.
-    const auto edge = [](float fraction, uint32_t size) {
-        return std::clamp(static_cast<int32_t>(std::lround(fraction * static_cast<float>(size))), 0,
-                          static_cast<int32_t>(size));
-    };
-    const int32_t left = edge(rect.x, extent.width);
-    const int32_t top = edge(rect.y, extent.height);
-    const int32_t right = edge(rect.x + rect.width, extent.width);
-    const int32_t bottom = edge(rect.y + rect.height, extent.height);
-    return {.offset = {.x = left, .y = top},
-            .extent = {.width = static_cast<uint32_t>(std::max(0, right - left)),
-                       .height = static_cast<uint32_t>(std::max(0, bottom - top))}};
-}
 
 } // namespace
 
@@ -205,40 +183,20 @@ Result<MaterialId> Scene::add_material(const Material& material) {
     return MaterialId{material_count_++};
 }
 
-Result<void> Scene::reserve(uint32_t slot, VkDeviceSize bytes) {
-    rhi::BufferHandle& buffer = frames_[slot];
-    if (buffer.valid() && device_.get(buffer).size >= bytes) {
-        return {};
-    }
-    const Result<rhi::BufferHandle> larger = device_.create_buffer(
-        {.name = "frame_data",
-         .size = std::max(kFirstFrameBytes, std::bit_ceil(bytes)),
-         .usage = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                  VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
-         .memory = rhi::Memory::Upload});
-    if (!larger) {
-        return std::unexpected(larger.error());
-    }
-    if (buffer.valid()) {
-        device_.destroy(buffer);
-    }
-    buffer = *larger;
-    return {};
-}
-
 Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent) {
     const size_t instance_count = frame.instances.size();
     const VkDeviceSize instance_bytes = aligned(instance_count * sizeof(GpuInstance));
     const VkDeviceSize visible_bytes = aligned(instance_count * sizeof(uint32_t));
     const VkDeviceSize command_bytes = aligned(meshes_.size() * sizeof(VkDrawIndexedIndirectCommand));
     const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) + visible_bytes + command_bytes;
-    if (Result<void> ready = reserve(slot, instance_bytes + view_bytes * frame.views.size()); !ready) {
-        return ready;
+    const Result<rhi::Buffer> buffer =
+        memory_.reserve(slot, instance_bytes + view_bytes * frame.views.size());
+    if (!buffer) {
+        return std::unexpected(buffer.error());
     }
-    const rhi::Buffer& buffer = device_.get(frames_[slot]);
-    auto* memory = static_cast<std::byte*>(buffer.mapped);
-    frame_buffer_ = buffer.buffer;
-    instances_ = buffer.address;
+    auto* memory = static_cast<std::byte*>(buffer->mapped);
+    frame_buffer_ = buffer->buffer;
+    instances_ = buffer->address;
 
     // The memory may be slow to read back, so it is only written, in order.
     bounds_.clear();
@@ -263,15 +221,14 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
         if (rect.extent.width == 0 || rect.extent.height == 0) {
             continue;
         }
-        const float aspect = static_cast<float>(rect.extent.width) / static_cast<float>(rect.extent.height);
-        const GpuView gpu{.world_to_clip = world_to_clip(view.camera, aspect),
+        const GpuView gpu{.world_to_clip = world_to_clip(view.camera, aspect_of(rect)),
                           .to_sun = Vec4(-glm::normalize(frame.sun.direction), 0.f),
                           .sun_color = Vec4(frame.sun.color, 0.f),
                           .ambient = Vec4(frame.sun.ambient, 0.f)};
         std::memcpy(memory + offset, &gpu, sizeof(gpu));
         ViewDraw draw{.rect = rect,
-                      .view = buffer.address + offset,
-                      .visible = buffer.address + offset + aligned(sizeof(GpuView)),
+                      .view = buffer->address + offset,
+                      .visible = buffer->address + offset + aligned(sizeof(GpuView)),
                       .commands = offset + aligned(sizeof(GpuView)) + visible_bytes};
         auto* visible = reinterpret_cast<uint32_t*>(memory + offset + aligned(sizeof(GpuView)));
         auto* commands = reinterpret_cast<VkDrawIndexedIndirectCommand*>(memory + draw.commands);

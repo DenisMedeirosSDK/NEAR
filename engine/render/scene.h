@@ -5,10 +5,9 @@
 #include "assets/mesh.h"
 #include "assets/picture.h"
 #include "render/frame.h"
+#include "render/frame_data.h"
 #include "rhi/device.h"
-#include "rhi/frames.h"
 
-#include <array>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -53,9 +52,8 @@ private:
     };
 
     explicit Scene(rhi::Device& device)
-        : device_(device) {}
-
-    Result<void> reserve(uint32_t slot, VkDeviceSize bytes);
+        : device_(device)
+        , memory_(device, "scene_frame_data") {}
 
     rhi::Device& device_;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
@@ -67,8 +65,8 @@ private:
     uint32_t material_count_ = 0;
     std::vector<Mesh> meshes_;
 
-    // One buffer per frame in flight: instances, and per view its constants, visible list and commands.
-    std::array<rhi::BufferHandle, rhi::kFramesInFlight> frames_;
+    // Instances, and per view its constants, visible list and commands.
+    FrameMemory memory_;
     // What prepare() left for draw().
     std::vector<ViewDraw> views_;
     VkBuffer frame_buffer_ = VK_NULL_HANDLE;

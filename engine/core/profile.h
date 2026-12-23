@@ -8,6 +8,8 @@
 //       ...
 
 #include <atomic>
+#include <cstdint>
+#include <span>
 
 namespace nr::profiler {
 
@@ -23,6 +25,16 @@ inline bool active() {
 
 // Does nothing before start().
 void set_thread_name(const char* name);
+
+// A timestamp of the GPU: the start of a zone, or the end of the last one still open when `name` is null.
+struct GpuMark {
+    const char* name = nullptr;
+    uint64_t ticks = 0;
+};
+
+// The zones of a frame the GPU finished, nested as they were recorded. They show up in Tracy when the CPU
+// learns of them, a frame or two late; the durations are the GPU's. Always from the same thread.
+void gpu_marks(std::span<const GpuMark> marks, float nanoseconds_per_tick);
 
 } // namespace nr::profiler
 

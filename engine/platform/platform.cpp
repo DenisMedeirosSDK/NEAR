@@ -82,9 +82,27 @@ Events Platform::poll() {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             events.resized = true;
             break;
+        case SDL_EVENT_KEY_DOWN:
+            if (!event.key.repeat && event.key.scancode >= SDL_SCANCODE_F1 &&
+                event.key.scancode <= SDL_SCANCODE_F12) {
+                events.function_keys |= 1u << (event.key.scancode - SDL_SCANCODE_F1);
+            }
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            events.mouse.wheel += event.wheel.y;
+            break;
         default:
             break;
         }
+    }
+    if (SDL_Window* window = SDL_GetMouseFocus(); window != nullptr) {
+        const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&events.mouse.x, &events.mouse.y);
+        const float density = SDL_GetWindowPixelDensity(window);
+        events.mouse.x *= density;
+        events.mouse.y *= density;
+        events.mouse.left = (buttons & SDL_BUTTON_LMASK) != 0;
+        events.mouse.right = (buttons & SDL_BUTTON_RMASK) != 0;
+        events.mouse.middle = (buttons & SDL_BUTTON_MMASK) != 0;
     }
     return events;
 }

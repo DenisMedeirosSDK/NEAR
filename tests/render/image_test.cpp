@@ -6,10 +6,13 @@
 #include "support/reference.h"
 
 #include <doctest/doctest.h>
+#include <imgui.h>
 
 #include <filesystem>
 #include <optional>
 #include <ostream>
+#include <string_view>
+#include <vector>
 
 using namespace nr;
 using namespace nr::assets;
@@ -96,4 +99,45 @@ TEST_CASE("image: glTF models with the right orientation, scale and texture") {
     add("crate.glb", {2.f, 0.5f, 0.f});
     frame.views = {{.camera = look_from({4.f, 3.f, 5.f}, {0.8f, 0.7f, 0.5f})}};
     check_reference("models", must(renderer->capture(frame, {.width = 320, .height = 180})), renderer->gpu());
+}
+
+TEST_CASE("image: debug lines and interface over the scene") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const MeshId box = must(renderer->add_mesh("box", make_box(Vec3(0.5f))));
+    Frame frame{.views = {{.camera = look_from({2.f, 1.5f, 3.f}, {0.f, 0.f, 0.f})}}};
+    frame.instances.push_back(place(box, {}, {0.f, 0.f, 0.f}, {0.5f, 0.5f, 0.5f, 1.f}));
+    // The edges of the box: the three behind it are darker.
+    for (const float a : {-0.5f, 0.5f}) {
+        for (const float b : {-0.5f, 0.5f}) {
+            frame.lines.push_back({.from = {-0.5f, a, b}, .to = {0.5f, a, b}, .color = {1.f, 0.f, 0.f}});
+            frame.lines.push_back({.from = {a, -0.5f, b}, .to = {a, 0.5f, b}, .color = {0.f, 1.f, 0.f}});
+            frame.lines.push_back({.from = {a, b, -0.5f}, .to = {a, b, 0.5f}, .color = {0.f, 0.2f, 1.f}});
+        }
+    }
+    constexpr platform::Extent kSize{.width = 320, .height = 180};
+    renderer->begin_ui({}, kSize, 1.f / 60.f); // dropped: nothing drew it
+    renderer->begin_ui({}, kSize, 1.f / 60.f);
+    ImGui::SetNextWindowPos({8.f, 8.f});
+    ImGui::SetNextWindowSize({120.f, 64.f}); // with an automatic height, ImGui hides it for one frame
+    ImGui::Begin("Panel");
+    ImGui::TextUnformatted("text 123");
+    ImGui::ProgressBar(0.5f);
+    ImGui::End();
+    const Picture with = must(renderer->capture(frame, kSize));
+    CHECK(with.at(20, 14) != with.at(300, 14)); // the title bar
+    check_reference("debug", with, renderer->gpu());
+
+    // The interface lasts one frame, and the GPU times arrive when the frame's slot comes around again.
+    const Picture without = must(renderer->capture(frame, kSize));
+    CHECK(without.at(20, 14) == without.at(300, 14));
+    static_cast<void>(must(renderer->capture(frame, kSize)));
+    const std::vector<GpuTime> times = renderer->gpu_times();
+    REQUIRE(times.size() >= 3);
+    CHECK(std::string_view(times[0].pass) == "frame");
+    CHECK(std::string_view(times[1].pass) == "scene");
+    CHECK(times[0].milliseconds >= times[1].milliseconds);
+    CHECK(times[0].milliseconds > 0.0);
 }

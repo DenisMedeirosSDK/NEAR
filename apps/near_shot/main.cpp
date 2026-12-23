@@ -6,6 +6,7 @@
 #include "core/file.h"
 #include "core/jobs.h"
 #include "core/log.h"
+#include "game/present/debug.h"
 #include "game/present/extract.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
@@ -39,6 +40,7 @@ struct Options {
     std::string cache;
     std::string camera;
     uint32_t players = 0;
+    bool physics = false;
     uint64_t tick = 0;
     nr::platform::Extent size{.width = 1280, .height = 720};
 };
@@ -50,6 +52,8 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
   --camera C      an entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at (default: the
                   scene's first viewpoint)
   --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera
+  --physics       also the colliders, as lines: green awake, dark blue asleep, grey-blue static, violet kinematic,
+                  orange sensors; darker where something hides them
   --size WxH      picture size (default 1280x720)
   --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
@@ -71,6 +75,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); i += 2) {
         const std::string_view arg = args[i];
+        if (arg == "--physics") {
+            options.physics = true;
+            continue;
+        }
         if (i + 1 >= args.size()) {
             std::println(stderr, "error: {} needs a value\n{}", arg, kUsage);
             return std::nullopt;
@@ -211,6 +219,15 @@ int run(const Options& options) {
     nr::render::Frame frame;
     frame.views = std::move(*views);
     extractor.extract(1.f, frame);
+    if (options.physics) {
+        game::add_colliders(world, frame);
+        if (frame.lines.empty()) {
+            std::println(stderr, "error: nothing has a collider at tick {}{}", world.tick,
+                         world.tick == 0 ? "; bodies are created by the first tick, so use --tick 1 or more"
+                                         : "");
+            return 1;
+        }
+    }
     const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, options.size);
     if (!report(picture) || !report(nr::assets::write_png(nr::path_from_utf8(options.output), *picture))) {
         return 1;

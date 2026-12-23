@@ -525,6 +525,20 @@ void Device::set_name(VkObjectType type, uint64_t handle, std::string_view name)
     vkSetDebugUtilsObjectNameEXT(device_, &info);
 }
 
+void Device::begin_label(VkCommandBuffer commands, const char* name) const {
+    if (messenger_ != VK_NULL_HANDLE) {
+        const VkDebugUtilsLabelEXT label{.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+                                         .pLabelName = name};
+        vkCmdBeginDebugUtilsLabelEXT(commands, &label);
+    }
+}
+
+void Device::end_label(VkCommandBuffer commands) const {
+    if (messenger_ != VK_NULL_HANDLE) {
+        vkCmdEndDebugUtilsLabelEXT(commands);
+    }
+}
+
 VKAPI_ATTR VkBool32 VKAPI_CALL Device::on_message(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
                                                   VkDebugUtilsMessageTypeFlagsEXT types,
                                                   const VkDebugUtilsMessengerCallbackDataEXT* data,

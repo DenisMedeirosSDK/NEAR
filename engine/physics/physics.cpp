@@ -708,6 +708,37 @@ void step(World& world) {
     physics->removed.clear();
 }
 
+void debug_lines(const World& world, std::vector<DebugLine>& lines) {
+    const auto* context = world.registry.ctx().find<PhysicsContext>();
+    if (context == nullptr) {
+        return;
+    }
+    const PhysicsWorld& physics = *context->world;
+    const JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
+    constexpr int kBatch = 256;
+    std::array<JPH::Float3, size_t{3} * kBatch> corners;
+    for (const auto& [entity, record] : physics.bodies) {
+        DebugKind kind = DebugKind::Static;
+        if (record.body.layer == Layer::Sensor) {
+            kind = DebugKind::Sensor;
+        } else if (record.body.motion == Motion::Kinematic) {
+            kind = DebugKind::Kinematic;
+        } else if (record.body.motion == Motion::Dynamic) {
+            kind = bodies.IsActive(record.id) ? DebugKind::Awake : DebugKind::Asleep;
+        }
+        const JPH::TransformedShape shape = bodies.GetTransformedShape(record.id);
+        JPH::TransformedShape::GetTrianglesContext triangles;
+        shape.GetTrianglesStart(triangles, JPH::AABox::sBiggest(), JPH::RVec3::sZero());
+        for (int count = 0; (count = shape.GetTrianglesNext(triangles, kBatch, corners.data())) > 0;) {
+            for (size_t i = 0; i < static_cast<size_t>(count) * 3; ++i) {
+                const JPH::Float3& a = corners[i];
+                const JPH::Float3& b = corners[i % 3 == 2 ? i - 2 : i + 1];
+                lines.push_back({.from = {a.x, a.y, a.z}, .to = {b.x, b.y, b.z}, .kind = kind});
+            }
+        }
+    }
+}
+
 uint32_t body_count(const World& world) {
     const auto* context = world.registry.ctx().find<PhysicsContext>();
     return context != nullptr ? context->world->system.GetNumBodies() : 0;

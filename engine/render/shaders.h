@@ -8,6 +8,8 @@
 
 namespace nr::render::shaders {
 
+std::span<const uint32_t> lines();
 std::span<const uint32_t> scene();
+std::span<const uint32_t> ui();
 
 } // namespace nr::render::shaders

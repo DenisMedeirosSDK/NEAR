@@ -61,6 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--frames", type=int, help="quit after N frames (default: when the window closes)")
     p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
     p.add_argument("--fps", type=int, help="frames per second at most (default: the display's refresh rate)")
+    p.add_argument("--debug", action="store_true", help="start with the debug panel (F1) open")
+    p.add_argument("--profile", action="store_true", help="let Tracy connect: CPU zones and GPU time per pass")
     p.add_argument("--no-render", action="store_true", help="do not draw; for machines without a GPU")
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300, help="only with --frames")
@@ -73,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--camera", help="entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at; "
                                     "when it starts with a minus, write --camera=-1,2,3:0,0,0")
     p.add_argument("--players", type=int, help="the screen as K players see it, from slots 0..K-1")
+    p.add_argument("--physics", action="store_true", help="also draw the colliders, as lines; needs --tick 1 or more")
     p.add_argument("--size", default="1280x720", help="picture size, WIDTHxHEIGHT (default 1280x720)")
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300)

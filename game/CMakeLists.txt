@@ -8,9 +8,11 @@ target_include_directories(near_game_sim PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(near_game_sim PUBLIC near::sim near::physics PRIVATE near_options)
 
 # What the player sees and hears: reads the simulation and never writes to it.
+find_package(imgui CONFIG REQUIRED)
 add_library(near_game_present STATIC
+    present/debug.cpp
     present/extract.cpp
 )
 add_library(near::game_present ALIAS near_game_present)
 target_include_directories(near_game_present PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_game_present PUBLIC near::assets near::game_sim near::render PRIVATE near_options)
+target_link_libraries(near_game_present PUBLIC near::assets near::game_sim near::render PRIVATE near_options imgui::imgui)

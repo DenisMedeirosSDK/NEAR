@@ -4,9 +4,11 @@
 // functions and the components in physics/components.h.
 
 #include "core/error.h"
+#include "core/math.h"
 #include "physics/components.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace nr {
 class JobSystem;
@@ -34,6 +36,18 @@ void attach(World& world, JobSystem& jobs, const Limits& limits = {});
 // moves kinematic bodies to their Transform, steps Jolt, writes dynamic bodies back to their Transform, and
 // emits CollisionBegan and CollisionEnded in a fixed order.
 void step(World& world);
+
+// The colliders as Jolt has them, as the edges of their triangles: what `near shot --physics` draws.
+enum class DebugKind : uint8_t { Static, Kinematic, Awake, Asleep, Sensor };
+
+struct DebugLine {
+    Vec3 from{0.f};
+    Vec3 to{0.f};
+    DebugKind kind = DebugKind::Static;
+};
+
+// Adds to `lines`. Bodies exist after the first step.
+void debug_lines(const World& world, std::vector<DebugLine>& lines);
 
 // Bodies in the World, for tests and dumps.
 uint32_t body_count(const World& world);

@@ -1,6 +1,8 @@
 #include "render/renderer.h"
 
 #include "core/assert.h"
+#include "render/debug_ui.h"
+#include "render/lines.h"
 #include "render/scene.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
@@ -34,12 +36,16 @@ struct Renderer::Impl {
     std::unique_ptr<rhi::Swapchain> swapchain; // null without a window
     std::unique_ptr<rhi::Frames> frames;
     std::unique_ptr<Scene> scene;
+    std::unique_ptr<Lines> lines;
+    std::unique_ptr<DebugUi> ui;
     // What every view is drawn to, at the size of the last frame.
     rhi::ImageHandle color;
     rhi::ImageHandle depth;
     VkExtent2D extent{};
 
     Result<void> size_targets(VkExtent2D size);
+    // Writes the frame's data where the GPU reads it.
+    Result<void> prepare(const Frame& frame, VkExtent2D size);
     // Leaves `color` ready to be copied from.
     void draw_scene(VkCommandBuffer commands);
 };
@@ -75,6 +81,16 @@ Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
     return {};
 }
 
+Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
+    if (Result<void> ready = scene->prepare(frame, frames->slot(), size); !ready) {
+        return ready;
+    }
+    if (Result<void> ready = lines->prepare(frame, frames->slot(), size); !ready) {
+        return ready;
+    }
+    return ui->prepare(frames->slot(), size);
+}
+
 void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
     const rhi::Image& color_image = device->get(color);
     const rhi::Image& depth_image = device->get(depth);
@@ -106,7 +122,18 @@ void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
                                     .pColorAttachments = &color_target,
                                     .pDepthAttachment = &depth_target};
     vkCmdBeginRendering(commands, &rendering);
-    scene->draw(commands);
+    {
+        const rhi::GpuZone zone(frames->timer(), commands, "scene");
+        scene->draw(commands);
+    }
+    if (!lines->empty()) {
+        const rhi::GpuZone zone(frames->timer(), commands, "lines");
+        lines->draw(commands);
+    }
+    if (!ui->empty()) {
+        const rhi::GpuZone zone(frames->timer(), commands, "ui");
+        ui->draw(commands, extent);
+    }
     vkCmdEndRendering(commands);
     rhi::barrier(commands, color_image.image, rhi::use::kColorTarget, rhi::use::kCopySource);
 }
@@ -158,6 +185,17 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(scene).error());
     }
     impl->scene = std::move(*scene);
+    Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kColorFormat, kDepthFormat);
+    if (!lines) {
+        return std::unexpected(std::move(lines).error());
+    }
+    impl->lines = std::move(*lines);
+    Result<std::unique_ptr<DebugUi>> ui =
+        DebugUi::create(*impl->device, *impl->scene, kColorFormat, kDepthFormat);
+    if (!ui) {
+        return std::unexpected(std::move(ui).error());
+    }
+    impl->ui = std::move(*ui);
     impl->device->end_loading();
     return Renderer(std::move(impl));
 }
@@ -221,6 +259,18 @@ void Renderer::resize(platform::Extent size) {
     impl_->swapchain->resize({.width = size.width, .height = size.height});
 }
 
+void Renderer::begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds) {
+    impl_->ui->begin(mouse, size, seconds);
+}
+
+std::vector<GpuTime> Renderer::gpu_times() const {
+    std::vector<GpuTime> times;
+    for (const rhi::GpuTime& time : impl_->frames->timer().times()) {
+        times.push_back({.pass = time.name, .milliseconds = time.milliseconds});
+    }
+    return times;
+}
+
 Result<bool> Renderer::draw(const Frame& frame) {
     NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window; use capture()");
     rhi::Frames& frames = *impl_->frames;
@@ -232,11 +282,13 @@ Result<bool> Renderer::draw(const Frame& frame) {
     if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
         return std::unexpected(std::move(sized).error());
     }
-    if (Result<void> ready = impl_->scene->prepare(frame, frames.slot(), target->extent); !ready) {
+    if (Result<void> ready = impl_->prepare(frame, target->extent); !ready) {
         return std::unexpected(std::move(ready).error());
     }
+    frames.timer().begin(commands, "frame");
     impl_->draw_scene(commands);
 
+    frames.timer().begin(commands, "copy");
     rhi::barrier(commands, target->image, kAcquiredForCopy, rhi::use::kCopyTarget);
     const VkOffset3D corner{.x = static_cast<int32_t>(target->extent.width),
                             .y = static_cast<int32_t>(target->extent.height),
@@ -249,6 +301,8 @@ Result<bool> Renderer::draw(const Frame& frame) {
     vkCmdBlitImage(commands, impl_->device->get(impl_->color).image, rhi::use::kCopySource.layout,
                    target->image, rhi::use::kCopyTarget.layout, 1, &region, VK_FILTER_NEAREST);
     rhi::barrier(commands, target->image, rhi::use::kCopyTarget, rhi::use::kPresent);
+    frames.timer().end(commands);
+    frames.timer().end(commands);
     frames.end(
         {.wait = frames.acquired(), .signal = target->drawn, .wait_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT});
     impl_->swapchain->present(*target);
@@ -272,10 +326,12 @@ Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent s
         return std::unexpected(readback.error());
     }
     VkCommandBuffer commands = impl_->frames->begin();
-    if (Result<void> ready = impl_->scene->prepare(frame, impl_->frames->slot(), extent); !ready) {
+    if (Result<void> ready = impl_->prepare(frame, extent); !ready) {
         return std::unexpected(std::move(ready).error());
     }
+    impl_->frames->timer().begin(commands, "frame");
     impl_->draw_scene(commands);
+    impl_->frames->timer().end(commands);
     const VkBufferImageCopy region{.imageSubresource = color_layer(),
                                    .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};
     vkCmdCopyImageToBuffer(commands, device.get(impl_->color).image, rhi::use::kCopySource.layout,

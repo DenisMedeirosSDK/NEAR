@@ -8,8 +8,10 @@
 //   if (target) { ...record...; frames.end(...); }     // without end(), the next begin() starts over
 
 #include "rhi/device.h"
+#include "rhi/gpu_timer.h"
 
 #include <array>
+#include <memory>
 
 namespace nr::rhi {
 
@@ -34,6 +36,11 @@ public:
     // For Swapchain::acquire in the current frame.
     VkSemaphore acquired() const { return slots_[slot_].acquired; }
 
+    // Times passes; begin() and end() feed it.
+    GpuTimer& timer() { return *timer_; }
+
+    const GpuTimer& timer() const { return *timer_; }
+
     // 0..kFramesInFlight-1: which copy of per-frame data the CPU may write now.
     uint32_t slot() const { return slot_; }
 
@@ -50,6 +57,7 @@ private:
 
     Device& device_;
     std::array<Slot, kFramesInFlight> slots_;
+    std::unique_ptr<GpuTimer> timer_;
     uint32_t slot_ = 0;
 };
 
