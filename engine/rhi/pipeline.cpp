@@ -60,6 +60,8 @@ Result<void> Device::create_pipeline_objects() {
     const VkPushConstantRange constants{
         .stageFlags = VK_SHADER_STAGE_ALL, .offset = 0, .size = kPushConstantBytes};
     const VkPipelineLayoutCreateInfo layout{.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+                                            .setLayoutCount = 1,
+                                            .pSetLayouts = &global_layout_,
                                             .pushConstantRangeCount = 1,
                                             .pPushConstantRanges = &constants};
     if (const VkResult result = vkCreatePipelineLayout(device_, &layout, nullptr, &pipeline_layout_);
@@ -74,6 +76,9 @@ void Device::destroy_pipeline_objects() {
     save_pipeline_cache();
     vkDestroyPipelineCache(device_, pipeline_cache_, nullptr);
     vkDestroyPipelineLayout(device_, pipeline_layout_, nullptr);
+    vkDestroySampler(device_, sampler_, nullptr);
+    vkDestroyDescriptorPool(device_, global_pool_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, global_layout_, nullptr);
 }
 
 void Device::save_pipeline_cache() {

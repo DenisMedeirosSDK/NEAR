@@ -8,6 +8,6 @@
 
 namespace nr::render::shaders {
 
-std::span<const uint32_t> triangle();
+std::span<const uint32_t> scene();
 
 } // namespace nr::render::shaders

@@ -1,0 +1,93 @@
+#pragma once
+
+// What to draw in one frame, as plain data: the renderer never sees the World (docs/ARQUITETURA.md, section
+// 8).
+
+#include "core/math.h"
+#include "render/mesh.h"
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace nr::render {
+
+// Things loaded into the renderer. The default material is plain white.
+struct MeshId {
+    uint32_t index = UINT32_MAX;
+};
+
+struct TextureId {
+    uint32_t index = 0; // white
+};
+
+struct MaterialId {
+    uint32_t index = 0;
+};
+
+struct Material {
+    Vec4 base_color{1.f}; // linear; multiplies the texture
+    TextureId base_texture;
+};
+
+struct Instance {
+    Mat4 transform{1.f}; // to the world
+    Vec4 tint{1.f};      // linear; multiplies the material's color
+    MeshId mesh;
+    MaterialId material;
+};
+
+struct Camera {
+    Vec3 position{0.f};
+    Quat rotation = quat_from_xyzw(0.f, 0.f, 0.f, 1.f); // looks down -Z
+    float fov_y = deg_to_rad(60.f);
+    float z_near = 0.1f;
+};
+
+Camera look_from(const Vec3& position, const Vec3& target);
+Mat4 world_to_clip(const Camera& camera, float aspect);
+
+// Part of the picture, from the top left, in fractions of its size.
+struct Rect {
+    float x = 0.f;
+    float y = 0.f;
+    float width = 1.f;
+    float height = 1.f;
+};
+
+// One camera on one part of the screen. A single player is a list with one View.
+struct View {
+    Camera camera;
+    Rect rect;
+    uint8_t slot = 0; // the PlayerSlot looking through it
+};
+
+// The screen divided between 1 to 4 players: whole, left and right halves, or quarters.
+std::vector<Rect> split_screen(uint32_t players);
+
+struct Sun {
+    Vec3 direction{-0.4f, -1.f, -0.6f}; // of the light, from the sun
+    Vec3 color{2.6f, 2.5f, 2.3f};
+    Vec3 ambient{0.25f, 0.28f, 0.33f};
+};
+
+struct Frame {
+    std::vector<Instance> instances;
+    std::vector<View> views;
+    Sun sun;
+};
+
+// The planes of a view, normals inward. There is no far plane.
+struct Frustum {
+    std::array<Vec4, 5> planes;
+
+    explicit Frustum(const Mat4& world_to_clip);
+
+    // False only when nothing of the sphere is inside.
+    bool touches(const Sphere& sphere) const;
+};
+
+// The sphere after a transform with any scale.
+Sphere transformed(const Sphere& sphere, const Mat4& transform);
+
+} // namespace nr::render

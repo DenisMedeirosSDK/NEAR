@@ -27,6 +27,8 @@ FeatureSupport everything() {
             .update_after_bind_storage_buffer = true,
             .nonuniform_sampled_image_indexing = true,
             .draw_indirect_count = true,
+            .multi_draw_indirect = true,
+            .draw_indirect_first_instance = true,
             .sampler_anisotropy = true,
             .shader_draw_parameters = true,
             .swapchain = true};

@@ -9,33 +9,53 @@
 #include <filesystem>
 #include <optional>
 #include <ostream>
+#include <string>
 #include <vector>
 
 using namespace nr::render;
 
-TEST_CASE("render: the triangle is drawn with Y up and counterclockwise faces") {
+TEST_CASE("render: a frame without views is the background, at any size") {
     std::optional<Renderer> renderer = gpu::renderer_or_skip();
     if (!renderer) {
         return;
     }
-    // Twice, at different sizes: the images are rebuilt in between.
+    // The images are rebuilt between sizes.
     for (const uint32_t size : {64u, 100u}) {
-        const nr::Result<Picture> picture = renderer->capture({.width = size, .height = size});
+        const nr::Result<Picture> picture = renderer->capture({}, {.width = size, .height = size});
         REQUIRE_MESSAGE(picture, (picture ? "" : picture.error().to_string()));
         CHECK(picture->rgba.size() == size_t{size} * size * 4);
-        // Red is the vertex at the top, green the one at the bottom left and blue at the bottom right.
-        const std::array<uint8_t, 4> top = picture->at(size / 2, size * 30 / 100);
-        CHECK(top[0] > top[1]);
-        CHECK(top[0] > top[2]);
-        const std::array<uint8_t, 4> left = picture->at(size * 30 / 100, size * 72 / 100);
-        CHECK(left[1] > left[0]);
-        CHECK(left[1] > left[2]);
-        const std::array<uint8_t, 4> right = picture->at(size * 70 / 100, size * 72 / 100);
-        CHECK(right[2] > right[0]);
-        CHECK(right[2] > right[1]);
-        // The background: linear 0.02, 0.03 and 0.05 encoded as sRGB.
-        CHECK(picture->at(1, 1) == std::array<uint8_t, 4>{39, 48, 63, 255});
+        // Linear 0.02, 0.03 and 0.05 encoded as sRGB.
+        CHECK(picture->at(size / 2, size / 2) == std::array<uint8_t, 4>{39, 48, 63, 255});
     }
+}
+
+TEST_CASE("render: many frames with a growing number of instances") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const nr::Result<MeshId> box = renderer->add_mesh("box", make_box(nr::Vec3(0.5f)));
+    REQUIRE(box);
+    // Past the first size of the per-frame buffer (1 MiB) and past the frames in flight.
+    Frame frame{.views = {{.camera = look_from({0.f, 0.f, 5.f}, {0.f, 0.f, 0.f})}}};
+    for (const size_t count : {size_t{1}, size_t{100}, size_t{5000}, size_t{30000}, size_t{10}}) {
+        frame.instances.assign(count, {.mesh = *box});
+        const nr::Result<Picture> picture = renderer->capture(frame, {.width = 32, .height = 32});
+        REQUIRE_MESSAGE(picture, (picture ? "" : picture.error().to_string()));
+        CHECK(picture->at(16, 16) != picture->at(0, 0));
+    }
+}
+
+TEST_CASE("render: a mesh that does not make sense is refused") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    CHECK_FALSE(renderer->add_mesh("empty", {}));
+    const nr::Result<MeshId> bad =
+        renderer->add_mesh("bad", {.vertices = {{}, {}, {}}, .indices = {0, 1, 7}});
+    REQUIRE_FALSE(bad);
+    CHECK(bad.error().message.find("vertex 7 of 3") != std::string::npos);
 }
 
 TEST_CASE("render: the pipeline cache is written, reused, and ignored when damaged") {

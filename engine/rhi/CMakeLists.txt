@@ -3,12 +3,14 @@ find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 
 near_module(rhi
     SOURCES
+        bindless.cpp
         commands.cpp
         device.cpp
         frames.cpp
         pipeline.cpp
         resources.cpp
         swapchain.cpp
+        upload.cpp
         vma.cpp
     PUBLIC
         near::core

@@ -16,6 +16,7 @@ add_executable(near_tests
     data/serialize_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
+    render/frame_test.cpp
     render/image_test.cpp
     render/picture_test.cpp
     render/renderer_test.cpp

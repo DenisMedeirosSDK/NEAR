@@ -1,11 +1,10 @@
 #include "render/renderer.h"
 
 #include "core/assert.h"
-#include "render/shaders.h"
+#include "render/scene.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
 #include "rhi/frames.h"
-#include "rhi/pipeline.h"
 #include "rhi/swapchain.h"
 
 #include <cstring>
@@ -33,34 +32,16 @@ struct Renderer::Impl {
     std::unique_ptr<rhi::Device> device;
     std::unique_ptr<rhi::Swapchain> swapchain; // null without a window
     std::unique_ptr<rhi::Frames> frames;
-    VkPipeline triangle = VK_NULL_HANDLE;
+    std::unique_ptr<Scene> scene;
     // What every view is drawn to, at the size of the last frame.
     rhi::ImageHandle color;
     rhi::ImageHandle depth;
     VkExtent2D extent{};
 
-    ~Impl() {
-        if (device && triangle != VK_NULL_HANDLE) {
-            device->destroy(triangle);
-        }
-    }
-
-    Result<void> create_pipelines();
     Result<void> size_targets(VkExtent2D size);
     // Leaves `color` ready to be copied from.
     void draw_scene(VkCommandBuffer commands);
 };
-
-Result<void> Renderer::Impl::create_pipelines() {
-    Result<VkPipeline> created = device->create_pipeline(
-        {.name = "triangle", .code = shaders::triangle(), .color = kColorFormat, .depth = kDepthFormat});
-    if (!created) {
-        return std::unexpected(std::move(created).error());
-    }
-    triangle = *created;
-    device->end_loading();
-    return {};
-}
 
 Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
     if (color.valid() && size.width == extent.width && size.height == extent.height) {
@@ -124,9 +105,7 @@ void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
                                     .pColorAttachments = &color_target,
                                     .pDepthAttachment = &depth_target};
     vkCmdBeginRendering(commands, &rendering);
-    rhi::set_view_rect(commands, {.extent = extent});
-    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, triangle);
-    vkCmdDraw(commands, 3, 1, 0, 0);
+    scene->draw(commands);
     vkCmdEndRendering(commands);
     rhi::barrier(commands, color_image.image, rhi::use::kColorTarget, rhi::use::kCopySource);
 }
@@ -173,9 +152,12 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(frames).error());
     }
     impl->frames = std::move(*frames);
-    if (Result<void> ready = impl->create_pipelines(); !ready) {
-        return std::unexpected(std::move(ready).error());
+    Result<std::unique_ptr<Scene>> scene = Scene::create(*impl->device, kColorFormat, kDepthFormat);
+    if (!scene) {
+        return std::unexpected(std::move(scene).error());
     }
+    impl->scene = std::move(*scene);
+    impl->device->end_loading();
     return Renderer(std::move(impl));
 }
 
@@ -183,12 +165,24 @@ std::string_view Renderer::gpu() const {
     return impl_->device->gpu().name;
 }
 
+Result<MeshId> Renderer::add_mesh(std::string_view name, const MeshData& mesh) {
+    return impl_->scene->add_mesh(name, mesh);
+}
+
+Result<TextureId> Renderer::add_texture(std::string_view name, const Picture& picture) {
+    return impl_->scene->add_texture(name, picture);
+}
+
+Result<MaterialId> Renderer::add_material(const Material& material) {
+    return impl_->scene->add_material(material);
+}
+
 void Renderer::resize(platform::Extent size) {
     NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window");
     impl_->swapchain->resize({.width = size.width, .height = size.height});
 }
 
-Result<bool> Renderer::draw() {
+Result<bool> Renderer::draw(const Frame& frame) {
     NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window; use capture()");
     rhi::Frames& frames = *impl_->frames;
     VkCommandBuffer commands = frames.begin();
@@ -198,6 +192,9 @@ Result<bool> Renderer::draw() {
     }
     if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
         return std::unexpected(std::move(sized).error());
+    }
+    if (Result<void> ready = impl_->scene->prepare(frame, frames.slot(), target->extent); !ready) {
+        return std::unexpected(std::move(ready).error());
     }
     impl_->draw_scene(commands);
 
@@ -219,7 +216,7 @@ Result<bool> Renderer::draw() {
     return true;
 }
 
-Result<Picture> Renderer::capture(platform::Extent size) {
+Result<Picture> Renderer::capture(const Frame& frame, platform::Extent size) {
     const VkExtent2D extent{.width = size.width, .height = size.height};
     if (Result<void> sized = impl_->size_targets(extent); !sized) {
         return std::unexpected(std::move(sized).error());
@@ -236,6 +233,9 @@ Result<Picture> Renderer::capture(platform::Extent size) {
         return std::unexpected(readback.error());
     }
     VkCommandBuffer commands = impl_->frames->begin();
+    if (Result<void> ready = impl_->scene->prepare(frame, impl_->frames->slot(), extent); !ready) {
+        return std::unexpected(std::move(ready).error());
+    }
     impl_->draw_scene(commands);
     const VkBufferImageCopy region{.imageSubresource = color_layer(),
                                    .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};

@@ -9,14 +9,69 @@
 #include <optional>
 #include <ostream>
 
+using namespace nr;
 using namespace nr::render;
 
-TEST_CASE("image: triangle") {
+namespace {
+
+// A white and gray checkerboard, to see texture coordinates, mips and orientation: the top left square is
+// red.
+Picture checkerboard() {
+    constexpr uint32_t kSize = 128;
+    Picture picture{.width = kSize, .height = kSize, .rgba = {}};
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) {
+            const bool first = x < kSize / 4 && y < kSize / 4;
+            const uint8_t value = (x / (kSize / 4) + y / (kSize / 4)) % 2 == 0 ? 255 : 90;
+            const uint8_t other = first ? uint8_t{40} : value;
+            picture.rgba.insert(picture.rgba.end(), {value, other, other, 255});
+        }
+    }
+    return picture;
+}
+
+Instance place(MeshId mesh, MaterialId material, const Vec3& position, const Vec4& tint = Vec4(1.f)) {
+    return {
+        .transform = glm::translate(Mat4(1.f), position), .tint = tint, .mesh = mesh, .material = material};
+}
+
+template <class T>
+T must(const Result<T>& result) {
+    REQUIRE_MESSAGE(result, (result ? "" : result.error().to_string()));
+    return *result;
+}
+
+} // namespace
+
+TEST_CASE("image: primitives with one and two views") {
     std::optional<Renderer> renderer = gpu::renderer_or_skip();
     if (!renderer) {
         return;
     }
-    const nr::Result<Picture> picture = renderer->capture({.width = 320, .height = 180});
-    REQUIRE_MESSAGE(picture, (picture ? "" : picture.error().to_string()));
-    check_reference("triangle", *picture, renderer->gpu());
+    const MeshId box = must(renderer->add_mesh("box", make_box(Vec3(0.5f))));
+    const MeshId sphere = must(renderer->add_mesh("sphere", make_sphere(0.5f)));
+    const MeshId capsule = must(renderer->add_mesh("capsule", make_capsule(0.3f, 0.5f)));
+    const TextureId checker = must(renderer->add_texture("checker", checkerboard()));
+    const MaterialId textured = must(renderer->add_material({.base_texture = checker}));
+    const MaterialId green = must(renderer->add_material({.base_color = {0.1f, 0.5f, 0.15f, 1.f}}));
+
+    Frame frame;
+    frame.instances.push_back(place(box, green, {0.f, -0.55f, 0.f}));
+    frame.instances.back().transform = glm::scale(frame.instances.back().transform, Vec3(8.f, 0.1f, 8.f));
+    frame.instances.push_back(place(box, textured, {-1.3f, 0.f, 0.f}));
+    frame.instances.push_back(place(sphere, textured, {0.f, 0.f, 0.f}));
+    frame.instances.push_back(place(capsule, {}, {1.3f, 0.3f, 0.f}, {0.9f, 0.3f, 0.1f, 1.f}));
+    frame.instances.push_back(place(box, {}, {0.f, 0.f, -2.f}, {0.2f, 0.3f, 0.9f, 1.f})); // behind the sphere
+    frame.instances.push_back(place(box, {}, {0.f, 0.f, 50.f})); // behind every camera
+    const Camera front = look_from({0.f, 1.5f, 4.f}, {0.f, 0.f, 0.f});
+    const Camera side = look_from({5.f, 2.f, 1.f}, {0.f, 0.f, 0.f});
+
+    frame.views = {{.camera = front}};
+    check_reference("primitives_1_view", must(renderer->capture(frame, {.width = 320, .height = 180})),
+                    renderer->gpu());
+
+    const std::vector<Rect> halves = split_screen(2);
+    frame.views = {{.camera = front, .rect = halves[0]}, {.camera = side, .rect = halves[1], .slot = 1}};
+    check_reference("primitives_2_views", must(renderer->capture(frame, {.width = 320, .height = 180})),
+                    renderer->gpu());
 }

@@ -5,6 +5,8 @@
 
 #include "core/error.h"
 #include "platform/platform.h"
+#include "render/frame.h"
+#include "render/mesh.h"
 #include "render/picture.h"
 
 #include <filesystem>
@@ -33,14 +35,20 @@ public:
     // As the driver spells it, such as "NVIDIA GeForce GTX 1060 6GB".
     std::string_view gpu() const;
 
+    // While loading. The ids are valid as long as the renderer lives.
+    Result<MeshId> add_mesh(std::string_view name, const MeshData& mesh);
+    // sRGB color; the smaller mips are made here.
+    Result<TextureId> add_texture(std::string_view name, const Picture& picture);
+    Result<MaterialId> add_material(const Material& material);
+
     // The window's size in pixels changed.
     void resize(platform::Extent size);
 
     // Draws to the window. False when there was nothing to draw to, such as in a minimized window.
-    Result<bool> draw();
+    Result<bool> draw(const Frame& frame);
 
     // Draws to a picture and waits for it.
-    Result<Picture> capture(platform::Extent size);
+    Result<Picture> capture(const Frame& frame, platform::Extent size);
 
 private:
     struct Impl;

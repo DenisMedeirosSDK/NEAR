@@ -3,6 +3,9 @@
 # Compiles each shader to one SPIR-V module, with every entry point in it, and embeds it in <target> as
 # nr::render::shaders::<file>(). Each shader is a .cpp of its own, so changing a .slang rebuilds only that. Headers it
 # imports are tracked through slangc's dependency file. The names are declared in engine/render/shaders.h.
+#
+# Warning 41012 (profile upgraded by a library function) is off: it lists what the function could use, and the validation
+# layers already refuse a capability the device did not enable.
 find_program(NEAR_SLANGC slangc
     PATHS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/shader-slang" NO_DEFAULT_PATH REQUIRED)
 
@@ -15,7 +18,7 @@ function(near_shaders target)
         add_custom_command(
             OUTPUT "${header}"
             COMMAND "${NEAR_SLANGC}" "${input}" -target spirv -profile spirv_1_6 -fvk-use-entrypoint-name
-                    -matrix-layout-column-major -warnings-as-errors all "$<IF:$<CONFIG:Release>,-g0,-g2>"
+                    -matrix-layout-column-major -warnings-as-errors all -warnings-disable 41012 "$<IF:$<CONFIG:Release>,-g0,-g2>"
                     -source-embed-style u32 -source-embed-name "nr_spv_${name}"
                     -depfile "${header}.d" -o "${header}"
             DEPENDS "${input}" "${NEAR_SLANGC}"

@@ -153,6 +153,8 @@ struct FeatureChain {
 // The features the engine turns on: exactly those FeatureSupport checks.
 void enable_required(FeatureChain& chain) {
     chain.core.features.samplerAnisotropy = VK_TRUE;
+    chain.core.features.multiDrawIndirect = VK_TRUE;
+    chain.core.features.drawIndirectFirstInstance = VK_TRUE;
     chain.v11.shaderDrawParameters = VK_TRUE;
     chain.v12.timelineSemaphore = VK_TRUE;
     chain.v12.bufferDeviceAddress = VK_TRUE;
@@ -193,6 +195,8 @@ Candidate inspect(VkPhysicalDevice device, bool presentation) {
         FeatureChain chain;
         vkGetPhysicalDeviceFeatures2(device, &chain.core);
         support.sampler_anisotropy = chain.core.features.samplerAnisotropy != 0;
+        support.multi_draw_indirect = chain.core.features.multiDrawIndirect != 0;
+        support.draw_indirect_first_instance = chain.core.features.drawIndirectFirstInstance != 0;
         support.shader_draw_parameters = chain.v11.shaderDrawParameters != 0;
         support.timeline_semaphore = chain.v12.timelineSemaphore != 0;
         support.buffer_device_address = chain.v12.bufferDeviceAddress != 0;
@@ -273,7 +277,7 @@ std::vector<std::string> missing_features(const FeatureSupport& support, bool pr
             std::format("Vulkan 1.3 (the driver offers {})", version_string(support.api_version)));
         return missing; // the feature structures below do not exist before 1.3
     }
-    const std::array<std::pair<bool, const char*>, 16> checks{{
+    const std::array<std::pair<bool, const char*>, 18> checks{{
         {support.dynamic_rendering, "dynamicRendering"},
         {support.synchronization2, "synchronization2"},
         {support.maintenance4, "maintenance4"},
@@ -287,6 +291,8 @@ std::vector<std::string> missing_features(const FeatureSupport& support, bool pr
         {support.update_after_bind_storage_buffer, "descriptorBindingStorageBufferUpdateAfterBind"},
         {support.nonuniform_sampled_image_indexing, "shaderSampledImageArrayNonUniformIndexing"},
         {support.draw_indirect_count, "drawIndirectCount"},
+        {support.multi_draw_indirect, "multiDrawIndirect"},
+        {support.draw_indirect_first_instance, "drawIndirectFirstInstance"},
         {support.sampler_anisotropy, "samplerAnisotropy"},
         {support.shader_draw_parameters, "shaderDrawParameters"},
         {support.swapchain || !presentation, VK_KHR_SWAPCHAIN_EXTENSION_NAME},
@@ -478,6 +484,9 @@ Result<std::unique_ptr<Device>> Device::create(const DeviceDesc& desc) {
     vkGetDeviceQueue(device->device_, device->queue_family_, 0, &device->queue_);
     device->set_name(VK_OBJECT_TYPE_QUEUE, reinterpret_cast<uint64_t>(device->queue_), "main_queue");
     if (Result<void> ready = device->create_allocator(); !ready) {
+        return std::unexpected(std::move(ready).error());
+    }
+    if (Result<void> ready = device->create_bindless(); !ready) {
         return std::unexpected(std::move(ready).error());
     }
     if (Result<void> ready = device->create_pipeline_objects(); !ready) {

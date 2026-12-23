@@ -270,11 +270,12 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 
 - **Vulkan 1.3**, com dynamic rendering, synchronization2, timeline semaphores, descriptor indexing e buffer device address. São recursos de base: a engine se recusa a iniciar sem eles, dizendo qual falta.
 - `rhi` é uma camada fina e **assumidamente Vulkan**: reduz repetição, cuida de sincronização e destruição adiada, e não finge ser multi-API.
-- **Bindless**: um conjunto global de texturas e buffers; materiais são índices.
+- **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
 - **Forward+ em clusters** com pré-passo de profundidade e MSAA.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
-- Render lê a cópia extraída da simulação, nunca o `World`.
+- Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.
+- As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro.
 - Renderiza sem janela, o que torna `near shot` possível.
 - Mesh shaders e ray tracing são opcionais e futuros. A máquina de referência não os oferece em hardware.
 

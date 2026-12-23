@@ -16,6 +16,7 @@
 #include <deque>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -54,6 +55,8 @@ struct FeatureSupport {
     bool update_after_bind_storage_buffer = false;
     bool nonuniform_sampled_image_indexing = false;
     bool draw_indirect_count = false;
+    bool multi_draw_indirect = false;
+    bool draw_indirect_first_instance = false;
     bool sampler_anisotropy = false;
     bool shader_draw_parameters = false;
     bool swapchain = false; // the extension; required only with DeviceDesc::presentation
@@ -113,8 +116,21 @@ public:
     // The caller destroys it.
     Result<VkPipeline> create_pipeline(const PipelineDesc& desc);
 
-    // Shared by every pipeline: kPushConstantBytes of push constants, visible to every stage.
+    // Shared by every pipeline: kPushConstantBytes of push constants, visible to every stage, and the global
+    // set of textures and samplers.
     VkPipelineLayout pipeline_layout() const { return pipeline_layout_; }
+
+    // Makes an image with VK_IMAGE_USAGE_SAMPLED_BIT readable by every shader, as textures[index]. For as
+    // long as the Device lives: do not destroy the image.
+    Result<uint32_t> bind_texture(ImageHandle image);
+
+    // Once per command buffer, before drawing.
+    void bind_globals(VkCommandBuffer commands) const;
+
+    // While loading: copies through a staging buffer and waits. The buffer needs TRANSFER_DST; the image
+    // needs TRANSFER_DST and TRANSFER_SRC, and ends ready to be sampled, with every mip made from the first.
+    Result<void> upload(BufferHandle buffer, VkDeviceSize offset, std::span<const std::byte> bytes);
+    Result<void> upload(ImageHandle image, std::span<const std::byte> texels);
 
     // Everything the game needs is loaded: the pipeline cache is saved, and creating another pipeline is
     // logged as an error, because it stalls the frame.
@@ -155,7 +171,12 @@ private:
 
     Device() = default;
     Result<void> create_allocator();
+    Result<void> create_bindless();
     Result<void> create_pipeline_objects();
+    // Records with `record`, submits and waits.
+    template <class Record>
+    Result<void> run_now(Record&& record);
+    Result<BufferHandle> staging(std::span<const std::byte> bytes);
     void destroy_pipeline_objects();
     void save_pipeline_cache();
     void retire(Retired retired);
@@ -176,6 +197,11 @@ private:
     uint64_t submitted_ = 0;
     VkPipelineCache pipeline_cache_ = VK_NULL_HANDLE;
     VkPipelineLayout pipeline_layout_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout global_layout_ = VK_NULL_HANDLE;
+    VkDescriptorPool global_pool_ = VK_NULL_HANDLE;
+    VkDescriptorSet global_set_ = VK_NULL_HANDLE;
+    VkSampler sampler_ = VK_NULL_HANDLE;
+    uint32_t textures_ = 0;
     std::filesystem::path pipeline_cache_path_;
     uint64_t pipeline_cache_hash_ = 0; // of what is on disk
     Pool<Buffer> buffers_;

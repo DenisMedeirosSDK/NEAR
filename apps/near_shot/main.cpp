@@ -131,7 +131,7 @@ int run(const Options& options) {
     if (!report(renderer)) {
         return 1;
     }
-    const nr::Result<nr::render::Picture> picture = renderer->capture(options.size);
+    const nr::Result<nr::render::Picture> picture = renderer->capture({}, options.size);
     if (!report(picture) || !report(nr::render::write_png(nr::path_from_utf8(options.output), *picture))) {
         return 1;
     }

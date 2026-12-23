@@ -217,7 +217,7 @@ int run(const Options& options) {
             game::tick(world); // no commands: input by slot arrives in phase 3
         }
         if (renderer) {
-            if (!report(renderer->draw())) {
+            if (!report(renderer->draw({}))) {
                 return 1;
             }
         }
