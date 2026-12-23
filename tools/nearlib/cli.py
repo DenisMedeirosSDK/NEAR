@@ -65,6 +65,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300, help="only with --frames")
     p.set_defaults(run=sim.run_game)
 
+    p = commands.add_parser("shot", parents=[common], help="write a picture of a scene, without a window")
+    p.add_argument("scene", help="path, or name under assets/scenes/")
+    p.add_argument("-o", "--output", help="PNG to write (default .near/out/shot/<scene>.png)")
+    p.add_argument("--tick", type=int, default=0, help="ticks to simulate first, 60 per second (default 0)")
+    p.add_argument("--size", default="1280x720", help="picture size, WIDTHxHEIGHT (default 1280x720)")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300)
+    p.set_defaults(run=sim.shot)
+
     p = commands.add_parser("replay", parents=[common], help="play a replay; --verify compares every tick's hash")
     p.add_argument("file")
     p.add_argument("--verify", action="store_true", help="stop at the first tick whose state hash differs")

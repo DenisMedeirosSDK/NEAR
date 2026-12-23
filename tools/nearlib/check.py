@@ -135,14 +135,14 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
 
 def check_assets(env: dict, fix: bool, log: Path, preset: str) -> list[str]:
     """Scenes and prefabs load, and every JSON file in assets/ is canonical. Runs the engine's own loader."""
-    from .sim import ASSETS, headless_exe  # sim imports build; imported here to keep module loading simple
+    from .sim import ASSETS, app_exe  # sim imports build; imported here to keep module loading simple
 
     if not ASSETS.is_dir():
         return []
     built = build.build_preset(preset, env)
     if not built.ok:
         return [f"checking assets needs the {preset} preset to build: {built.summary}"]
-    command = [str(headless_exe(preset)), "--check-assets", "assets"] + (["--fix"] if fix else [])
+    command = [str(app_exe("near_headless", preset)), "--check-assets", "assets"] + (["--fix"] if fix else [])
     result = run(command, env=env, log=log, timeout=300, cwd=ROOT)
     problems = [line.strip() for line in result.output.splitlines()
                 if line.strip() and not line.startswith("rewrote ") and "asset files checked" not in line]

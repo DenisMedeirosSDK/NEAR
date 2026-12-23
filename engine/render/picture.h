@@ -1,8 +1,12 @@
 #pragma once
 
+#include "core/error.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <string>
 #include <vector>
 
 namespace nr::render {
@@ -18,5 +22,24 @@ struct Picture {
         return {rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]};
     }
 };
+
+Result<void> write_png(const std::filesystem::path& path, const Picture& picture);
+Result<Picture> read_png(const std::filesystem::path& path);
+
+// How much two pictures may differ and still count as the same. Drivers round differently; people do not see
+// it.
+struct Tolerance {
+    uint8_t channel = 3;     // of 255; a pixel within it in every channel is equal
+    double fraction = 0.001; // of the pixels that may differ by more than that
+};
+
+struct Comparison {
+    bool same = false;
+    std::string report; // what differs, with the first position; empty when nothing does
+    Picture
+        difference; // differing pixels in red over a dim copy of the first picture; empty when sizes differ
+};
+
+Comparison compare(const Picture& actual, const Picture& expected, Tolerance tolerance = {});
 
 } // namespace nr::render

@@ -151,7 +151,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `cook` | Cozinha os assets alterados |
 | `run [cena] [--frames N] [--size WxH] [--video-driver D] [--no-render]` | Abre o jogo. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
-| `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
+| `shot <cena> [--tick N] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). **Existe** |
 | `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
@@ -186,9 +186,11 @@ Durante o jogo, **F8** grava `.near/reports/<data>/` com screenshot, estado do m
 | Replay | Mesmo hash por tick. Ao divergir, mostra o primeiro tick e os componentes |
 | Isolamento | Dois `World` no mesmo processo não se afetam |
 | Ida e volta | Carregar e salvar a cena gera arquivo idêntico |
-| Imagem | `near shot` contra a referência, com tolerância, sempre na mesma GPU |
+| Imagem | O quadro contra `tests/images/<gpu>/<nome>.png`, com tolerância. Cada GPU tem as próprias referências; sem elas, o teste se pula |
 | Rede | Host e clientes por `Loopback`, com atraso e perda |
 | Desempenho | `near bench`; ver OTIMIZACOES, seção 2 |
+
+Quando uma imagem diverge, o teste diz quantos pixels mudaram e o primeiro deles, e deixa em `.near/out/images/` a imagem obtida e a diferença em vermelho. `NEAR_UPDATE_IMAGES=1` com `near test image` regrava as referências; olhe-as antes do commit.
 
 Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de imagem ou hash é decisão consciente, explicada no commit, nunca um jeito de fazer o teste passar.
 

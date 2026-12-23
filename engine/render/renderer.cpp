@@ -179,6 +179,10 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
     return Renderer(std::move(impl));
 }
 
+std::string_view Renderer::gpu() const {
+    return impl_->device->gpu().name;
+}
+
 void Renderer::resize(platform::Extent size) {
     NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window");
     impl_->swapchain->resize({.width = size.width, .height = size.height});

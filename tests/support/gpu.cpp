@@ -26,4 +26,16 @@ std::unique_ptr<nr::rhi::Device> device_or_skip(const nr::rhi::DeviceDesc& desc)
     return std::move(*device);
 }
 
+std::optional<nr::render::Renderer> renderer_or_skip(const nr::render::RendererDesc& desc) {
+    nr::Result<nr::render::Renderer> renderer = nr::render::Renderer::create(desc);
+    if (!renderer) {
+        if (required()) {
+            FAIL(renderer.error().to_string());
+        }
+        MESSAGE("skipped, no usable GPU: " << renderer.error().to_string());
+        return std::nullopt;
+    }
+    return std::move(*renderer);
+}
+
 } // namespace gpu

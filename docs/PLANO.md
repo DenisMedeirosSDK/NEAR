@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 2. **Próxima etapa:** 2.5.
+**Fase atual:** 2. **Próxima etapa:** 2.6.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -124,7 +124,7 @@ Resultado: a IA consegue ver a cena por comando.
 | [x] | **2.2** `rhi`: instância, device, recursos obrigatórios, validation layers e nomes de objetos | Recurso ausente gera mensagem clara; erro de validação derruba o teste | `feat(rhi): inicializa Vulkan 1.3` |
 | [x] | **2.3** `rhi`: memória, frames em voo, destruição adiada e swapchain | Redimensionar e minimizar sem erro de validação | `feat(rhi): adiciona swapchain e frames em voo` |
 | [x] | **2.4** Slang no CMake, pipelines e cache em disco | Triângulo na tela; alterar um `.slang` recompila só ele | `feat(render): adiciona shaders Slang e pipelines` |
-| [ ] | **2.5** Render sem janela, `near shot` e teste de imagem com tolerância | PNG gerado sem abrir janela; mudança de cor proposital falha | `feat(render): adiciona near shot e teste de imagem` |
+| [x] | **2.5** Render sem janela, `near shot` e teste de imagem com tolerância | PNG gerado sem abrir janela; mudança de cor proposital falha | `feat(render): adiciona near shot e teste de imagem` |
 | [ ] | **2.6** Bindless, malhas primitivas, câmera reverse-Z e lista de `View` | `shot` mostra cubos; funciona com 1 e 2 views | `feat(render): adiciona bindless, malhas e views` |
 | [ ] | **2.7** Extração do `World` com interpolação | Cena da fase 1 visível; `sim` continua sem depender de `render` | `feat(render): extrai e interpola a simulação` |
 | [ ] | **2.8** Importação de glTF com textura e luz simples | Modelo de teste com orientação e escala corretas | `feat(assets): importa glTF` |

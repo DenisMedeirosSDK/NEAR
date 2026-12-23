@@ -30,6 +30,7 @@
       "host": true
     },
     "spdlog",
+    "stb",
     {
       "name": "tracy",
       "default-features": false,

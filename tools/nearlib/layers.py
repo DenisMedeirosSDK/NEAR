@@ -40,6 +40,7 @@ THIRD_PARTY = {
     "vulkan/": {"engine/rhi", "engine/render"},
     "volk.h": {"engine/rhi"},
     "vk_mem_alloc.h": {"engine/rhi"},
+    "stb_": {"engine/render"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},
     "fmt/": set(),  # use std::format

@@ -10,12 +10,8 @@ from .common import IS_WINDOWS, NEAR_DIR, OUT_DIR, ROOT, NearError, Result, new_
 ASSETS = ROOT / "assets"
 
 
-def headless_exe(preset: str) -> Path:
-    return build.build_dir(preset) / "bin" / ("near_headless.exe" if IS_WINDOWS else "near_headless")
-
-
-def game_exe(preset: str) -> Path:
-    return build.build_dir(preset) / "bin" / ("near_game.exe" if IS_WINDOWS else "near_game")
+def app_exe(name: str, preset: str) -> Path:
+    return build.build_dir(preset) / "bin" / (f"{name}.exe" if IS_WINDOWS else name)
 
 
 def resolve_scene(name: str) -> Path:
@@ -37,13 +33,34 @@ def run_headless(preset: str, arguments: list[str], log_name: str, timeout: floa
         return built, ""
     log = new_log(log_name)
     # From the repository root, so the scene paths written into replays are relative to it.
-    result = run([str(headless_exe(preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
+    result = run([str(app_exe("near_headless", preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
     if result.timed_out:
         return Result(False, f"near_headless timed out after {result.seconds:.0f} s", log=log), result.output
     if not result.ok:
         lines = [line for line in result.output.strip().splitlines() if line.strip()]
         return Result(False, f"near_headless failed with code {result.code}", lines[-30:], log=log), result.output
     return None, result.output
+
+
+def shot(args) -> Result:
+    """near shot: one picture of a scene, without a window."""
+    scene = resolve_scene(args.scene)
+    env = build.environment()
+    built = build.build_preset(args.preset, env)
+    if not built.ok:
+        return built
+    output = Path(args.output).resolve() if args.output else OUT_DIR / "shot" / f"{scene.stem}.png"
+    log = new_log("shot")
+    result = run([str(app_exe("near_shot", args.preset)), "--scene", rel(scene), "--output", str(output),
+                  "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache")],
+                 env=env, log=log, timeout=args.timeout, cwd=ROOT)
+    if result.timed_out:
+        return Result(False, f"near_shot timed out after {result.seconds:.0f} s", log=log)
+    if not result.ok:
+        lines = [line for line in result.output.strip().splitlines() if line.strip()]
+        return Result(False, f"near_shot failed with code {result.code}", lines[-30:], log=log)
+    return Result(True, f"{rel(scene)}: {_last_line(result.output)}", [f"picture: {rel(output)}"],
+                  {"scene": rel(scene), "picture": rel(output), "tick": args.tick})
 
 
 def _last_line(output: str) -> str:
@@ -111,7 +128,7 @@ def run_game(args) -> Result:
         arguments.append("--no-render")
     log = new_log("run")
     timeout = args.timeout if args.frames is not None else None
-    result = run([str(game_exe(args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
+    result = run([str(app_exe("near_game", args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
     lines = [line for line in result.output.strip().splitlines() if line.strip()]
     if result.timed_out:
         return Result(False, f"near_game timed out after {result.seconds:.0f} s", log=log)

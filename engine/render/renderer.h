@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <string_view>
 
 namespace nr::render {
 
@@ -28,6 +29,9 @@ public:
     Renderer(Renderer&&) noexcept;
     Renderer& operator=(Renderer&&) noexcept;
     ~Renderer();
+
+    // As the driver spells it, such as "NVIDIA GeForce GTX 1060 6GB".
+    std::string_view gpu() const;
 
     // The window's size in pixels changed.
     void resize(platform::Extent size);
