@@ -305,7 +305,7 @@ Origem: **M1** e **M2** = os dois documentos de referência que deram início ao
 | --- | --- | --- | --- | --- |
 | 01 | Monorepo, engine e jogo compilados juntos | N | É o requisito central: a IA altera os dois lados no mesmo commit | Houver vários jogos com ciclos próprios |
 | 02 | Vulkan 1.3 direto | M2 | M1 propõe SDL_GPU, mais simples, mas sem bindless nem contagem de draws vinda da GPU, e ray tracing e mesh shaders não estão nos planos próximos deles. As validation layers ainda devolvem erro em texto, ideal para IA | Console ou macOS virarem alvo |
-| 03 | API C do Vulkan com volk, VMA e vk-bootstrap, sem Vulkan-Hpp | N | M2 sugere Vulkan-Hpp com RAII. Ele pesa na compilação, e RAII por escopo não resolve recurso ainda em uso pela GPU | Não previsto |
+| 03 | API C do Vulkan com volk e VMA, sem Vulkan-Hpp nem vk-bootstrap | N | M2 sugere Vulkan-Hpp com RAII. Ele pesa na compilação, e RAII por escopo não resolve recurso ainda em uso pela GPU. O vk-bootstrap saiu na 2.2: a escolha da GPU com a lista do que falta em cada uma é o centro da criação do device, e o código próprio tem cerca de 300 linhas | Não previsto |
 | 04 | SDL3 só como plataforma | M1 | Janela, controles e vários dispositivos prontos em Windows e Linux | Não previsto |
 | 05 | Slang para shaders | M2 | Módulos e generics; com SPIR-V como único alvo, o SDL_shadercross do M1 perde a razão de ser | Não previsto |
 | 06 | EnTT | M1 | Simples, sem framework por cima. flecs foi considerado: tem JSON e relações prontos, mas traz modelo de execução próprio | Consultas por relação virarem gargalo |

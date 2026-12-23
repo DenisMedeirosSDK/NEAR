@@ -1,0 +1,147 @@
+#pragma once
+
+// Vulkan instance, GPU choice, device and queue (docs/ARQUITETURA.md, section 8). The engine refuses to start
+// on a GPU without the base features, and the error names each one that is missing.
+//
+//   nr::Result<std::unique_ptr<nr::rhi::Device>> device = nr::rhi::Device::create({});
+//   device->set_name(buffer, "shadow_atlas");
+
+#include "core/error.h"
+#include "rhi/vulkan.h"
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace nr::rhi {
+
+struct DeviceDesc {
+    // Validation layers with synchronization validation. Off in ship, where the layers are not installed.
+    bool validation = NR_ASSERTS != 0;
+    // A validation error ends the process like a failed NR_ASSERT, so a test cannot pass with one.
+    bool abort_on_validation_error = true;
+    // Instance extensions the window system needs (platform::vulkan_instance_extensions); empty to render
+    // without a window.
+    std::vector<std::string> instance_extensions;
+    // Adds VK_KHR_swapchain, to present to a window.
+    bool presentation = false;
+    // Part of the GPU's name, case ignored, to choose one when several qualify. Empty: the best one.
+    std::string gpu;
+};
+
+// What a GPU offers of the base features. Filled from the driver, or by hand in tests.
+struct FeatureSupport {
+    uint32_t api_version = 0;
+    bool dynamic_rendering = false;
+    bool synchronization2 = false;
+    bool maintenance4 = false;
+    bool timeline_semaphore = false;
+    bool buffer_device_address = false;
+    bool descriptor_indexing = false;
+    bool runtime_descriptor_array = false;
+    bool partially_bound = false;
+    bool variable_descriptor_count = false;
+    bool update_after_bind_sampled_image = false;
+    bool update_after_bind_storage_buffer = false;
+    bool nonuniform_sampled_image_indexing = false;
+    bool draw_indirect_count = false;
+    bool sampler_anisotropy = false;
+    bool shader_draw_parameters = false;
+    bool swapchain = false; // the extension; required only with DeviceDesc::presentation
+};
+
+// Names of the missing base features, empty when the GPU qualifies.
+std::vector<std::string> missing_features(const FeatureSupport& support, bool presentation);
+
+struct GpuInfo {
+    std::string name;
+    std::string type; // "discrete", "integrated", "virtual", "cpu" or "other"
+    std::string driver;
+    uint32_t api_version = 0;
+};
+
+class Device {
+public:
+    static Result<std::unique_ptr<Device>> create(const DeviceDesc& desc);
+
+    Device(const Device&) = delete;
+    Device& operator=(const Device&) = delete;
+    ~Device();
+
+    VkInstance instance() const { return instance_; }
+
+    VkPhysicalDevice physical_device() const { return physical_device_; }
+
+    VkDevice device() const { return device_; }
+
+    // One queue does graphics, compute and transfer.
+    VkQueue queue() const { return queue_; }
+
+    uint32_t queue_family() const { return queue_family_; }
+
+    const GpuInfo& gpu() const { return gpu_; }
+
+    bool validation() const { return messenger_ != VK_NULL_HANDLE; }
+
+    // Errors reported by the validation layers so far (when they do not abort).
+    uint32_t validation_errors() const { return validation_errors_.load(); }
+
+    // The validation layers and tools such as RenderDoc show this name instead of an address.
+    void set_name(VkObjectType type, uint64_t handle, std::string_view name) const;
+
+    template <class Handle>
+    void set_name(Handle handle, std::string_view name) const;
+
+private:
+    Device() = default;
+    static VKAPI_ATTR VkBool32 VKAPI_CALL on_message(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
+                                                     VkDebugUtilsMessageTypeFlagsEXT types,
+                                                     const VkDebugUtilsMessengerCallbackDataEXT* data,
+                                                     void* user);
+
+    VkInstance instance_ = VK_NULL_HANDLE;
+    VkDebugUtilsMessengerEXT messenger_ = VK_NULL_HANDLE;
+    VkPhysicalDevice physical_device_ = VK_NULL_HANDLE;
+    VkDevice device_ = VK_NULL_HANDLE;
+    VkQueue queue_ = VK_NULL_HANDLE;
+    GpuInfo gpu_;
+    std::atomic<uint32_t> validation_errors_ = 0;
+    uint32_t queue_family_ = 0;
+    bool abort_on_validation_error_ = true;
+};
+
+template <class Handle>
+struct ObjectType;
+
+#define NR_RHI_OBJECT_TYPE(Handle, Type)                                                                     \
+    template <>                                                                                              \
+    struct ObjectType<Handle> {                                                                              \
+        static constexpr VkObjectType kValue = Type;                                                         \
+    };
+NR_RHI_OBJECT_TYPE(VkBuffer, VK_OBJECT_TYPE_BUFFER)
+NR_RHI_OBJECT_TYPE(VkImage, VK_OBJECT_TYPE_IMAGE)
+NR_RHI_OBJECT_TYPE(VkImageView, VK_OBJECT_TYPE_IMAGE_VIEW)
+NR_RHI_OBJECT_TYPE(VkSampler, VK_OBJECT_TYPE_SAMPLER)
+NR_RHI_OBJECT_TYPE(VkSemaphore, VK_OBJECT_TYPE_SEMAPHORE)
+NR_RHI_OBJECT_TYPE(VkFence, VK_OBJECT_TYPE_FENCE)
+NR_RHI_OBJECT_TYPE(VkCommandPool, VK_OBJECT_TYPE_COMMAND_POOL)
+NR_RHI_OBJECT_TYPE(VkCommandBuffer, VK_OBJECT_TYPE_COMMAND_BUFFER)
+NR_RHI_OBJECT_TYPE(VkPipeline, VK_OBJECT_TYPE_PIPELINE)
+NR_RHI_OBJECT_TYPE(VkPipelineLayout, VK_OBJECT_TYPE_PIPELINE_LAYOUT)
+NR_RHI_OBJECT_TYPE(VkShaderModule, VK_OBJECT_TYPE_SHADER_MODULE)
+NR_RHI_OBJECT_TYPE(VkDescriptorSet, VK_OBJECT_TYPE_DESCRIPTOR_SET)
+NR_RHI_OBJECT_TYPE(VkDescriptorSetLayout, VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT)
+NR_RHI_OBJECT_TYPE(VkDescriptorPool, VK_OBJECT_TYPE_DESCRIPTOR_POOL)
+NR_RHI_OBJECT_TYPE(VkSwapchainKHR, VK_OBJECT_TYPE_SWAPCHAIN_KHR)
+NR_RHI_OBJECT_TYPE(VkQueryPool, VK_OBJECT_TYPE_QUERY_POOL)
+#undef NR_RHI_OBJECT_TYPE
+
+template <class Handle>
+void Device::set_name(Handle handle, std::string_view name) const {
+    set_name(ObjectType<Handle>::kValue, reinterpret_cast<uint64_t>(handle), name);
+}
+
+} // namespace nr::rhi

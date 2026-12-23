@@ -16,6 +16,7 @@ add_executable(near_tests
     data/serialize_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
+    rhi/device_test.cpp
     sim/events_test.cpp
     sim/replay_test.cpp
     sim/scene_test.cpp
@@ -25,6 +26,6 @@ add_executable(near_tests
     support/temp_dir.cpp
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(near_tests PRIVATE near_options near::core near::data near::game_sim near::platform doctest::doctest)
+target_link_libraries(near_tests PRIVATE near_options near::core near::data near::game_sim near::platform near::rhi doctest::doctest)
 
 add_test(NAME near_tests COMMAND near_tests)

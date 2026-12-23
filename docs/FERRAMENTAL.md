@@ -25,7 +25,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | ECS | EnTT | 4.0.0 | 1 |
 | JSON | Próprio (`engine/data/json.h`) | – | 1 |
 | Janela e input | SDL3 | 3.4.22 | 2 |
-| Vulkan | volk, VMA, vk-bootstrap | 1.4.363 / 3.5.0 / 1.4.363 | 2 |
+| Vulkan | volk, VMA | 1.4.363 / 3.5.0 | 2 |
 | Validation layers | vulkan-validationlayers | 1.4.363 | 2 |
 | Shaders | Slang (`slangc`) | 2026.24.2 | 2 |
 | glTF | fastgltf | 1.0.2 | 2 |
@@ -48,6 +48,7 @@ Animação começa com skinning próprio de glTF. Se faltar mistura e compressã
 | SDL_GPU, bgfx, NVRHI | Com alvo só em Vulkan, seriam uma camada a mais. O SDL_GPU também não tem bindless |
 | SDL_shadercross, glslang | O Slang cobre o caminho até SPIR-V |
 | Vulkan-Hpp | Custo de compilação; RAII por escopo não combina com destruição adiada |
+| vk-bootstrap | A escolha da GPU precisa listar o que falta em cada uma; o código próprio é curto e diz isso |
 | HFSM2, BehaviorTree.CPP | FSM própria como dado resolve. Reavaliar se a IA dos inimigos crescer |
 | Optick | Último release em 2022. Tracy faz o mesmo e está ativo |
 | glaze | Muito rápido, mas testa apenas com MSVC 14.50 ou mais novo, e o JSON não roda no runtime final |
@@ -114,6 +115,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio, na fase 5), D-Bus e io_uring, que custam compilação e não são usados. `wayland` e `udev` (controles conectados com o jogo aberto) entram quando forem necessários. No Linux, os ports do X11 no vcpkg usam os pacotes de desenvolvimento do sistema, e o resto é compilado com autotools: `sudo apt install autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev` (o `doctor` confere os autotools, e o CI instala tudo).
 - Use a feature `rtti` do `joltphysics` (a `debugrenderer` entra na fase 2, com o `near shot --physics`). Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
+- Nos triplets de sanitizer, as validation layers e as bibliotecas ligadas só a elas são compiladas sem sanitizer: são uma biblioteca que o loader do Vulkan abre à parte, e sob ASan o alocador delas (mimalloc) quebra.
 - Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
 
 ### Tempo de compilação
@@ -197,7 +199,9 @@ Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de im
 | Nsight Graphics | Desempenho fino da GPU | Humano. Confirme antes se a versão ainda suporta a série 10 |
 | Visual Studio | Depurador | Humano |
 
-Nomeie todo objeto e passe do Vulkan com `VK_EXT_debug_utils`: as mensagens passam a citar `shadow_atlas` em vez de um endereço.
+Nomeie todo objeto e passe do Vulkan com `VK_EXT_debug_utils` (`Device::set_name`): as mensagens passam a citar `shadow_atlas` em vez de um endereço.
+
+As validation layers vêm do vcpkg e não são registradas no sistema: o `rhi` aponta `VK_ADD_LAYER_PATH` para elas, liga a validação de sincronização e encerra o processo no primeiro erro de validação. As camadas implícitas que outros programas instalam (overlays do RivaTuner, Steam, OBS, Epic) ficam desligadas com `VK_LOADER_LAYERS_DISABLE=~implicit~`, para não desenharem sobre o `near shot` nem mudarem tempos; quem quiser uma delas define a variável antes. Testes de GPU se pulam quando não há Vulkan utilizável, a menos que `NEAR_REQUIRE_GPU=1` esteja definido.
 
 O log é gravado também em JSONL, com tick, módulo e nível.
 

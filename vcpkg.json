@@ -33,6 +33,8 @@
         "on-demand"
       ]
     },
+    "volk",
+    "vulkan-validationlayers",
     "xxhash"
   ]
 }

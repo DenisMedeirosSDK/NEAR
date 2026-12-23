@@ -32,13 +32,17 @@ if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
         # Clang may fuse a*b+c, which changes results; the simulation must not depend on that.
         $<$<CXX_COMPILER_ID:Clang>:/clang:-ffp-contract=off>
         # Catches locally what GCC's -Wshadow rejects in CI, such as a constructor parameter named like a member.
-        $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>)
+        $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>
+        # Vulkan's structs are filled with designated initializers, and the fields left out are zero, which is
+        # Vulkan's default. Clang 19 warns about each one.
+        $<$<CXX_COMPILER_ID:Clang>:-Wno-missing-designated-field-initializers>)
     target_compile_definitions(near_options INTERFACE
         NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(near_options INTERFACE
         -Wall -Wextra -Wshadow -Werror -march=x86-64-v3 -ffp-contract=off
-        $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>)
+        $<$<CXX_COMPILER_ID:Clang>:-Wshadow-all>
+        $<$<CXX_COMPILER_ID:Clang>:-Wno-missing-designated-field-initializers>)
 endif()
 
 if(NEAR_SANITIZER)
