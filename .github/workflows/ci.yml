@@ -50,7 +50,7 @@ jobs:
       # vcpkg's X11 ports use the system's X11 development packages, and build the rest with autotools.
       - name: Install system packages
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev
+        run: sudo apt-get update -q && sudo apt-get install -y -q autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev
       - name: Doctor
         run: python tools/near.py doctor
       - name: Build and test
