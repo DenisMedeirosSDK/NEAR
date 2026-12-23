@@ -124,6 +124,7 @@ O ciclo da IA é limitado por compilar e testar, então isto é requisito. Meta:
 
 - ccache quando instalado, e `lld-link` em todos os presets menos `asan` e `ship`.
 - Medido na fase 0: recompilar um `.cpp` leva de 1,5 a 2,2 s; um header incluído em quase tudo, 6 s; `near test` sem mudanças, 2,8 s.
+- O `near check` lembra em `.near/tidy_cache.json` os arquivos que o clang-tidy já achou limpos e só repete os que mudaram: conteúdo, headers incluídos, flags, `.clang-tidy`, toolset ou a própria ferramenta. Do zero leva 114 s; sem mudanças, 1 s. No CI roda sempre completo.
 - PCH por módulo, só com `std` estável. Nada de PCH global.
 - Headers do Vulkan, Jolt, SDL e spdlog **só em `.cpp`** ou em header interno do módulo.
 - Forward declaration por padrão; templates pesados instanciados em um único `.cpp`.

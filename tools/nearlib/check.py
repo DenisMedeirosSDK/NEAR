@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import build, layers, toolchain
+from .tidy_cache import TidyCache
 from .common import ROOT, Result, new_log, rel, run
 
 SOURCE_DIRS = ("engine", "game", "apps", "tests")
@@ -103,8 +104,12 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
         return [f"clang-tidy needs the clang preset to build: {built.summary}"]
     database = build.build_dir("clang")
     units = [f for f in files if f.suffix == ".cpp"]
+    cache = TidyCache(database, Path(tool), env)
 
     def tidy(path: Path) -> list[str]:
+        key = cache.key(path)
+        if cache.is_clean(key):
+            return []
         result = run([tool, "-p", str(database), "--quiet", str(path)], env=env, timeout=600)
         found = []
         for line in result.output.splitlines():
@@ -116,12 +121,15 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
             found.append(f"{rel(path)}: clang-tidy failed: {result.output.strip()[-300:]}")
         with log.open("a", encoding="utf-8") as f:
             f.write(result.output)
+        if not found:
+            cache.add_clean(key)
         return found
 
     # Every core on a CI runner, which does nothing else; half of them here, so the machine stays usable.
     cores = os.cpu_count() or 2
     with ThreadPoolExecutor(max_workers=cores if os.environ.get("CI") else max(1, cores // 2)) as pool:
         problems = [p for chunk in pool.map(tidy, units) for p in chunk]
+    cache.save()
     return sorted(set(problems))
 
 
