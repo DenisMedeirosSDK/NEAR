@@ -59,4 +59,9 @@ TEST_CASE("platform: errors name the problem and what is accepted") {
     const nr::Result<Platform> unknown = Platform::create({.video_driver = "no_such_driver"});
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().message.find("offscreen") != std::string::npos);
+    // The bad choice is not remembered. Without a display the default may fail too, but for its own reason.
+    const nr::Result<Platform> fallback = Platform::create({});
+    if (!fallback) {
+        CHECK(fallback.error().message.find("no_such_driver") == std::string::npos);
+    }
 }

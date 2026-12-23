@@ -1,0 +1,9 @@
+near_module(render
+    SOURCES
+        renderer.cpp
+    PUBLIC
+        near::core
+        near::platform
+    PRIVATE
+        near::rhi
+)

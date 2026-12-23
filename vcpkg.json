@@ -34,6 +34,7 @@
       ]
     },
     "volk",
+    "vulkan-memory-allocator",
     "vulkan-validationlayers",
     "xxhash"
   ]

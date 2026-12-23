@@ -1,12 +1,20 @@
 find_package(volk CONFIG REQUIRED)
+find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 
 near_module(rhi
     SOURCES
+        commands.cpp
         device.cpp
+        frames.cpp
+        resources.cpp
+        swapchain.cpp
+        vma.cpp
     PUBLIC
         near::core
         # Public: rhi's headers expose Vulkan types to engine/render, the other module allowed to use them.
         volk::volk
+    PRIVATE
+        GPUOpen::VulkanMemoryAllocator
 )
 
 # The validation layers built by vcpkg; device.cpp hands this folder to the Vulkan loader. Not in ship.

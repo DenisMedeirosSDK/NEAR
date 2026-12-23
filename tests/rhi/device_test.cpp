@@ -1,12 +1,9 @@
-// Tests that need a GPU skip themselves when Vulkan has no usable device, unless NEAR_REQUIRE_GPU is set (the
-// CI sets it where lavapipe is installed).
-
 #include "rhi/device.h"
 #include "support/death.h"
+#include "support/gpu.h"
 
 #include <doctest/doctest.h>
 
-#include <cstdlib>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -14,23 +11,6 @@
 using namespace nr::rhi;
 
 namespace {
-
-bool gpu_required() {
-    const char* value = std::getenv("NEAR_REQUIRE_GPU");
-    return value != nullptr && *value != '\0' && std::string(value) != "0";
-}
-
-std::unique_ptr<Device> device_or_skip(const DeviceDesc& desc = {}) {
-    nr::Result<std::unique_ptr<Device>> device = Device::create(desc);
-    if (!device) {
-        if (gpu_required()) {
-            FAIL(device.error().to_string());
-        }
-        MESSAGE("skipped, no usable GPU: " << device.error().to_string());
-        return nullptr;
-    }
-    return std::move(*device);
-}
 
 FeatureSupport everything() {
     return {.api_version = VK_API_VERSION_1_3,
@@ -78,7 +58,7 @@ TEST_CASE("rhi: an old driver is reported with its version") {
 }
 
 TEST_CASE("rhi: the device starts with validation and names objects") {
-    const std::unique_ptr<Device> device = device_or_skip();
+    const std::unique_ptr<Device> device = gpu::device_or_skip();
     if (!device) {
         return;
     }
@@ -94,7 +74,7 @@ TEST_CASE("rhi: the device starts with validation and names objects") {
 }
 
 TEST_CASE("rhi: a GPU name that matches nothing lists the GPUs") {
-    if (!device_or_skip()) {
+    if (!gpu::device_or_skip()) {
         return;
     }
     const nr::Result<std::unique_ptr<Device>> device = Device::create({.gpu = "no such gpu"});
@@ -104,7 +84,7 @@ TEST_CASE("rhi: a GPU name that matches nothing lists the GPUs") {
 
 TEST_CASE("rhi: a validation error ends the process and names the object") {
     const death::Outcome outcome = death::run("vulkan_validation_error");
-    if (outcome.exit_code == 0 && outcome.output.find("no gpu") != std::string::npos && !gpu_required()) {
+    if (outcome.exit_code == 0 && outcome.output.find("no gpu") != std::string::npos && !gpu::required()) {
         MESSAGE("skipped, no usable GPU");
         return;
     }

@@ -7,10 +7,12 @@
 //   device->set_name(buffer, "shadow_atlas");
 
 #include "core/error.h"
+#include "rhi/resources.h"
 #include "rhi/vulkan.h"
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -63,6 +65,13 @@ struct GpuInfo {
     uint32_t api_version = 0;
 };
 
+// Binary semaphores around a submission, for the swapchain. The timeline is always signaled.
+struct SubmitSync {
+    VkSemaphore wait = VK_NULL_HANDLE;
+    VkSemaphore signal = VK_NULL_HANDLE;
+    VkPipelineStageFlags2 wait_stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+};
+
 class Device {
 public:
     static Result<std::unique_ptr<Device>> create(const DeviceDesc& desc);
@@ -89,6 +98,32 @@ public:
     // Errors reported by the validation layers so far (when they do not abort).
     uint32_t validation_errors() const { return validation_errors_.load(); }
 
+    // Resources live until destroy() or the end of the Device.
+    Result<BufferHandle> create_buffer(const BufferDesc& desc);
+    Result<ImageHandle> create_image(const ImageDesc& desc);
+
+    const Buffer& get(BufferHandle handle) const { return buffers_.get(handle); }
+
+    const Image& get(ImageHandle handle) const { return images_.get(handle); }
+
+    // The handle dies now; the memory is freed by collect() after the GPU finishes the next submission, so
+    // the commands being recorded may still use it.
+    void destroy(BufferHandle handle);
+    void destroy(ImageHandle handle);
+    void destroy(VkPipeline pipeline);
+
+    // Destroyed but not yet freed.
+    size_t pending_destruction() const { return retired_.size(); }
+
+    // The GPU's timeline: every submission gets the next number, and completed() is the last one finished.
+    uint64_t submit(VkCommandBuffer commands, const SubmitSync& sync = {});
+    uint64_t completed() const;
+    void wait(uint64_t value) const;
+
+    // Frees what the GPU no longer uses. Once per frame (rhi::Frames does it).
+    void collect();
+    void wait_idle();
+
     // The validation layers and tools such as RenderDoc show this name instead of an address.
     void set_name(VkObjectType type, uint64_t handle, std::string_view name) const;
 
@@ -96,7 +131,19 @@ public:
     void set_name(Handle handle, std::string_view name) const;
 
 private:
+    // Something destroyed that the GPU may still be using.
+    struct Retired {
+        VkObjectType type = VK_OBJECT_TYPE_UNKNOWN;
+        uint64_t object = 0;
+        VmaAllocation allocation = VK_NULL_HANDLE;
+        uint64_t after = 0; // timeline value
+    };
+
     Device() = default;
+    Result<void> create_allocator();
+    void retire(Retired retired);
+    void release(const Retired& retired);
+    void release_everything();
     static VKAPI_ATTR VkBool32 VKAPI_CALL on_message(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
                                                      VkDebugUtilsMessageTypeFlagsEXT types,
                                                      const VkDebugUtilsMessengerCallbackDataEXT* data,
@@ -107,6 +154,12 @@ private:
     VkPhysicalDevice physical_device_ = VK_NULL_HANDLE;
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue queue_ = VK_NULL_HANDLE;
+    VmaAllocator allocator_ = VK_NULL_HANDLE;
+    VkSemaphore timeline_ = VK_NULL_HANDLE;
+    uint64_t submitted_ = 0;
+    Pool<Buffer> buffers_;
+    Pool<Image> images_;
+    std::deque<Retired> retired_; // in the order of `after`
     GpuInfo gpu_;
     std::atomic<uint32_t> validation_errors_ = 0;
     uint32_t queue_family_ = 0;

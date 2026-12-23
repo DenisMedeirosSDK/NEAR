@@ -3,6 +3,7 @@
 #include "core/assert.h"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,10 @@ std::string available_drivers() {
 } // namespace
 
 Result<Platform> Platform::create(const PlatformDesc& desc) {
-    if (!desc.video_driver.empty()) {
+    // SDL keeps the hint for the whole process, so an earlier Platform's choice must not leak into this one.
+    if (desc.video_driver.empty()) {
+        SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+    } else {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, desc.video_driver.c_str());
     }
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -96,6 +100,16 @@ void Platform::wait(double timeout_seconds) {
     SDL_WaitEventTimeout(nullptr, static_cast<Sint32>(std::ceil(milliseconds)));
 }
 
+std::vector<std::string> Platform::vulkan_instance_extensions() const {
+    Uint32 count = 0;
+    const char* const* names = SDL_Vulkan_GetInstanceExtensions(&count);
+    std::vector<std::string> extensions;
+    for (Uint32 i = 0; names != nullptr && i < count; ++i) {
+        extensions.emplace_back(names[i]);
+    }
+    return extensions;
+}
+
 Result<Window> Window::create(Platform& platform, const WindowDesc& desc) {
     static_cast<void>(platform); // proves SDL video is running
     if (desc.size.width == 0 || desc.size.height == 0 || desc.size.width > 16384 ||
@@ -109,6 +123,9 @@ Result<Window> Window::create(Platform& platform, const WindowDesc& desc) {
     }
     if (desc.hidden) {
         flags |= SDL_WINDOW_HIDDEN;
+    }
+    if (desc.vulkan) {
+        flags |= SDL_WINDOW_VULKAN;
     }
     SDL_Window* window = SDL_CreateWindow(desc.title.c_str(), static_cast<int>(desc.size.width),
                                           static_cast<int>(desc.size.height), flags);
@@ -149,6 +166,24 @@ bool Window::minimized() const {
 void Window::set_size(Extent size) {
     SDL_SetWindowSize(window_, static_cast<int>(size.width), static_cast<int>(size.height));
     SDL_SyncWindow(window_);
+}
+
+void Window::minimize() {
+    SDL_MinimizeWindow(window_);
+    SDL_SyncWindow(window_);
+}
+
+void Window::restore() {
+    SDL_RestoreWindow(window_);
+    SDL_SyncWindow(window_);
+}
+
+Result<uint64_t> Window::create_vulkan_surface(void* instance) const {
+    VkSurfaceKHR surface = nullptr;
+    if (!SDL_Vulkan_CreateSurface(window_, static_cast<VkInstance>(instance), nullptr, &surface)) {
+        return fail("cannot create a Vulkan surface for the window: {}", SDL_GetError());
+    }
+    return reinterpret_cast<uint64_t>(surface);
 }
 
 void Window::set_title(std::string_view title) {

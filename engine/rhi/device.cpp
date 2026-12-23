@@ -476,6 +476,9 @@ Result<std::unique_ptr<Device>> Device::create(const DeviceDesc& desc) {
     volkLoadDevice(device->device_);
     vkGetDeviceQueue(device->device_, device->queue_family_, 0, &device->queue_);
     device->set_name(VK_OBJECT_TYPE_QUEUE, reinterpret_cast<uint64_t>(device->queue_), "main_queue");
+    if (Result<void> ready = device->create_allocator(); !ready) {
+        return std::unexpected(std::move(ready).error());
+    }
     log::info("rhi", "{} ({}), Vulkan {}, {}{}", device->gpu_.name, device->gpu_.type,
               version_string(device->gpu_.api_version), device->gpu_.driver,
               desc.validation ? ", validation on" : "");
@@ -485,6 +488,7 @@ Result<std::unique_ptr<Device>> Device::create(const DeviceDesc& desc) {
 Device::~Device() {
     if (device_ != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(device_);
+        release_everything();
         vkDestroyDevice(device_, nullptr);
     }
     if (messenger_ != VK_NULL_HANDLE) {

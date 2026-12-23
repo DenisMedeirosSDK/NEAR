@@ -60,6 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--size", default="1280x720", help="window size, WIDTHxHEIGHT (default 1280x720)")
     p.add_argument("--frames", type=int, help="quit after N frames (default: when the window closes)")
     p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
+    p.add_argument("--no-render", action="store_true", help="do not draw; for machines without a GPU")
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300, help="only with --frames")
     p.set_defaults(run=sim.run_game)

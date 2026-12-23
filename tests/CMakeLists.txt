@@ -17,12 +17,14 @@ add_executable(near_tests
     physics/physics_test.cpp
     platform/window_test.cpp
     rhi/device_test.cpp
+    rhi/frames_test.cpp
     sim/events_test.cpp
     sim/replay_test.cpp
     sim/scene_test.cpp
     sim/snapshot_test.cpp
     sim/world_test.cpp
     support/death.cpp
+    support/gpu.cpp
     support/temp_dir.cpp
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

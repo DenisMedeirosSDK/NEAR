@@ -1,5 +1,5 @@
-// The game with a window: what `near run` opens. The simulation runs in fixed ticks paced by real time;
-// nothing is drawn yet (the renderer arrives in phase 2, docs/PLANO.md). Contract (docs/FERRAMENTAL.md,
+// The game with a window: what `near run` opens. The simulation runs in fixed ticks paced by real time.
+// Contract (docs/FERRAMENTAL.md,
 // section 4): errors on stderr, exit code 0 only on success.
 
 #include "core/assert.h"
@@ -11,6 +11,7 @@
 #include "game/sim/tick.h"
 #include "physics/physics.h"
 #include "platform/platform.h"
+#include "render/renderer.h"
 #include "sim/assets.h"
 #include "sim/scene.h"
 #include "sim/world.h"
@@ -25,6 +26,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -39,6 +41,7 @@ struct Options {
     std::optional<uint64_t> threads;
     nr::platform::Extent size{.width = 1280, .height = 720};
     bool hidden = false;
+    bool render = true;
 };
 
 constexpr std::string_view kUsage = R"(usage: near_game [options]
@@ -48,7 +51,8 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --frames N      quit after N frames; for tests (default: when the window closes)
   --threads N     worker threads besides the main one (default: one per hardware thread)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
-  --hidden        do not show the window)";
+  --hidden        do not show the window
+  --no-render     do not draw; for machines without a GPU)";
 
 std::optional<uint64_t> parse_number(std::string_view text) {
     uint64_t value = 0;
@@ -77,6 +81,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string_view arg = args[i];
+        if (arg == "--no-render") {
+            options.render = false;
+            continue;
+        }
         if (arg == "--hidden") {
             options.hidden = true;
             continue;
@@ -148,13 +156,22 @@ int run(const Options& options) {
         nr::platform::Window::create(*platform, {.title = "NEAR - " + options.scene,
                                                  .size = options.size,
                                                  .resizable = true,
-                                                 .hidden = options.hidden});
+                                                 .hidden = options.hidden,
+                                                 .vulkan = options.render});
     if (!report(window)) {
         return 1;
     }
     const nr::platform::Extent pixels = window->pixel_size();
     nr::log::info("game", "window {}x{} pixels, video driver {}", pixels.width, pixels.height,
                   platform->video_driver());
+    std::optional<nr::render::Renderer> renderer;
+    if (options.render) {
+        nr::Result<nr::render::Renderer> created = nr::render::Renderer::create(*platform, *window);
+        if (!report(created)) {
+            return 1;
+        }
+        renderer = std::move(*created);
+    }
 
     nr::FixedStep step;
     nr::Stopwatch frame_clock;
@@ -168,6 +185,9 @@ int run(const Options& options) {
         if (events.resized) {
             const nr::platform::Extent size = window->pixel_size();
             nr::log::info("game", "window resized to {}x{} pixels", size.width, size.height);
+            if (renderer) {
+                renderer->resize(size);
+            }
         }
         ++frames;
         if (window->minimized()) {
@@ -187,7 +207,11 @@ int run(const Options& options) {
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             game::tick(world); // no commands: input by slot arrives in phase 3
         }
-        // No renderer and so no vsync yet: sleep until the next tick is due instead of spinning.
+        if (renderer) {
+            renderer->draw();
+        }
+        // One frame per tick: mailbox presentation does not wait for the display, so without this it would
+        // spin.
         nr::platform::Platform::sleep(step.until_next_tick());
     }
     std::println("{} frames, tick {}{}", frames, world.tick,

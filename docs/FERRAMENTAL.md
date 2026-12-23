@@ -82,7 +82,7 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 
 - **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
 - **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
-- **Testes com janela usam o driver `offscreen` do SDL**, que não precisa de tela: rodam no CI e com a tela bloqueada.
+- **Testes com janela usam o driver `offscreen` do SDL**, que não precisa de tela: rodam no CI e com a tela bloqueada. A exceção é o teste da swapchain (`tests/rhi/frames_test.cpp`): `offscreen` só apresenta por Vulkan com `VK_EXT_headless_surface`, então ele abre uma janela real por um instante e se pula onde não há tela ou GPU.
 - **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
 
 ---
@@ -143,7 +143,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
-| `run [cena] [--frames N] [--size WxH] [--video-driver D]` | Abre o jogo. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N` e `--video-driver offscreen`, roda sem tela, para testes. **Existe** |
+| `run [cena] [--frames N] [--size WxH] [--video-driver D] [--no-render]` | Abre o jogo. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
 | `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
 | `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
@@ -235,7 +235,7 @@ Jobs:
 2. Linux: GCC `dev`, Clang `clang`, Clang `asan` (com UBSan) e Clang `tsan`.
 3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
 4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
-5. Em todos os jobs de teste: `near run` com o driver `offscreen` por 120 frames, para abrir e fechar o jogo sem tela.
+5. Em todos os jobs de teste: `near run` com o driver `offscreen` e `--no-render` por 120 frames, para abrir e fechar o jogo sem tela nem GPU.
 6. A partir da fase 2: compilação dos shaders. A partir da fase 4: cozinha dos assets.
 
 O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam.

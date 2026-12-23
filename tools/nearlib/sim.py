@@ -107,6 +107,8 @@ def run_game(args) -> Result:
         arguments += ["--frames", str(args.frames)]
     if args.video_driver:
         arguments += ["--video-driver", args.video_driver]
+    if args.no_render:
+        arguments.append("--no-render")
     log = new_log("run")
     timeout = args.timeout if args.frames is not None else None
     result = run([str(game_exe(args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 struct SDL_Window;
 
@@ -36,6 +37,8 @@ struct WindowDesc {
     Extent size{.width = 1280, .height = 720};
     bool resizable = true;
     bool hidden = false;
+    // The window will be presented to with Vulkan (rhi::Swapchain).
+    bool vulkan = false;
 };
 
 // What happened since the last poll, summed over every window (there is only one so far).
@@ -67,6 +70,9 @@ public:
     // Returns when an event arrives or after the timeout, without reading the event. For a minimized window.
     static void wait(double timeout_seconds);
 
+    // Vulkan instance extensions this video driver needs to present to its windows. Empty when it cannot.
+    std::vector<std::string> vulkan_instance_extensions() const;
+
 private:
     Platform() = default;
     bool owner_ = false;
@@ -90,6 +96,12 @@ public:
     // poll() already reflect it.
     void set_size(Extent size);
     void set_title(std::string_view title);
+    void minimize();
+    void restore();
+
+    // A VkSurfaceKHR for this window, returned as an integer so that Vulkan's headers stay out of this
+    // module. `instance` is the VkInstance. The caller destroys the surface (vkDestroySurfaceKHR).
+    Result<uint64_t> create_vulkan_surface(void* instance) const;
 
 private:
     explicit Window(SDL_Window* window)
