@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace nr::render {
+namespace nr::assets {
 
 // Laid out as the shaders read it (shaders/scene.slang).
 struct Vertex {
@@ -38,4 +38,4 @@ MeshData make_sphere(float radius, uint32_t segments = 32, uint32_t rings = 16);
 // Along Y; half_height is half the length of the straight part, as in physics::Collider.
 MeshData make_capsule(float radius, float half_height, uint32_t segments = 32, uint32_t rings = 16);
 
-} // namespace nr::render
+} // namespace nr::assets

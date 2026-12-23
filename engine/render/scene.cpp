@@ -98,7 +98,7 @@ Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color
          {Wanted{
               scene->vertices_,
               {.name = "vertices",
-               .size = VkDeviceSize{kMaxVertices} * sizeof(Vertex),
+               .size = VkDeviceSize{kMaxVertices} * sizeof(assets::Vertex),
                .usage = kByAddress | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT}},
           Wanted{scene->indices_,
                  {.name = "indices",
@@ -135,7 +135,7 @@ Scene::~Scene() {
     }
 }
 
-Result<MeshId> Scene::add_mesh(std::string_view name, const MeshData& mesh) {
+Result<MeshId> Scene::add_mesh(std::string_view name, const assets::MeshData& mesh) {
     if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size() % 3 != 0) {
         return fail("the mesh '{}' has {} vertices and {} indices; it needs whole triangles", name,
                     mesh.vertices.size(), mesh.indices.size());
@@ -151,7 +151,7 @@ Result<MeshId> Scene::add_mesh(std::string_view name, const MeshData& mesh) {
             name, mesh.vertices.size(), mesh.indices.size(), vertex_count_, kMaxVertices, index_count_,
             kMaxIndices);
     }
-    if (Result<void> sent = device_.upload(vertices_, VkDeviceSize{vertex_count_} * sizeof(Vertex),
+    if (Result<void> sent = device_.upload(vertices_, VkDeviceSize{vertex_count_} * sizeof(assets::Vertex),
                                            std::as_bytes(std::span(mesh.vertices)));
         !sent) {
         return std::unexpected(std::move(sent).error());
@@ -164,13 +164,13 @@ Result<MeshId> Scene::add_mesh(std::string_view name, const MeshData& mesh) {
     meshes_.push_back({.first_index = index_count_,
                        .index_count = static_cast<uint32_t>(mesh.indices.size()),
                        .first_vertex = static_cast<int32_t>(vertex_count_),
-                       .bounds = bounding_sphere(mesh)});
+                       .bounds = assets::bounding_sphere(mesh)});
     vertex_count_ += static_cast<uint32_t>(mesh.vertices.size());
     index_count_ += static_cast<uint32_t>(mesh.indices.size());
     return MeshId{static_cast<uint32_t>(meshes_.size() - 1)};
 }
 
-Result<TextureId> Scene::add_texture(std::string_view name, const Picture& picture) {
+Result<TextureId> Scene::add_texture(std::string_view name, const assets::Picture& picture) {
     const Result<rhi::ImageHandle> image = device_.create_image(
         {.name = name,
          .extent = {.width = picture.width, .height = picture.height},

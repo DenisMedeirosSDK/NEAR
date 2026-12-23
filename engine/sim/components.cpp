@@ -5,6 +5,9 @@
 namespace nr {
 
 Result<void> nr_validate(const Visual& visual) {
+    if (!visual.model.path.empty() && (visual.shape != VisualShape::Collider || visual.size != Vec3(1.f))) {
+        return fail("a model has its own shape and size: remove \"shape\" and \"size\", or \"model\"");
+    }
     if (!(visual.size.x > 0.f && visual.size.y > 0.f && visual.size.z > 0.f)) {
         return fail("size must be above 0 in every axis, got [{}, {}, {}]", visual.size.x, visual.size.y,
                     visual.size.z);
@@ -33,13 +36,30 @@ Result<void> nr_validate(const Viewpoint& viewpoint) {
 
 namespace nr::data {
 
+json::Value Codec<AssetRef>::write(const AssetRef& asset, const WriteContext& /*context*/) {
+    return json::Value::from_string(asset.path);
+}
+
+Result<void> Codec<AssetRef>::read(const json::Value& json, AssetRef& out, const ReadContext& context) {
+    if (!json.is(json::Type::String)) {
+        return expected(context, json, "an asset path such as \"models/crate.glb\", or \"\" for none");
+    }
+    if (!json.text.empty() && context.references != nullptr) {
+        if (const Result<void> found = context.references->check_asset(json.text); !found) {
+            return error_at(context, json.at, found.error().message);
+        }
+    }
+    out.path = json.text;
+    return {};
+}
+
 json::Value Codec<Entity>::write(Entity entity, const WriteContext& context) {
     if (entity == kNoEntity) {
         return json::Value::null();
     }
     const auto handle = entt::to_integral(entity);
-    if (context.names != nullptr) {
-        if (const std::string_view name = context.names->name_of_handle(handle); !name.empty()) {
+    if (context.references != nullptr) {
+        if (const std::string_view name = context.references->name_of_handle(handle); !name.empty()) {
             return json::Value::from_string(std::string(name));
         }
     }
@@ -55,11 +75,11 @@ Result<void> Codec<Entity>::read(const json::Value& json, Entity& out, const Rea
     if (!json.is(json::Type::String)) {
         return expected(context, json, "an entity name or null");
     }
-    if (context.names == nullptr) {
+    if (context.references == nullptr) {
         return error_at(context, json.at,
                         std::format("entity reference '{}' needs a World to resolve", json.text));
     }
-    const std::optional<uint32_t> handle = context.names->find_handle(json.text);
+    const std::optional<uint32_t> handle = context.references->find_handle(json.text);
     if (!handle) {
         return error_at(context, json.at, std::format("no entity named '{}'", json.text));
     }

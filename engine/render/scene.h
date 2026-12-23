@@ -2,9 +2,9 @@
 
 // Internal to engine/render: what is loaded on the GPU, and how a Frame is drawn with it.
 
+#include "assets/mesh.h"
+#include "assets/picture.h"
 #include "render/frame.h"
-#include "render/mesh.h"
-#include "render/picture.h"
 #include "rhi/device.h"
 #include "rhi/frames.h"
 
@@ -25,8 +25,8 @@ public:
     Scene& operator=(const Scene&) = delete;
     ~Scene();
 
-    Result<MeshId> add_mesh(std::string_view name, const MeshData& mesh);
-    Result<TextureId> add_texture(std::string_view name, const Picture& picture);
+    Result<MeshId> add_mesh(std::string_view name, const assets::MeshData& mesh);
+    Result<TextureId> add_texture(std::string_view name, const assets::Picture& picture);
     Result<MaterialId> add_material(const Material& material);
 
     // Writes the frame's data to the copy that belongs to `slot` (Frames::slot), and decides what each view
@@ -41,7 +41,7 @@ private:
         uint32_t first_index = 0;
         uint32_t index_count = 0;
         int32_t first_vertex = 0;
-        Sphere bounds;
+        assets::Sphere bounds;
     };
 
     struct ViewDraw {
@@ -74,7 +74,7 @@ private:
     VkBuffer frame_buffer_ = VK_NULL_HANDLE;
     VkDeviceAddress instances_ = 0;
     // Reused between frames.
-    std::vector<Sphere> bounds_;
+    std::vector<assets::Sphere> bounds_;
     std::vector<uint32_t> visible_per_mesh_;
 };
 

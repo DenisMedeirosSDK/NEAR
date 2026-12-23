@@ -1,5 +1,5 @@
+#include "assets/picture.h"
 #include "core/file.h"
-#include "render/picture.h"
 #include "support/temp_dir.h"
 
 #include <doctest/doctest.h>
@@ -7,7 +7,7 @@
 #include <ostream>
 #include <string>
 
-using namespace nr::render;
+using namespace nr::assets;
 
 namespace {
 

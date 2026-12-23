@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/picture.h"
+#include "assets/picture.h"
 
 #include <string_view>
 
@@ -9,4 +9,4 @@
 //
 // NEAR_UPDATE_IMAGES=1 writes the references instead. Look at them before committing, and explain in the
 // commit why they changed.
-void check_reference(std::string_view name, const nr::render::Picture& picture, std::string_view gpu);
+void check_reference(std::string_view name, const nr::assets::Picture& picture, std::string_view gpu);

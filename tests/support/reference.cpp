@@ -33,12 +33,12 @@ bool updating() {
 
 } // namespace
 
-void check_reference(std::string_view name, const nr::render::Picture& picture, std::string_view gpu) {
+void check_reference(std::string_view name, const nr::assets::Picture& picture, std::string_view gpu) {
     const std::filesystem::path root = nr::path_from_utf8(NEAR_SOURCE_DIR);
     const std::string file = std::string(name) + ".png";
     const std::filesystem::path folder = root / "tests" / "images" / folder_name(gpu);
     if (updating()) {
-        REQUIRE(nr::render::write_png(folder / file, picture));
+        REQUIRE(nr::assets::write_png(folder / file, picture));
         MESSAGE("wrote " << nr::path_to_utf8(folder / file));
         return;
     }
@@ -46,15 +46,15 @@ void check_reference(std::string_view name, const nr::render::Picture& picture, 
         MESSAGE("skipped, no reference images for this GPU: " << nr::path_to_utf8(folder));
         return;
     }
-    const nr::Result<nr::render::Picture> expected = nr::render::read_png(folder / file);
+    const nr::Result<nr::assets::Picture> expected = nr::assets::read_png(folder / file);
     REQUIRE_MESSAGE(expected, (expected ? "" : expected.error().to_string()));
-    const nr::render::Comparison comparison = nr::render::compare(picture, *expected);
+    const nr::assets::Comparison comparison = nr::assets::compare(picture, *expected);
     if (!comparison.same) {
         const std::filesystem::path out = root / ".near" / "out" / "images";
-        CHECK(nr::render::write_png(out / file, picture));
+        CHECK(nr::assets::write_png(out / file, picture));
         if (comparison.difference.width > 0) {
             CHECK(
-                nr::render::write_png(out / (std::string(name) + "_difference.png"), comparison.difference));
+                nr::assets::write_png(out / (std::string(name) + "_difference.png"), comparison.difference));
         }
         FAIL_CHECK(name << ": " << comparison.report << "; see .near/out/images/" << file);
     }

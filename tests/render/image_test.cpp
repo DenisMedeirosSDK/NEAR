@@ -1,15 +1,18 @@
 // Whole pictures against references, one set per GPU (support/reference.h).
 
+#include "assets/model.h"
 #include "render/renderer.h"
 #include "support/gpu.h"
 #include "support/reference.h"
 
 #include <doctest/doctest.h>
 
+#include <filesystem>
 #include <optional>
 #include <ostream>
 
 using namespace nr;
+using namespace nr::assets;
 using namespace nr::render;
 
 namespace {
@@ -74,4 +77,23 @@ TEST_CASE("image: primitives with one and two views") {
     frame.views = {{.camera = front, .rect = halves[0]}, {.camera = side, .rect = halves[1], .slot = 1}};
     check_reference("primitives_2_views", must(renderer->capture(frame, {.width = 320, .height = 180})),
                     renderer->gpu());
+}
+
+TEST_CASE("image: glTF models with the right orientation, scale and texture") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const std::filesystem::path models = std::filesystem::path(NEAR_SOURCE_DIR) / "assets/models";
+    Frame frame;
+    const auto add = [&](const char* name, const Vec3& position) {
+        const Model model = must(read_gltf(models / name));
+        for (const Part& part : must(renderer->add_model(name, model))) {
+            frame.instances.push_back(place(part.mesh, part.material, position));
+        }
+    };
+    add("axes.glb", {0.f, 0.f, 0.f});
+    add("crate.glb", {2.f, 0.5f, 0.f});
+    frame.views = {{.camera = look_from({4.f, 3.f, 5.f}, {0.8f, 0.7f, 0.5f})}};
+    check_reference("models", must(renderer->capture(frame, {.width = 320, .height = 180})), renderer->gpu());
 }

@@ -1,4 +1,4 @@
-#include "render/mesh.h"
+#include "assets/mesh.h"
 
 #include "core/assert.h"
 
@@ -6,7 +6,7 @@
 #include <array>
 #include <cmath>
 
-namespace nr::render {
+namespace nr::assets {
 
 Sphere bounding_sphere(const MeshData& mesh) {
     if (mesh.vertices.empty()) {
@@ -99,4 +99,4 @@ MeshData make_capsule(float radius, float half_height, uint32_t segments, uint32
     return mesh;
 }
 
-} // namespace nr::render
+} // namespace nr::assets

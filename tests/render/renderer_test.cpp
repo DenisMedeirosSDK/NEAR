@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+using namespace nr::assets;
 using namespace nr::render;
 
 TEST_CASE("render: a frame without views is the background, at any size") {

@@ -50,7 +50,7 @@ struct Options {
 
 constexpr std::string_view kUsage = R"(usage: near_game [options]
   --scene FILE    scene to load (default assets/scenes/sandbox.json)
-  --assets DIR    folder that prefab paths are relative to (default assets)
+  --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
   --size WxH      window size (default 1280x720)
   --frames N      quit after N frames; for tests (default: when the window closes)
   --fps N         frames per second at most (default: the display's refresh rate)
@@ -190,12 +190,16 @@ int run(const Options& options) {
         }
         renderer = std::move(*created);
     }
-    game::Extractor extractor([&](std::string_view name, const nr::render::MeshData& mesh) {
-        return renderer->add_mesh(name, mesh);
-    });
+    game::Extractor extractor(
+        [&](std::string_view name, const nr::assets::Model& model) {
+            return renderer->add_model(name, model);
+        },
+        assets.root());
     nr::render::Frame frame;
     if (renderer) {
-        extractor.capture(world);
+        if (!report(extractor.capture(world))) {
+            return 1;
+        }
         const nr::Result<nr::render::Camera> camera = extractor.camera();
         if (!report(camera)) {
             return 1;
@@ -238,8 +242,8 @@ int run(const Options& options) {
         }
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             game::tick(world); // no commands: input by slot arrives in phase 3
-            if (renderer) {
-                extractor.capture(world);
+            if (renderer && !report(extractor.capture(world))) {
+                return 1;
             }
         }
         if (!renderer) {

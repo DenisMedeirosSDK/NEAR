@@ -6,10 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
-namespace nr::render {
+namespace nr::assets {
 
 // An image in main memory: rows from the top, 8-bit sRGB color with alpha.
 struct Picture {
@@ -25,6 +27,8 @@ struct Picture {
 
 Result<void> write_png(const std::filesystem::path& path, const Picture& picture);
 Result<Picture> read_png(const std::filesystem::path& path);
+// PNG or JPEG, from the bytes of the file; `name` is for the error.
+Result<Picture> decode_picture(std::span<const std::byte> file, std::string_view name);
 
 // How much two pictures may differ and still count as the same. Drivers round differently; people do not see
 // it.
@@ -42,4 +46,4 @@ struct Comparison {
 
 Comparison compare(const Picture& actual, const Picture& expected, Tolerance tolerance = {});
 
-} // namespace nr::render
+} // namespace nr::assets

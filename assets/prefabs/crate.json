@@ -5,7 +5,7 @@
     "rigid_body": {},
     "collider": {},
     "visual": {
-      "color": [0.72, 0.48, 0.27]
+      "model": "models/crate.glb"
     }
   }
 }

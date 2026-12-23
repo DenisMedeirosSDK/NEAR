@@ -3,15 +3,17 @@
 // Draws frames, to a window or to a picture. Both go through the same images and passes, so `near shot` shows
 // what the player sees. Vulkan stays inside the module: callers only see this class.
 
+#include "assets/mesh.h"
+#include "assets/model.h"
+#include "assets/picture.h"
 #include "core/error.h"
 #include "platform/platform.h"
 #include "render/frame.h"
-#include "render/mesh.h"
-#include "render/picture.h"
 
 #include <filesystem>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 namespace nr::render {
 
@@ -36,10 +38,12 @@ public:
     std::string_view gpu() const;
 
     // While loading. The ids are valid as long as the renderer lives.
-    Result<MeshId> add_mesh(std::string_view name, const MeshData& mesh);
+    Result<MeshId> add_mesh(std::string_view name, const assets::MeshData& mesh);
     // sRGB color; the smaller mips are made here.
-    Result<TextureId> add_texture(std::string_view name, const Picture& picture);
+    Result<TextureId> add_texture(std::string_view name, const assets::Picture& picture);
     Result<MaterialId> add_material(const Material& material);
+    // Its meshes, pictures and materials.
+    Result<std::vector<Part>> add_model(std::string_view name, const assets::Model& model);
 
     // The window's size in pixels changed.
     void resize(platform::Extent size);
@@ -48,7 +52,7 @@ public:
     Result<bool> draw(const Frame& frame);
 
     // Draws to a picture and waits for it.
-    Result<Picture> capture(const Frame& frame, platform::Extent size);
+    Result<assets::Picture> capture(const Frame& frame, platform::Extent size);
 
 private:
     struct Impl;

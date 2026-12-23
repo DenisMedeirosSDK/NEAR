@@ -8,6 +8,7 @@
 #include "rhi/swapchain.h"
 
 #include <cstring>
+#include <format>
 #include <optional>
 #include <utility>
 
@@ -165,16 +166,54 @@ std::string_view Renderer::gpu() const {
     return impl_->device->gpu().name;
 }
 
-Result<MeshId> Renderer::add_mesh(std::string_view name, const MeshData& mesh) {
+Result<MeshId> Renderer::add_mesh(std::string_view name, const assets::MeshData& mesh) {
     return impl_->scene->add_mesh(name, mesh);
 }
 
-Result<TextureId> Renderer::add_texture(std::string_view name, const Picture& picture) {
+Result<TextureId> Renderer::add_texture(std::string_view name, const assets::Picture& picture) {
     return impl_->scene->add_texture(name, picture);
 }
 
 Result<MaterialId> Renderer::add_material(const Material& material) {
     return impl_->scene->add_material(material);
+}
+
+Result<std::vector<Part>> Renderer::add_model(std::string_view name, const assets::Model& model) {
+    std::vector<TextureId> textures;
+    textures.reserve(model.pictures.size());
+    for (const assets::Picture& picture : model.pictures) {
+        const Result<TextureId> texture =
+            add_texture(std::format("{} picture {}", name, textures.size()), picture);
+        if (!texture) {
+            return std::unexpected(texture.error());
+        }
+        textures.push_back(*texture);
+    }
+    std::vector<MaterialId> materials;
+    materials.reserve(model.materials.size());
+    for (const assets::ModelMaterial& source : model.materials) {
+        Material material{.base_color = source.base_color, .base_texture = {}};
+        if (source.picture != assets::kNone) {
+            material.base_texture = textures[source.picture];
+        }
+        const Result<MaterialId> id = add_material(material);
+        if (!id) {
+            return std::unexpected(id.error());
+        }
+        materials.push_back(*id);
+    }
+    std::vector<Part> parts;
+    parts.reserve(model.parts.size());
+    for (const assets::ModelPart& source : model.parts) {
+        const Result<MeshId> mesh = add_mesh(name, source.mesh);
+        if (!mesh) {
+            return std::unexpected(mesh.error());
+        }
+        parts.push_back(
+            {.mesh = *mesh,
+             .material = source.material != assets::kNone ? materials[source.material] : MaterialId{}});
+    }
+    return parts;
 }
 
 void Renderer::resize(platform::Extent size) {
@@ -216,12 +255,12 @@ Result<bool> Renderer::draw(const Frame& frame) {
     return true;
 }
 
-Result<Picture> Renderer::capture(const Frame& frame, platform::Extent size) {
+Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent size) {
     const VkExtent2D extent{.width = size.width, .height = size.height};
     if (Result<void> sized = impl_->size_targets(extent); !sized) {
         return std::unexpected(std::move(sized).error());
     }
-    Picture picture{.width = size.width, .height = size.height, .rgba = {}};
+    assets::Picture picture{.width = size.width, .height = size.height, .rgba = {}};
     picture.rgba.resize(static_cast<size_t>(size.width) * size.height * 4);
     rhi::Device& device = *impl_->device;
     const Result<rhi::BufferHandle> readback =

@@ -1,11 +1,12 @@
+#include "assets/mesh.h"
 #include "render/frame.h"
-#include "render/mesh.h"
 
 #include <doctest/doctest.h>
 
 #include <ostream>
 
 using namespace nr;
+using namespace nr::assets;
 using namespace nr::render;
 
 namespace {

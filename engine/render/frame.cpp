@@ -46,13 +46,13 @@ Frustum::Frustum(const Mat4& world_to_clip) {
     }
 }
 
-bool Frustum::touches(const Sphere& sphere) const {
+bool Frustum::touches(const assets::Sphere& sphere) const {
     return std::ranges::all_of(planes, [&](const Vec4& plane) {
         return glm::dot(Vec3(plane), sphere.center) + plane.w >= -sphere.radius;
     });
 }
 
-Sphere transformed(const Sphere& sphere, const Mat4& transform) {
+assets::Sphere transformed(const assets::Sphere& sphere, const Mat4& transform) {
     const float scale = std::max(
         {glm::length(Vec3(transform[0])), glm::length(Vec3(transform[1])), glm::length(Vec3(transform[2]))});
     return {.center = Vec3(transform * Vec4(sphere.center, 1.f)), .radius = sphere.radius * scale};

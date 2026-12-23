@@ -6,9 +6,13 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <filesystem>
+#include <format>
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace nr;
@@ -39,21 +43,27 @@ constexpr std::string_view kScene = R"({
 struct Fixture {
     World world{game::make_schema()};
     std::vector<std::string> loaded;
-    game::Extractor extractor{[this](std::string_view name, const render::MeshData& mesh) {
-        CHECK_FALSE(mesh.indices.empty());
-        loaded.emplace_back(name);
-        return Result<render::MeshId>(render::MeshId{static_cast<uint32_t>(loaded.size() - 1)});
-    }};
+    uint32_t next_mesh = 0;
+    game::Extractor extractor{[this](std::string_view name, const assets::Model& model) {
+                                  loaded.emplace_back(name);
+                                  std::vector<render::Part> parts;
+                                  for (const assets::ModelPart& part : model.parts) {
+                                      CHECK_FALSE(part.mesh.indices.empty());
+                                      parts.push_back({.mesh = {next_mesh++}, .material = {part.material}});
+                                  }
+                                  return Result<std::vector<render::Part>>(std::move(parts));
+                              },
+                              std::filesystem::path(NEAR_SOURCE_DIR) / "assets"};
     render::Frame frame;
 
     Fixture() {
         REQUIRE(load_scene_text(world, kScene, "test.json"));
-        extractor.capture(world);
+        REQUIRE(extractor.capture(world));
     }
 
     void tick() {
         game::tick(world);
-        extractor.capture(world);
+        REQUIRE(extractor.capture(world));
     }
 
     // Where the red box is drawn.
@@ -105,7 +115,7 @@ TEST_CASE("extract: what was destroyed is gone, and a reused entity does not sli
     const Entity entity = f.world.create("late"); // takes the freed index
     f.world.registry.emplace<Transform>(entity, Transform{.position = {100.f, 0.f, 0.f}});
     f.world.registry.emplace<Visual>(entity, Visual{.color = {0.f, 0.f, 1.f}});
-    f.extractor.capture(f.world);
+    REQUIRE(f.extractor.capture(f.world));
     f.extractor.extract(0.5f, f.frame);
     REQUIRE(f.frame.instances.size() == 3);
     bool found = false;
@@ -154,10 +164,44 @@ TEST_CASE("extract: cameras by name, the default one, and behind a player") {
     CHECK_FALSE(f.extractor.follow(0, 1.f));
 }
 
+TEST_CASE("extract: a model is loaded once and drawn part by part") {
+    Fixture f;
+    const auto add = [&](const char* name, const char* model, float x) {
+        const Entity entity = f.world.create(name);
+        f.world.registry.emplace<Transform>(entity, Transform{.position = {x, 0.f, 0.f}});
+        f.world.registry.emplace<Visual>(entity, Visual{.model = {model}});
+    };
+    f.extractor.extract(1.f, f.frame);
+    const size_t before = f.frame.instances.size();
+    add("one", "models/axes.glb", 50.f);
+    // Of 4 parts each.
+    add("two", "models/axes.glb", 60.f);
+    f.tick();
+    f.tick(); // "brief" is gone
+    f.extractor.extract(1.f, f.frame);
+    CHECK(f.frame.instances.size() == before - 1 + 8);
+    CHECK(std::ranges::count(f.loaded, "models/axes.glb") == 1);
+
+    add("broken", "models/none.glb", 0.f);
+    const Result<void> missing = f.extractor.capture(f.world);
+    REQUIRE_FALSE(missing);
+    CHECK(missing.error().to_string().find("drawing entity 'broken'") != std::string::npos);
+}
+
 TEST_CASE("extract: visuals and viewpoints are validated") {
-    World world{game::make_schema()};
-    const Result<void> color = load_scene_text(
-        world, R"({"version": 1, "entities": {"a": {"visual": {"color": [2, 0, 0]}}}})", "test.json");
-    REQUIRE_FALSE(color);
-    CHECK(color.error().to_string().find("color goes from 0 to 1") != std::string::npos);
+    Assets assets(std::filesystem::path(NEAR_SOURCE_DIR) / "assets");
+    const auto error = [&](std::string_view visual) {
+        World world{game::make_schema()};
+        world.assets = &assets;
+        const Result<void> loaded = load_scene_text(
+            world, std::format(R"({{"version": 1, "entities": {{"a": {{"visual": {}}}}}}})", visual),
+            "test.json");
+        return loaded ? std::string("no error") : loaded.error().to_string();
+    };
+    CHECK(error(R"({"color": [2, 0, 0]})").find("color goes from 0 to 1") != std::string::npos);
+    CHECK(error(R"({"model": "models/crate.glb"})") == "no error");
+    CHECK(error(R"({"model": "models/none.glb"})")
+              .starts_with("test.json:1:55: asset 'models/none.glb' not found"));
+    CHECK(error(R"({"model": "models/crate.glb", "shape": "box"})").find("its own shape") !=
+          std::string::npos);
 }

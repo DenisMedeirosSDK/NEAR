@@ -1,6 +1,7 @@
 // One picture of a scene, without a window: what `near shot` runs. Contract (docs/FERRAMENTAL.md, section 4):
 // summary on stdout, errors on stderr, exit code 0 only on success.
 
+#include "assets/picture.h"
 #include "core/assert.h"
 #include "core/file.h"
 #include "core/jobs.h"
@@ -9,7 +10,6 @@
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
-#include "render/picture.h"
 #include "render/renderer.h"
 #include "sim/assets.h"
 #include "sim/scene.h"
@@ -51,7 +51,7 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
                   scene's first viewpoint)
   --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera
   --size WxH      picture size (default 1280x720)
-  --assets DIR    folder that prefab paths are relative to (default assets)
+  --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
 
 template <class T>
@@ -196,10 +196,14 @@ int run(const Options& options) {
     if (!report(renderer)) {
         return 1;
     }
-    game::Extractor extractor([&](std::string_view name, const nr::render::MeshData& mesh) {
-        return renderer->add_mesh(name, mesh);
-    });
-    extractor.capture(world);
+    game::Extractor extractor(
+        [&](std::string_view name, const nr::assets::Model& model) {
+            return renderer->add_model(name, model);
+        },
+        assets.root());
+    if (!report(extractor.capture(world))) {
+        return 1;
+    }
     nr::Result<std::vector<nr::render::View>> views = choose_views(options, extractor);
     if (!report(views)) {
         return 1;
@@ -207,8 +211,8 @@ int run(const Options& options) {
     nr::render::Frame frame;
     frame.views = std::move(*views);
     extractor.extract(1.f, frame);
-    const nr::Result<nr::render::Picture> picture = renderer->capture(frame, options.size);
-    if (!report(picture) || !report(nr::render::write_png(nr::path_from_utf8(options.output), *picture))) {
+    const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, options.size);
+    if (!report(picture) || !report(nr::assets::write_png(nr::path_from_utf8(options.output), *picture))) {
         return 1;
     }
     std::println("tick {}, {}x{}, {}", world.tick, picture->width, picture->height, renderer->gpu());

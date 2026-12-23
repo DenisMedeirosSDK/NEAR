@@ -128,12 +128,14 @@ Result<std::string> format_scene(const Schema& schema, Assets& assets, std::stri
     return json::write(save_scene(world));
 }
 
-Result<std::string> format_prefab(const Schema& schema, std::string_view text, std::string_view source) {
+Result<std::string> format_prefab(const Schema& schema, Assets& assets, std::string_view text,
+                                  std::string_view source) {
     Result<json::Value> file = json::parse(text, source);
     if (!file) {
         return std::unexpected(std::move(file).error());
     }
     World world(schema);
+    world.assets = &assets;
     const data::ReadContext context{source, &world};
     if (Result<void> header = check_header(*file, "prefab", "components", context); !header) {
         return std::unexpected(std::move(header).error());

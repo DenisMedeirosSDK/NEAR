@@ -1,8 +1,8 @@
 #include "game/present/extract.h"
 
-#include "core/log.h"
+#include "core/file.h"
+#include "core/hash.h"
 #include "game/sim/components.h"
-#include "physics/components.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,86 +38,129 @@ nr::Transform interpolate(const nr::Transform& from, const nr::Transform& to, fl
             .scale = glm::mix(from.scale, to.scale, alpha)};
 }
 
-nr::render::MeshId Extractor::load(std::string_view name, const nr::render::MeshData& mesh) const {
-    const nr::Result<nr::render::MeshId> id = load_mesh_(name, mesh);
-    if (!id) {
-        nr::log::error("present", "{}", id.error().to_string());
-        return {};
+nr::Result<uint32_t> Extractor::load(std::string_view name, const nr::assets::Model& model) {
+    nr::Result<std::vector<nr::render::Part>> parts = load_model_(name, model);
+    if (!parts) {
+        return std::unexpected(std::move(parts).error());
     }
-    return *id;
+    models_.push_back(std::move(*parts));
+    return static_cast<uint32_t>(models_.size() - 1);
 }
 
-nr::render::MeshId Extractor::box() {
-    if (box_.index == nr::render::MeshId{}.index) {
-        box_ = load("box", nr::render::make_box(nr::Vec3(0.5f)));
+nr::Result<uint32_t> Extractor::load_shape(std::string_view name, nr::assets::MeshData mesh) {
+    nr::assets::Model model;
+    model.parts.push_back({.mesh = std::move(mesh)});
+    return load(name, model);
+}
+
+nr::Result<uint32_t> Extractor::box() {
+    if (box_ == kNoModel) {
+        const nr::Result<uint32_t> loaded = load_shape("box", nr::assets::make_box(nr::Vec3(0.5f)));
+        if (!loaded) {
+            return loaded;
+        }
+        box_ = *loaded;
     }
     return box_;
 }
 
-nr::render::MeshId Extractor::sphere() {
-    if (sphere_.index == nr::render::MeshId{}.index) {
-        sphere_ = load("sphere", nr::render::make_sphere(0.5f));
+nr::Result<uint32_t> Extractor::sphere() {
+    if (sphere_ == kNoModel) {
+        const nr::Result<uint32_t> loaded = load_shape("sphere", nr::assets::make_sphere(0.5f));
+        if (!loaded) {
+            return loaded;
+        }
+        sphere_ = *loaded;
     }
     return sphere_;
 }
 
-nr::render::MeshId Extractor::capsule(float radius, float half_height) {
+nr::Result<uint32_t> Extractor::capsule(float radius, float half_height) {
     for (const Capsule& known : capsules_) {
         if (known.radius == radius && known.half_height == half_height) {
-            return known.mesh;
+            return known.model;
         }
     }
-    const nr::render::MeshId mesh = load(std::format("capsule {}x{}", radius, half_height),
-                                         nr::render::make_capsule(radius, half_height));
-    capsules_.push_back({.radius = radius, .half_height = half_height, .mesh = mesh});
-    return mesh;
-}
-
-void Extractor::add_capsule(Drawn& drawn, float radius, float half_height) {
-    if (half_height > 0.f) {
-        drawn.mesh = capsule(radius, half_height);
-    } else {
-        drawn.mesh = sphere();
-        drawn.size = nr::Vec3(2.f * radius);
+    const nr::Result<uint32_t> loaded = load_shape(std::format("capsule {}x{}", radius, half_height),
+                                                   nr::assets::make_capsule(radius, half_height));
+    if (loaded) {
+        capsules_.push_back({.radius = radius, .half_height = half_height, .model = *loaded});
     }
+    return loaded;
 }
 
-void Extractor::capture(const nr::World& world) {
+nr::Result<uint32_t> Extractor::file(const nr::AssetRef& asset) {
+    const uint64_t key = nr::hash_string(asset.path);
+    if (const auto known = files_.find(key); known != files_.end()) {
+        return known->second;
+    }
+    const nr::Result<nr::assets::Model> model =
+        nr::assets::read_gltf(assets_ / nr::path_from_utf8(asset.path));
+    if (!model) {
+        return std::unexpected(model.error());
+    }
+    const nr::Result<uint32_t> loaded = load(asset.path, *model);
+    if (loaded) {
+        files_.emplace(key, *loaded);
+    }
+    return loaded;
+}
+
+nr::Result<void> Extractor::choose_capsule(Drawn& drawn, float radius, float half_height) {
+    const bool straight = half_height > 0.f;
+    drawn.size = nr::Vec3(straight ? 1.f : 2.f * radius);
+    const nr::Result<uint32_t> model = straight ? capsule(radius, half_height) : sphere();
+    if (!model) {
+        return std::unexpected(model.error());
+    }
+    drawn.model = *model;
+    return {};
+}
+
+nr::Result<void> Extractor::choose(Drawn& drawn, const nr::Visual& visual,
+                                   const nr::physics::Collider* collider) {
+    nr::Result<uint32_t> model = kNoModel;
+    if (!visual.model.path.empty()) {
+        drawn.size = nr::Vec3(1.f);
+        model = file(visual.model);
+    } else if (visual.shape == nr::VisualShape::Collider && collider != nullptr) {
+        switch (collider->shape) {
+        case nr::physics::Shape::Box:
+            drawn.size = collider->half_extents * 2.f;
+            model = box();
+            break;
+        case nr::physics::Shape::Sphere:
+            drawn.size = nr::Vec3(collider->radius * 2.f);
+            model = sphere();
+            break;
+        case nr::physics::Shape::Capsule:
+            return choose_capsule(drawn, collider->radius, collider->half_height);
+        }
+    } else if (visual.shape == nr::VisualShape::Capsule) {
+        return choose_capsule(drawn, visual.size.x * 0.5f, (visual.size.y - visual.size.x) * 0.5f);
+    } else {
+        drawn.size = visual.size;
+        model = visual.shape == nr::VisualShape::Sphere ? sphere() : box();
+    }
+    if (!model) {
+        return std::unexpected(model.error());
+    }
+    drawn.model = *model;
+    return {};
+}
+
+nr::Result<void> Extractor::capture(const nr::World& world) {
     std::swap(previous_, current_);
     current_.drawn.clear();
     current_.players.clear();
     for (const auto [entity, visual, transform] : world.registry.view<nr::Visual, nr::Transform>().each()) {
-        Drawn drawn{
-            .entity = entity, .transform = transform, .size = visual.size, .tint = linear(visual.color)};
-        const auto* collider = visual.shape == nr::VisualShape::Collider
-                                   ? world.registry.try_get<nr::physics::Collider>(entity)
-                                   : nullptr;
-        if (collider != nullptr) {
-            switch (collider->shape) {
-            case nr::physics::Shape::Box:
-                drawn.mesh = box();
-                drawn.size = collider->half_extents * 2.f;
-                break;
-            case nr::physics::Shape::Sphere:
-                drawn.mesh = sphere();
-                drawn.size = nr::Vec3(collider->radius * 2.f);
-                break;
-            case nr::physics::Shape::Capsule:
-                drawn.size = nr::Vec3(1.f);
-                add_capsule(drawn, collider->radius, collider->half_height);
-                break;
-            }
-        } else if (visual.shape == nr::VisualShape::Sphere) {
-            drawn.mesh = sphere();
-        } else if (visual.shape == nr::VisualShape::Capsule) {
-            drawn.size = nr::Vec3(1.f);
-            add_capsule(drawn, visual.size.x * 0.5f, (visual.size.y - visual.size.x) * 0.5f);
-        } else {
-            drawn.mesh = box();
+        Drawn drawn{.entity = entity, .transform = transform, .tint = linear(visual.color)};
+        const auto* collider = world.registry.try_get<nr::physics::Collider>(entity);
+        if (nr::Result<void> chosen = choose(drawn, visual, collider); !chosen) {
+            return std::unexpected(
+                std::move(chosen).error().with(std::format("drawing entity '{}'", world.name_of(entity))));
         }
-        if (drawn.mesh.index != nr::render::MeshId{}.index) {
-            current_.drawn.push_back(drawn);
-        }
+        current_.drawn.push_back(drawn);
     }
     for (const auto [entity, player, transform] :
          world.registry.view<PlayerControlled, nr::Transform>().each()) {
@@ -141,6 +184,7 @@ void Extractor::capture(const nr::World& world) {
         }
         before_[index] = static_cast<uint32_t>(i);
     }
+    return {};
 }
 
 void Extractor::extract(float alpha, nr::render::Frame& frame) const {
@@ -152,8 +196,11 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
         const bool existed = at != kNowhere && previous_.drawn[at].entity == now.entity;
         const nr::Transform transform =
             existed ? interpolate(previous_.drawn[at].transform, now.transform, alpha) : now.transform;
-        frame.instances.push_back(
-            {.transform = matrix(transform, now.size), .tint = now.tint, .mesh = now.mesh, .material = {}});
+        const nr::Mat4 to_world = matrix(transform, now.size);
+        for (const nr::render::Part& part : models_[now.model]) {
+            frame.instances.push_back(
+                {.transform = to_world, .tint = now.tint, .mesh = part.mesh, .material = part.material});
+        }
     }
 }
 

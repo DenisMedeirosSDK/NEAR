@@ -3,8 +3,8 @@
 // What to draw in one frame, as plain data: the renderer never sees the World (docs/ARQUITETURA.md, section
 // 8).
 
+#include "assets/mesh.h"
 #include "core/math.h"
-#include "render/mesh.h"
 
 #include <array>
 #include <cstdint>
@@ -28,6 +28,12 @@ struct MaterialId {
 struct Material {
     Vec4 base_color{1.f}; // linear; multiplies the texture
     TextureId base_texture;
+};
+
+// What a loaded model is drawn with: one instance for each part, at the same place.
+struct Part {
+    MeshId mesh;
+    MaterialId material;
 };
 
 struct Instance {
@@ -84,10 +90,10 @@ struct Frustum {
     explicit Frustum(const Mat4& world_to_clip);
 
     // False only when nothing of the sphere is inside.
-    bool touches(const Sphere& sphere) const;
+    bool touches(const assets::Sphere& sphere) const;
 };
 
 // The sphere after a transform with any scale.
-Sphere transformed(const Sphere& sphere, const Mat4& transform);
+assets::Sphere transformed(const assets::Sphere& sphere, const Mat4& transform);
 
 } // namespace nr::render

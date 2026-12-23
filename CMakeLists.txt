@@ -12,6 +12,7 @@ enable_testing()
 
 add_subdirectory(engine/core)
 add_subdirectory(engine/data)
+add_subdirectory(engine/assets)
 add_subdirectory(engine/sim)
 add_subdirectory(engine/physics)
 add_subdirectory(engine/platform)

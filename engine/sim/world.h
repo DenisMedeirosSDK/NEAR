@@ -58,7 +58,7 @@ struct Schema {
     EventTable events;
 };
 
-class World final : public data::EntityNames {
+class World final : public data::References {
 public:
     explicit World(Schema schema, uint64_t seed = 1);
     ~World() = default;
@@ -91,6 +91,7 @@ public:
 
     std::string_view name_of_handle(uint32_t handle) const override;
     std::optional<uint32_t> find_handle(std::string_view name) const override;
+    Result<void> check_asset(std::string_view path) const override;
 
     // Starts a tick: advances the counter, installs the commands (slots without one get a neutral command)
     // and empties the event queues.

@@ -1,4 +1,4 @@
-#include "render/picture.h"
+#include "assets/picture.h"
 
 #include "core/file.h"
 
@@ -14,7 +14,7 @@
 #define STBI_WRITE_NO_STDIO
 #include <stb_image_write.h>
 
-namespace nr::render {
+namespace nr::assets {
 
 Result<void> write_png(const std::filesystem::path& path, const Picture& picture) {
     std::vector<std::byte> file;
@@ -36,18 +36,22 @@ Result<Picture> read_png(const std::filesystem::path& path) {
     if (!file) {
         return std::unexpected(file.error());
     }
+    return decode_picture(*file, path_to_utf8(path));
+}
+
+Result<Picture> decode_picture(std::span<const std::byte> file, std::string_view name) {
     int width = 0;
     int height = 0;
     int channels = 0;
     const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
-        stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file->data()), static_cast<int>(file->size()),
+        stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file.data()), static_cast<int>(file.size()),
                               &width, &height, &channels, 4),
         &stbi_image_free);
     if (!pixels) {
-        return fail(
-            "{} is not a readable PNG ({}); if it starts with 'version https://git-lfs', run: git lfs "
-            "pull",
-            path_to_utf8(path), stbi_failure_reason());
+        return fail("{} is not a readable PNG or JPEG ({}); if it starts with 'version https://git-lfs', "
+                    "run: git lfs "
+                    "pull",
+                    name, stbi_failure_reason());
     }
     Picture picture{
         .width = static_cast<uint32_t>(width), .height = static_cast<uint32_t>(height), .rgba = {}};
@@ -102,4 +106,4 @@ Comparison compare(const Picture& actual, const Picture& expected, Tolerance tol
     return result;
 }
 
-} // namespace nr::render
+} // namespace nr::assets

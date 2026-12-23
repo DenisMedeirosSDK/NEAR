@@ -70,7 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("scene", help="path, or name under assets/scenes/")
     p.add_argument("-o", "--output", help="PNG to write (default .near/out/shot/<scene>.png)")
     p.add_argument("--tick", type=int, default=0, help="ticks to simulate first, 60 per second (default 0)")
-    p.add_argument("--camera", help="entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at")
+    p.add_argument("--camera", help="entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at; "
+                                    "when it starts with a minus, write --camera=-1,2,3:0,0,0")
     p.add_argument("--players", type=int, help="the screen as K players see it, from slots 0..K-1")
     p.add_argument("--size", default="1280x720", help="picture size, WIDTHxHEIGHT (default 1280x720)")
     p.add_argument("--preset", default="dev", choices=presets)
