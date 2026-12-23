@@ -1,4 +1,5 @@
 #include "core/jobs.h"
+#include "core/time.h"
 #include "data/serialize.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
@@ -15,6 +16,7 @@
 #include <ostream> // doctest prints std::string_view with operator<<
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -82,6 +84,35 @@ TEST_CASE("physics: a box falls and rests on the floor") {
     CHECK(run.events.contains(R"("type":"collision_began","data":{"a":"floor","b":"ball"}})"));
     // Bodies at rest fall asleep, and Jolt reports their contacts as removed: still touching for the game.
     CHECK_FALSE(run.events.contains(R"("type":"collision_ended","data":{"a":"floor","b":"crate"}})"));
+}
+
+// The thread that steps the physics runs jobs itself while it waits, and their copies stay queued for the
+// workers. Busy workers get to them only after the World is gone.
+TEST_CASE("physics: a World can be destroyed while its jobs are still queued") {
+    nr::JobSystem jobs(2);
+    nr::physics::initialize();
+    for (int i = 0; i < 3; ++i) {
+        nr::Stopwatch busy;
+        for (int worker = 0; worker < 2; ++worker) {
+            jobs.submit(
+                [](void* clock) {
+                    while (static_cast<nr::Stopwatch*>(clock)->seconds() < 0.05) {
+                        std::this_thread::yield();
+                    }
+                },
+                &busy);
+        }
+        {
+            nr::World world(game::make_schema());
+            nr::physics::attach(world, jobs);
+            REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
+            game::tick(world);
+            CHECK(nr::physics::body_count(world) == 3);
+        }
+        while (busy.seconds() < 0.06) { // `busy` outlives the jobs that read it
+            std::this_thread::yield();
+        }
+    }
 }
 
 TEST_CASE("physics: destroyed entities lose their body and end their contacts") {
