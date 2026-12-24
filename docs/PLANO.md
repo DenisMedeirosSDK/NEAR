@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 2. **Próxima etapa:** 2.11.
+**Fase atual:** 3. **Próxima etapa:** 3.1.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -130,7 +130,7 @@ Resultado: a IA consegue ver a cena por comando.
 | [x] | **2.8** Importação de glTF com textura e luz simples | Modelo de teste com orientação e escala corretas | `feat(assets): importa glTF` |
 | [x] | **2.9** ImGui, colisores do Jolt em `shot --physics` e tempos de GPU no Tracy | Colisores alinhados com as malhas | `feat(render): adiciona ImGui e debug de física` |
 | [x] | **2.10** Testes de imagem no CI com lavapipe | CI verde com referências próprias | `ci: roda testes de imagem por software` |
-| [ ] | **2.11** Fechamento | Critérios da fase | `docs: conclui a fase 2` |
+| [x] | **2.11** Fechamento | Critérios da fase | `docs: conclui a fase 2` |
 
 **Na 2.1:** o ASan do Windows não tem detector de vazamento. O teste de janela roda no ASan local sem erro de memória, e o vazamento é conferido no job `linux-asan-ubsan` do CI, com o driver `offscreen` do SDL.
 

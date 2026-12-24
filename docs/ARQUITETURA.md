@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-20):** fases 0 e 1 concluídas: build, CI, `engine/core`, `data`, `sim` e `physics`, com simulação headless, eventos, cenas, snapshot e replay determinísticos. Janela, render, rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0, 1 e 2 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, e a imagem dela, em janela ou em PNG. Input de jogador, áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam culling, pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
