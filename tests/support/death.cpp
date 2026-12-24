@@ -112,7 +112,14 @@ void crash_report() {
     for (int i = 0; i < 3; ++i) {
         recorder.before_tick(world, {});
         world.begin_tick({});
+#if NR_ASSERTS
         NR_ASSERT(world.tick < 3, "planted in tick {}", world.tick);
+#else
+        // ship has no asserts, but what still breaks there has to leave a report too.
+        if (world.tick == 3) {
+            throw std::runtime_error(std::format("planted in tick {}", world.tick));
+        }
+#endif
         world.flush();
         recorder.after_tick(world);
     }

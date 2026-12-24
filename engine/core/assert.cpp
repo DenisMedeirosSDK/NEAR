@@ -104,7 +104,10 @@ void enter_death(int exit_code) {
 }
 
 #ifdef _WIN32
-LONG WINAPI unhandled(EXCEPTION_POINTERS* info) {
+LPTOP_LEVEL_EXCEPTION_FILTER g_runtime_filter = nullptr;
+
+// Unused under a sanitizer, like signaled() below: it reports these better.
+[[maybe_unused]] LONG WINAPI unhandled(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD& record = *info->ExceptionRecord;
     if (record.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record.NumberParameters >= 2) {
         const char* action = record.ExceptionInformation[0] == 0   ? "reading"
@@ -113,12 +116,17 @@ LONG WINAPI unhandled(EXCEPTION_POINTERS* info) {
         crashed(std::format("access violation {} address {:#x}", action, record.ExceptionInformation[1]));
     }
     if (record.ExceptionCode == 0xE06D7363) { // what the Microsoft runtime throws C++ exceptions with
+        // The runtime's own filter makes it the current exception and calls std::terminate, so it gets to
+        // aborted(), which can read its message.
+        if (g_runtime_filter != nullptr) {
+            g_runtime_filter(info);
+        }
         crashed("uncaught exception, thrown in the call stack below");
     }
     crashed(std::format("exception {:#010x} at {}", record.ExceptionCode, record.ExceptionAddress));
 }
 #else
-void signaled(int number) {
+[[maybe_unused]] void signaled(int number) {
     const char* name = number == SIGSEGV  ? "SIGSEGV, invalid memory access"
                        : number == SIGBUS ? "SIGBUS, invalid memory access"
                        : number == SIGFPE ? "SIGFPE, such as a division by zero"
@@ -145,7 +153,10 @@ void handle_crashes() {
 #endif
     if constexpr (NR_SANITIZED == 0) {
 #ifdef _WIN32
-        SetUnhandledExceptionFilter(unhandled);
+        if (const LPTOP_LEVEL_EXCEPTION_FILTER previous = SetUnhandledExceptionFilter(unhandled);
+            previous != unhandled) {
+            g_runtime_filter = previous;
+        }
 #else
         for (const int number : {SIGSEGV, SIGBUS, SIGFPE, SIGILL}) {
             std::signal(number, signaled);

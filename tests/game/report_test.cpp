@@ -156,9 +156,9 @@ TEST_CASE("report: a damaged or missing state says which file it is") {
     CHECK(bad.error().to_string().contains("bad.state"));
 }
 
-TEST_CASE("crash: a failed assert in a tick leaves a report with its commands and the stack") {
+TEST_CASE("crash: a failure in the middle of a tick leaves a report with its commands and the stack") {
     const death::Outcome outcome = death::run("crash_report");
-    CHECK(outcome.exit_code == kAssertExitCode);
+    CHECK(outcome.exit_code == (NR_ASSERTS ? kAssertExitCode : kCrashExitCode));
     const size_t at = outcome.output.find("report: ");
     REQUIRE_MESSAGE(at != std::string::npos, outcome.output);
     const std::string line = outcome.output.substr(at + 8, outcome.output.find_first_of("\r\n", at) - at - 8);
@@ -188,6 +188,6 @@ TEST_CASE("crash: an invalid access and an uncaught exception say what happened 
 
     const death::Outcome exception = death::run("uncaught_exception");
     CHECK(exception.exit_code == kCrashExitCode);
-    CHECK(exception.output.contains("uncaught exception")); // with clang-cl, without its message
+    CHECK(exception.output.contains("uncaught exception: planted"));
 }
 #endif

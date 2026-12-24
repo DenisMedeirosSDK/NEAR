@@ -171,7 +171,7 @@ Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase
 ## 5. Fechamento de fase
 
 1. Critérios "Pronto quando" de ARQUITETURA, seção 12, conferidos um a um.
-2. Testes locais e CI do pull request verdes, sem teste desligado. O CI roda só aqui (FERRAMENTAL, seção 8).
+2. Testes locais, também no preset `ship`, e CI do pull request verdes, sem teste desligado. O CI roda só aqui (FERRAMENTAL, seção 8).
 3. Da fase 3 em diante, `near bench` sem regressão.
 4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
 5. Commit de fechamento, push e pull request para `main`.
