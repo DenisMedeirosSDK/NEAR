@@ -4,6 +4,7 @@
 #include "brdf.slang"
 #include "lights.slang"
 #include "mesh.slang"
+#include "sun.slang"
 
 struct SceneMaterial
 {
@@ -27,6 +28,7 @@ struct SceneView
     float4 ambient; // from straight above; half of it from below
     float4 eye;
     LightList lamps;
+    SunShadow sun_shadow;
 };
 
 struct Constants
@@ -137,7 +139,15 @@ float4 fragment_main(Varyings varyings) : SV_Target
 
     Surface surface = make_surface(color, metallic, roughness);
     float3 to_eye = normalize(constants.view.eye.xyz - varyings.world);
-    float3 light = reflected(surface, normal, to_eye, constants.view.to_sun.xyz) * constants.view.sun_color.rgb;
+    float3 light = float3(0.0);
+    float3 to_sun = constants.view.to_sun.xyz;
+    float facing_sun = dot(normalize(varyings.normal), to_sun);
+    if (facing_sun > 0.0 && dot(normal, to_sun) > 0.0)
+    {
+        SunShadow sun = constants.view.sun_shadow;
+        light = reflected(surface, normal, to_eye, to_sun) * constants.view.sun_color.rgb;
+        light *= sunlit(sun, textures[sun.atlas], shadow_sampler, varyings.world, normalize(varyings.normal), facing_sun);
+    }
 
     LightList lamps = constants.view.lamps;
 #ifdef NEAR_EVERY_LIGHT // tests/render/every_light.slang: the slow way, to compare

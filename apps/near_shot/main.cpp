@@ -261,7 +261,7 @@ int run(const Options& options) {
     }
     nr::render::Frame frame;
     frame.views = std::move(*views);
-    frame.quality = nr::render::quality_for(frame.views.size());
+    frame.quality = extractor.quality(frame.views.size());
     extractor.extract(1.f, frame);
     if (options.physics) {
         game::add_colliders(world, frame);

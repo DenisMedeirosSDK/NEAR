@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 4. **Próxima etapa:** 4.11.
+**Fase atual:** 4. **Próxima etapa:** 4.12.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 4 estão detalhadas. As fases 5 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -168,7 +168,7 @@ Resultado: a arena tem materiais, luzes e sombras, tudo editável em texto, dent
 | [x] | **4.8** Pré-passo de profundidade e MSAA | Bordas suaves na imagem; tempo de GPU antes e depois | `feat(render): adiciona pré-passo e MSAA` |
 | [x] | **4.9** Luzes pontuais e spot na cena (`light`, com alcance obrigatório) e Forward+ em clusters; cena `many_lights` no `near bench` | Imagem igual à de um cálculo sem clusters; dentro do orçamento com 1 e 4 views | `feat(render): adiciona luzes e Forward+` |
 | [x] | **4.10** Sombras das luzes locais, em atlas, calculadas uma vez para todas as views e só quando algo se move no alcance | Imagem; com a cena parada, nenhuma sombra é refeita | `feat(render): adiciona sombras locais` |
-| [ ] | **4.11** Sombra do sol em cascatas, com perfil de qualidade em JSON por número de views | Imagem com 1, 2 e 4 views; a borda da sombra não treme quando a câmera anda | `feat(render): adiciona sombra do sol` |
+| [x] | **4.11** Sombra do sol em cascatas, com perfil de qualidade em JSON por número de views | Imagem com 1, 2 e 4 views; a borda da sombra não treme quando a câmera anda | `feat(render): adiciona sombra do sol` |
 | [ ] | **4.12** `near mv` | Mover um modelo, uma textura ou um material corrige as referências, e `near check` passa | `feat(tools): adiciona near mv` |
 | [ ] | **4.13** Arena com materiais, luzes e sombras: a cena de referência, medida pelo `split_4` | `near shot` com 1 e 4 jogadores; os bots ainda terminam a partida | `feat(game): veste a arena` |
 | [ ] | **4.14** Ajuste ao orçamento, só do que o `near bench` apontar | Todos os passes dentro de OTIMIZACOES, seção 2, com número antes e depois | `perf(...)`, um por otimização |

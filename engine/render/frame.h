@@ -4,6 +4,7 @@
 // 8).
 
 #include "assets/mesh.h"
+#include "assets/quality.h"
 #include "core/math.h"
 
 #include <array>
@@ -112,14 +113,6 @@ struct Line {
     Vec3 color{1.f}; // linear
 };
 
-// What costs more the more views there are.
-struct Quality {
-    uint32_t samples = 4; // per pixel, which smooths the edges: 1, 2, 4 or 8, or the nearest the GPU has
-};
-
-// By the number of players on the screen (docs/OTIMIZACOES.md, section 6).
-Quality quality_for(size_t views);
-
 struct Frame {
     std::vector<Instance> instances;
     std::vector<Light> lights;
@@ -128,7 +121,7 @@ struct Frame {
     Sun sun;
     // Multiplies the light before it is fit into what a screen shows.
     float exposure = 1.f;
-    Quality quality;
+    assets::Quality quality; // by the number of views: assets::QualityProfile
 };
 
 // What one view of the last frame drew.

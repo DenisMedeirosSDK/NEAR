@@ -11,6 +11,7 @@
 #include "render/pipelines.h"
 #include "render/ranges.h"
 #include "render/shadows.h"
+#include "render/sun.h"
 #include "rhi/device.h"
 
 #include <memory>
@@ -49,11 +50,19 @@ public:
     // The index of the image where draw_shadows() draws, for the shader.
     void use_shadow_atlas(uint32_t texture) { atlas_ = texture; }
 
+    // The same for the image where draw_sun() draws, of sun_atlas_extent().
+    void use_sun_atlas(uint32_t texture) { sun_atlas_ = texture; }
+
     // Whether the last prepare() found shadows to redraw, and how many tiles.
     size_t shadow_tiles_to_draw() const { return shadow_views_.size(); }
 
     // Inside vkCmdBeginRendering on the atlas, without clearing it.
     void draw_shadows(VkCommandBuffer commands) const;
+
+    bool sun_has_shadow() const { return !sun_views_.empty(); }
+
+    // On the sun's atlas, cleared.
+    void draw_sun(VkCommandBuffer commands) const;
 
     // What the target must be cleared to: with several views, the black line between them.
     VkClearColorValue background() const;
@@ -89,10 +98,22 @@ private:
 
     explicit Scene(rhi::Device& device);
 
+    // Who looks at the scene: a camera, a lamp or the sun.
+    struct Eye {
+        Mat4 to_clip{1.f};
+        const Camera* camera = nullptr;        // null without perspective
+        float pixels_per_meter = 0.f;          // when there is no camera
+        const assets::Sphere* reach = nullptr; // nothing outside it matters
+        bool shadow = false;                   // shows only what stops the light
+    };
+
     // Writes one view at `offset` of the frame's buffer, after its constants: what it shows and the commands.
-    // With `reach`, it is the shadow of a light, and shows only what stops the light within it.
-    ViewDraw write_view(const Frame& frame, const Camera& camera, const Mat4& to_clip, const VkRect2D& rect,
-                        const assets::Sphere* reach, const rhi::Buffer& buffer, VkDeviceSize offset);
+    ViewDraw write_view(const Frame& frame, const Eye& eye, const VkRect2D& rect, const rhi::Buffer& buffer,
+                        VkDeviceSize offset);
+    // Writes cascades_, of the view number `row`: the table for the shader at `table`, whose address it
+    // returns, and what each shows from `offset` on.
+    VkDeviceAddress write_cascades(const Frame& frame, uint32_t row, const rhi::Buffer& buffer,
+                                   VkDeviceSize table, VkDeviceSize offset);
     void draw_views(VkCommandBuffer commands, VkPipeline pipeline, std::span<const ViewDraw> views) const;
 
     Result<void> write_material(uint32_t index, const Material& material);
@@ -123,6 +144,9 @@ private:
     // What prepare() left for draw().
     std::vector<ViewDraw> views_;
     std::vector<ViewDraw> shadow_views_; // only the ones to redraw
+    std::vector<ViewDraw> sun_views_;
+    std::vector<Cascade> cascades_; // of the view being written
+    uint32_t sun_atlas_ = 0;
     ShadowCache shadows_;
     uint32_t atlas_ = 0;
     uint64_t geometry_ = 0; // changes with the meshes and the shader

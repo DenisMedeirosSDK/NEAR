@@ -2,7 +2,7 @@
 
 Orçamentos, regras e técnicas de desempenho. Estrutura em [ARQUITETURA.md](ARQUITETURA.md); ferramentas de medição em [FERRAMENTAL.md](FERRAMENTAL.md), seção 6.
 
-**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem sombras, partículas e som, tudo cabe com folga.
+**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem partículas e som, tudo cabe com folga.
 
 ---
 
@@ -191,7 +191,7 @@ O número de pixels é quase o mesmo; o que multiplica é o trabalho por view: c
 
 - **[BASE]** Faça uma vez só: simulação, extração, animação, lista de luzes, sombras locais e envio de dados à GPU.
 - **[BASE]** Faça por view: culling, LOD, clusters, cascatas e pós-processamento.
-- **[BASE]** Esses limites ficam em um perfil de qualidade em JSON, escolhido pelo número de views.
+- **[BASE]** Esses limites ficam em `assets/config/quality.json`, escolhidos pelo número de views.
 - **[BASE]** Todas as views em um único conjunto de alvos, com viewport e scissor, em vez de alvos por jogador.
 - **[BASE]** Animação e partículas são atualizadas se **qualquer** view as enxergar.
 - **[BASE]** Meça `split_4` desde a fase 3. Descobrir esse custo no fim do projeto sai caro.

@@ -2,6 +2,7 @@
 
 #include "assets/cooked.h"
 #include "assets/material.h"
+#include "core/file.h"
 #include "core/hash.h"
 #include "game/sim/components.h"
 
@@ -210,6 +211,9 @@ nr::Result<nr::render::MaterialId> Extractor::material(const nr::AssetRef& asset
 }
 
 nr::Result<bool> Extractor::reload(const std::string& path) {
+    if (path == nr::assets::kQualityPath) {
+        return load_quality().transform([] { return true; });
+    }
     const uint64_t key = nr::hash_string(path);
     if (const auto known = textures_.find(key); known != textures_.end()) {
         const nr::Result<nr::assets::Texture> texture = nr::assets::load_texture(folders_.cooked, path);
@@ -291,7 +295,28 @@ nr::Result<void> Extractor::choose(Drawn& drawn, const nr::Visual& visual,
     return {};
 }
 
+nr::Result<void> Extractor::load_quality() {
+    const nr::Result<std::string> text =
+        nr::read_text(folders_.assets / nr::path_from_utf8(nr::assets::kQualityPath));
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    const nr::Result<nr::assets::QualityProfile> profile =
+        nr::assets::read_quality(*text, nr::assets::kQualityPath);
+    if (!profile) {
+        return std::unexpected(profile.error());
+    }
+    quality_ = *profile;
+    quality_loaded_ = true;
+    return {};
+}
+
 nr::Result<void> Extractor::capture(const nr::World& world) {
+    if (!quality_loaded_) {
+        if (nr::Result<void> loaded = load_quality(); !loaded) {
+            return loaded;
+        }
+    }
     std::swap(previous_, current_);
     current_.drawn.clear();
     current_.lamps.clear();

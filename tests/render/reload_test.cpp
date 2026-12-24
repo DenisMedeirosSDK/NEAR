@@ -39,9 +39,10 @@ struct Fixture {
     World world{game::make_schema()};
 
     Fixture() {
-        for (const char* folder : {"materials", "models", "textures"}) {
+        for (const char* folder : {"config", "materials", "models", "textures"}) {
             std::filesystem::create_directories(dir / "assets" / folder);
         }
+        copy("config/quality.json", "config/quality.json");
         copy("models/crown.glb", "models/thing.glb");
         copy("textures/tiles.png", "textures/a.png");
         material(R"({"version": 1, "color_texture": "textures/a.png"})");
@@ -169,4 +170,19 @@ TEST_CASE("reload: a shader takes the place of the one in use, unless it is not 
     const Result<void> unknown = renderer->replace_shader("mesh", render::shaders::scene());
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().to_string().find("mesh") != std::string::npos);
+}
+
+TEST_CASE("reload: the quality of the picture") {
+    const Fixture f;
+    const std::filesystem::path file = f.dir / "assets" / "config" / "quality.json";
+    game::Extractor extractor({}, {.assets = f.dir / "assets", .cooked = f.dir / "cooked"});
+    REQUIRE(write_text_atomic(file, R"({"version": 1, "one_view": {"samples": 8}})"));
+    CHECK(extractor.reload(std::string(assets::kQualityPath)).value_or(false));
+    CHECK(extractor.quality(1).samples == 8);
+    CHECK(extractor.quality(3).samples == 2);
+    REQUIRE(write_text_atomic(file, R"({"version": 1, "one_view": {"samples": 3}})"));
+    const Result<bool> wrong = extractor.reload(std::string(assets::kQualityPath));
+    REQUIRE_FALSE(wrong);
+    CHECK(wrong.error().to_string().find("samples is 1, 2, 4 or 8, got 3") != std::string::npos);
+    CHECK(extractor.quality(1).samples == 8);
 }

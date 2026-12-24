@@ -16,6 +16,9 @@ constexpr VkAccessFlags2 kWrites = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
 class Barriers {
 public:
     void add(Target& target, const rhi::ImageUse& next, bool overwrite) {
+        if (target.image == VK_NULL_HANDLE) {
+            return; // nothing asked for it so far, and no shader reads it
+        }
         if (const std::optional<rhi::ImageUse> from = advance(target.last, next, overwrite)) {
             NR_ASSERT(count_ < all_.size(), "a pass uses more than {} images", all_.size());
             all_[count_++] = rhi::image_barrier(target.image, *from, target.last, target.aspect);

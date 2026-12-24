@@ -3,6 +3,7 @@
 // success.
 
 #include "assets/material.h"
+#include "assets/quality.h"
 #include "core/assert.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -334,6 +335,8 @@ int check_assets(const Options& options) {
             canonical = nr::assets::format_material(root, *text, shown);
         } else if (logical == game::kControlsPath) {
             canonical = game::format_controls(*text, shown);
+        } else if (logical == nr::assets::kQualityPath) {
+            canonical = nr::assets::format_quality(*text, shown);
         } else {
             nr::Result<nr::json::Value> parsed = nr::json::parse(*text, shown);
             canonical = parsed ? nr::Result<std::string>(nr::json::write(*parsed))

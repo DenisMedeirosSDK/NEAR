@@ -56,9 +56,13 @@ struct GpuView {
     uint32_t light_count;
     uint32_t atlas;
     uint32_t unused;
+    VkDeviceAddress cascades;
+    Vec2 sun_atlas_texel;
+    uint32_t cascade_count;
+    uint32_t sun_atlas;
 };
 
-static_assert(sizeof(GpuView) == 192);
+static_assert(sizeof(GpuView) == 216);
 
 struct GpuLight {
     Vec3 position;
@@ -82,6 +86,16 @@ struct GpuShadowTile {
 };
 
 static_assert(sizeof(GpuShadowTile) == 80);
+
+struct GpuCascade {
+    Mat4 world_to_clip;
+    Vec2 corner;
+    Vec2 size;
+    float texel;
+    Vec3 unused;
+};
+
+static_assert(sizeof(GpuCascade) == 96);
 
 struct Constants {
     VkDeviceAddress view;
@@ -455,9 +469,12 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     const VkDeviceSize visible_bytes = aligned(instance_count * sizeof(uint32_t));
     const VkDeviceSize command_bytes = aligned(lods_.size() * sizeof(VkDrawIndexedIndirectCommand));
     const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) + visible_bytes + command_bytes;
-    const VkDeviceSize all_views = view_bytes * (frame.views.size() + redrawn);
-    const Result<rhi::Buffer> buffer =
-        memory_.reserve(slot, instance_bytes + all_views + light_bytes + tile_bytes + cluster_bytes);
+    // Without sunlight there is nothing to hide.
+    const uint32_t cascade_count = frame.sun.color == Vec3(0.f) ? 0 : frame.quality.sun_cascades;
+    const VkDeviceSize all_views = view_bytes * (frame.views.size() * (size_t{1} + cascade_count) + redrawn);
+    const VkDeviceSize cascade_bytes = aligned(cascade_count * sizeof(GpuCascade)) * frame.views.size();
+    const Result<rhi::Buffer> buffer = memory_.reserve(slot, instance_bytes + all_views + light_bytes +
+                                                                 tile_bytes + cluster_bytes + cascade_bytes);
     if (!buffer) {
         return std::unexpected(buffer.error());
     }
@@ -519,12 +536,23 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     extra += tile_bytes;
 
     views_.clear();
+    sun_views_.clear();
+    // The cameras, then the sun for each of them, then the lamps.
     VkDeviceSize offset = instance_bytes;
+    VkDeviceSize sun_offset = offset + view_bytes * frame.views.size();
     for (size_t view_index = 0; view_index < frame.views.size(); ++view_index) {
         const View& view = frame.views[view_index];
         const VkRect2D rect = pixels(view.rect, extent);
         if (rect.extent.width == 0 || rect.extent.height == 0) {
             continue;
+        }
+        VkDeviceAddress cascades = 0;
+        if (cascade_count > 0) {
+            sun_cascades(view.camera, aspect_of(rect), frame.sun.direction, frame.quality, cascades_);
+            cascades =
+                write_cascades(frame, static_cast<uint32_t>(views_.size()), *buffer, extra, sun_offset);
+            extra += aligned(cascade_count * sizeof(GpuCascade));
+            sun_offset += view_bytes * cascade_count;
         }
         VkDeviceAddress clusters = 0;
         VkDeviceAddress light_indices = 0;
@@ -549,28 +577,66 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
             .z_near = view.camera.z_near,
             .light_count = static_cast<uint32_t>(frame.lights.size()),
             .atlas = atlas_,
-            .unused = 0};
+            .unused = 0,
+            .cascades = cascades,
+            .sun_atlas_texel =
+                1.f / glm::max(Vec2(sun_atlas_extent(frame.views.size(), frame.quality)), Vec2(1.f)),
+            .cascade_count = cascade_count,
+            .sun_atlas = sun_atlas_};
         std::memcpy(memory + offset, &gpu, sizeof(gpu));
-        views_.push_back(write_view(frame, view.camera, gpu.world_to_clip, rect, nullptr, *buffer, offset));
+        views_.push_back(
+            write_view(frame, {.to_clip = gpu.world_to_clip, .camera = &view.camera}, rect, *buffer, offset));
         offset += view_bytes;
     }
 
     shadow_views_.clear();
+    offset = sun_offset;
     for (const ShadowTile& tile : tiles) {
         if (tile.redraw) {
             const Mat4 to_clip = world_to_clip(tile.camera, 1.f);
             const GpuView gpu{.world_to_clip = to_clip};
             std::memcpy(memory + offset, &gpu, sizeof(gpu));
-            shadow_views_.push_back(
-                write_view(frame, tile.camera, to_clip, place_of(tile), &tile.reach, *buffer, offset));
+            shadow_views_.push_back(write_view(
+                frame, {.to_clip = to_clip, .camera = &tile.camera, .reach = &tile.reach, .shadow = true},
+                place_of(tile), *buffer, offset));
             offset += view_bytes;
         }
     }
     return {};
 }
 
-Scene::ViewDraw Scene::write_view(const Frame& frame, const Camera& camera, const Mat4& to_clip,
-                                  const VkRect2D& rect, const assets::Sphere* reach,
+VkDeviceAddress Scene::write_cascades(const Frame& frame, uint32_t row, const rhi::Buffer& buffer,
+                                      VkDeviceSize table, VkDeviceSize offset) {
+    auto* memory = static_cast<std::byte*>(buffer.mapped);
+    const Vec2 atlas(sun_atlas_extent(frame.views.size(), frame.quality));
+    const uint32_t size = frame.quality.sun_shadow_size;
+    const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) +
+                                    aligned(frame.instances.size() * sizeof(uint32_t)) +
+                                    aligned(lods_.size() * sizeof(VkDrawIndexedIndirectCommand));
+    for (uint32_t i = 0; i < cascades_.size(); ++i) {
+        const Cascade& cascade = cascades_[i];
+        const VkRect2D rect{
+            .offset = {.x = static_cast<int32_t>(i * size), .y = static_cast<int32_t>(row * size)},
+            .extent = {.width = size, .height = size}};
+        const GpuCascade gpu{
+            .world_to_clip = cascade.world_to_clip,
+            .corner = Vec2(static_cast<float>(rect.offset.x), static_cast<float>(rect.offset.y)) / atlas,
+            .size = Vec2(static_cast<float>(size)) / atlas,
+            .texel = cascade.texel,
+            .unused = {}};
+        std::memcpy(memory + table + i * sizeof(gpu), &gpu, sizeof(gpu));
+        const GpuView view{.world_to_clip = cascade.world_to_clip};
+        std::memcpy(memory + offset, &view, sizeof(view));
+        sun_views_.push_back(write_view(
+            frame,
+            {.to_clip = cascade.world_to_clip, .pixels_per_meter = 1.f / cascade.texel, .shadow = true}, rect,
+            buffer, offset));
+        offset += view_bytes;
+    }
+    return buffer.address + table;
+}
+
+Scene::ViewDraw Scene::write_view(const Frame& frame, const Eye& eye, const VkRect2D& rect,
                                   const rhi::Buffer& buffer, VkDeviceSize offset) {
     const size_t instance_count = frame.instances.size();
     auto* memory = static_cast<std::byte*>(buffer.mapped);
@@ -584,17 +650,20 @@ Scene::ViewDraw Scene::write_view(const Frame& frame, const Camera& camera, cons
 
     // Choose the detail of what this view shows and count each, then give each its part of the list: one
     // command per detail in use.
-    const Frustum frustum(to_clip);
+    const Frustum frustum(eye.to_clip);
     lod_of_instance_.assign(instance_count, kNotVisible);
     visible_per_lod_.assign(lods_.size(), 0);
     for (size_t i = 0; i < instance_count; ++i) {
         if (!frustum.touches(bounds_[i])) {
             continue;
         }
-        if (reach != nullptr) { // drawing a shadow
-            const float touching = reach->radius + bounds_[i].radius;
-            const Vec3 apart = bounds_[i].center - reach->center;
-            if (!frame.instances[i].shadow || glm::dot(apart, apart) >= touching * touching) {
+        if (eye.shadow && !frame.instances[i].shadow) {
+            continue;
+        }
+        if (eye.reach != nullptr) {
+            const float touching = eye.reach->radius + bounds_[i].radius;
+            const Vec3 apart = bounds_[i].center - eye.reach->center;
+            if (glm::dot(apart, apart) >= touching * touching) {
                 continue;
             }
         }
@@ -602,8 +671,11 @@ Scene::ViewDraw Scene::write_view(const Frame& frame, const Camera& camera, cons
         uint32_t lod = mesh.first_lod;
         if (mesh.lod_count > 1) {
             const float scale = bounds_[i].radius / mesh.bounds.radius;
-            const float pixels =
-                pixels_per_meter(camera, static_cast<float>(rect.extent.height), bounds_[i]) * scale;
+            const float per_meter =
+                eye.camera != nullptr
+                    ? pixels_per_meter(*eye.camera, static_cast<float>(rect.extent.height), bounds_[i])
+                    : eye.pixels_per_meter;
+            const float pixels = per_meter * scale;
             lod += static_cast<uint32_t>(
                 choose_lod(std::span(lods_).subspan(mesh.first_lod, mesh.lod_count), pixels));
         }
@@ -657,6 +729,10 @@ void Scene::draw_shadows(VkCommandBuffer commands) const {
         vkCmdClearAttachments(commands, 1, &nothing, 1, &area);
     }
     draw_views(commands, depth_only_.get(VK_SAMPLE_COUNT_1_BIT), shadow_views_);
+}
+
+void Scene::draw_sun(VkCommandBuffer commands) const {
+    draw_views(commands, depth_only_.get(VK_SAMPLE_COUNT_1_BIT), sun_views_);
 }
 
 void Scene::draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {

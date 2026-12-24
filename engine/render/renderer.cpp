@@ -52,14 +52,18 @@ struct Renderer::Impl {
 
     Owned light; // every view, before tone mapping
     Owned depth;
-    Owned color;                           // what the screen shows
+    Owned color; // what the screen shows
+    Owned sun;   // the shadow of the sun, for every view (render/sun.h)
+    std::optional<uint32_t> sun_texture;
+    glm::uvec2 sun_extent{0};
     Owned shadows;                         // the atlas, always of the same size (render/shadows.h)
     std::optional<uint32_t> light_texture; // its index for shaders
     VkExtent2D extent{};
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; // of light and depth
     double record_milliseconds = 0.0;
 
-    Result<void> size_targets(VkExtent2D size, const Quality& quality);
+    Result<void> size_targets(VkExtent2D size, const assets::Quality& quality);
+    Result<void> size_sun(glm::uvec2 size);
     Result<Owned> create_target(std::string_view name, VkExtent2D size, VkFormat format,
                                 VkImageUsageFlags usage, VkSampleCountFlagBits sample_count) const;
     // Writes the frame's data where the GPU reads it.
@@ -86,7 +90,7 @@ Result<Renderer::Impl::Owned> Renderer::Impl::create_target(std::string_view nam
                             .last = {}}};
 }
 
-Result<void> Renderer::Impl::size_targets(VkExtent2D size, const Quality& quality) {
+Result<void> Renderer::Impl::size_targets(VkExtent2D size, const assets::Quality& quality) {
     const VkSampleCountFlagBits sample_count = rhi::nearest_samples(device->sample_counts(), quality.samples);
     if (size.width == extent.width && size.height == extent.height && sample_count == samples) {
         return {};
@@ -139,7 +143,38 @@ Result<void> Renderer::Impl::size_targets(VkExtent2D size, const Quality& qualit
     return {};
 }
 
+Result<void> Renderer::Impl::size_sun(glm::uvec2 size) {
+    if (size.x == 0 || size.y == 0 || size == sun_extent) {
+        return {};
+    }
+    if (sun_texture) {
+        device->unbind_texture(*sun_texture);
+        sun_texture.reset();
+        device->destroy(sun.handle);
+        sun = {};
+        sun_extent = {};
+    }
+    const Result<Owned> created = create_target(
+        "sun_shadow", {.width = size.x, .height = size.y}, kDepthFormat,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_SAMPLE_COUNT_1_BIT);
+    if (!created) {
+        return std::unexpected(created.error());
+    }
+    sun = *created;
+    const Result<uint32_t> index = device->bind_texture(sun.handle);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    sun_texture = *index;
+    sun_extent = size;
+    scene->use_sun_atlas(*index);
+    return {};
+}
+
 Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
+    if (Result<void> sized = size_sun(sun_atlas_extent(frame.views.size(), frame.quality)); !sized) {
+        return sized;
+    }
     if (Result<void> ready = scene->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
@@ -159,17 +194,27 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
                    [&](VkCommandBuffer commands) { scene->draw_shadows(commands); });
     }
     // Reverse-Z: the far plane is 0.
+    constexpr VkClearValue kFar{.depthStencil = {.depth = 0.f}};
+    if (scene->sun_has_shadow()) {
+        passes.run({.name = "sun",
+                    .extent = {.width = sun_extent.x, .height = sun_extent.y},
+                    .color = {},
+                    .depth = {.target = &sun.target, .clear = kFar},
+                    .uses = {}},
+                   [&](VkCommandBuffer commands) { scene->draw_sun(commands); });
+    }
     passes.run({.name = "prepass",
                 .extent = extent,
                 .color = {},
-                .depth = {.target = &depth.target, .clear = VkClearValue{.depthStencil = {.depth = 0.f}}},
+                .depth = {.target = &depth.target, .clear = kFar},
                 .uses = {}},
                [&](VkCommandBuffer commands) { scene->draw_depth(commands, samples); });
     passes.run({.name = "scene",
                 .extent = extent,
                 .color = {.target = &light.target, .clear = VkClearValue{.color = scene->background()}},
                 .depth = {.target = &depth.target, .clear = {}, .keep = false},
-                .uses = {{.target = shadows.target, .use = rhi::use::kSampled}}},
+                .uses = {{.target = shadows.target, .use = rhi::use::kSampled},
+                         {.target = sun.target, .use = rhi::use::kSampled}}},
                [&](VkCommandBuffer commands) {
                    scene->draw(commands, samples);
                    if (!lines->empty()) {

@@ -99,7 +99,7 @@ TEST_CASE("image: the screen of 1, 2, 3 and 4 players") {
         render::Frame frame;
         extractor.extract(1.f, frame);
         frame.views = game::player_views(world, extractor, looks, 1.f);
-        frame.quality = render::quality_for(frame.views.size());
+        frame.quality = extractor.quality(frame.views.size());
         REQUIRE(frame.views.size() == count);
         const assets::Picture picture = must(renderer->capture(frame, {.width = 320, .height = 180}));
         if (count > 1) {
@@ -162,7 +162,7 @@ TEST_CASE("camera: the screen is divided only between who is in the scene") {
         "a": {"transform": {}, "player_controlled": {"slot": 1}},
         "b": {"transform": {}, "player_controlled": {"slot": 3}}}})",
                             "t.json"));
-    game::Extractor extractor({}, {});
+    game::Extractor extractor({}, asset_folders());
     REQUIRE(extractor.capture(world));
     const std::vector<game::PlayerLook> looks{{.slot = 0}, {.slot = 1}, {.slot = 3}};
     const std::vector<render::View> views = game::player_views(world, extractor, looks, 1.f);

@@ -199,10 +199,13 @@ TEST_CASE("image: debug lines and interface over the scene") {
     CHECK(without.at(20, 14) == without.at(300, 14));
     static_cast<void>(must(renderer->capture(frame, kSize)));
     const std::vector<GpuTime> times = renderer->gpu_times();
-    REQUIRE(times.size() >= 3);
-    CHECK(std::string_view(times[0].pass) == "frame");
-    CHECK(std::string_view(times[1].pass) == "prepass");
-    CHECK(std::string_view(times[2].pass) == "scene");
+    std::vector<std::string_view> passes;
+    passes.reserve(times.size());
+    for (const GpuTime& time : times) {
+        passes.emplace_back(time.pass);
+    }
+    REQUIRE(passes ==
+            std::vector<std::string_view>{"frame", "sun", "prepass", "scene", "tonemap", "ui", "copy"});
     CHECK(times[0].milliseconds >= times[1].milliseconds);
     CHECK(times[0].milliseconds > 0.0);
 }

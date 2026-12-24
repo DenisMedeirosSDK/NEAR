@@ -13,6 +13,7 @@ near_module(render
         renderer.cpp
         scene.cpp
         shadows.cpp
+        sun.cpp
         tonemap.cpp
     PUBLIC
         near::assets

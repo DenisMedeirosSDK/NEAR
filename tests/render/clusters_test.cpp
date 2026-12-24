@@ -149,7 +149,7 @@ TEST_CASE("clusters: the picture is the same as when every pixel adds every ligh
             const Vec3 eye(static_cast<float>(i) * 5.f - 6.f, 2.5f, 11.f - static_cast<float>(i) * 6.f);
             frame.views.push_back({.camera = look_from(eye, {0.f, 0.f, -10.f}), .rect = rects[i]});
         }
-        frame.quality = quality_for(views);
+        frame.quality = assets::QualityProfile{}.of(views);
         constexpr platform::Extent kSize{.width = 480, .height = 270};
         REQUIRE(renderer->replace_shader("scene", shaders::scene()));
         const Result<assets::Picture> near_ones = renderer->capture(frame, kSize);

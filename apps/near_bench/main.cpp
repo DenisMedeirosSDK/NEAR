@@ -236,7 +236,7 @@ int run(const Options& options) {
         }
         const double hud = drawing.milliseconds();
 
-        frame.quality = nr::render::quality_for(frame.views.size());
+        frame.quality = extractor.quality(frame.views.size());
         if (!report(renderer->capture(frame, options.size))) {
             return 1;
         }

@@ -607,7 +607,7 @@ int run(const Options& options) {
         if (frame.views.empty()) {
             frame.views = scene_view;
         }
-        frame.quality = nr::render::quality_for(frame.views.size());
+        frame.quality = extractor.quality(frame.views.size());
         frame.lines.clear();
         if (panel.colliders) {
             game::add_colliders(world, frame);

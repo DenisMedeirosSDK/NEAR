@@ -13,6 +13,7 @@ add_executable(near_tests
     core/id_hash_test.cpp
     core/jobs_test.cpp
     assets/material_test.cpp
+    assets/quality_test.cpp
     core/log_test.cpp
     core/math_test.cpp
     core/memory_test.cpp
@@ -40,6 +41,7 @@ add_executable(near_tests
     render/reload_test.cpp
     render/renderer_test.cpp
     render/shadows_test.cpp
+    render/sun_test.cpp
     rhi/device_test.cpp
     rhi/frames_test.cpp
     sim/events_test.cpp

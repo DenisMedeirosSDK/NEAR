@@ -4,6 +4,7 @@
 // and never sees the World; the World never knows it is being watched.
 
 #include "assets/model.h"
+#include "assets/quality.h"
 #include "assets/texture.h"
 #include "physics/components.h"
 #include "render/frame.h"
@@ -59,6 +60,9 @@ public:
     // nothing drawn so far uses it. When the new one is not valid, the old one stays.
     nr::Result<bool> reload(const std::string& path);
 
+    // What assets/config/quality.json gives to each number of views. Of the last capture().
+    const nr::assets::Quality& quality(size_t views) const { return quality_.of(views); }
+
     // The next capture() is of another World.
     void restart();
 
@@ -74,6 +78,8 @@ public:
     nr::Result<nr::Transform> player(uint8_t slot, float alpha) const;
 
 private:
+    nr::Result<void> load_quality();
+
     static constexpr uint32_t kNoModel = UINT32_MAX;
 
     struct Drawn {
@@ -129,6 +135,8 @@ private:
     nr::Result<void> choose_capsule(Drawn& drawn, float radius, float half_height);
 
     Loader loader_;
+    nr::assets::QualityProfile quality_;
+    bool quality_loaded_ = false;
     Folders folders_;
     std::vector<std::vector<nr::render::Part>> models_;
     // By the hash of the path, so no string is compared in a tick. Only looked up, never iterated.

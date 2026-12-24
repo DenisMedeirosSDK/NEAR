@@ -1,7 +1,7 @@
 #pragma once
 
 // Internal to engine/render: the pipelines of a pass whose targets have several samples per pixel, one for
-// each number of samples a frame may ask for (Quality::samples).
+// each number of samples a frame may ask for (assets::Quality::samples).
 
 #include "rhi/device.h"
 

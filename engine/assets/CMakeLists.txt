@@ -6,6 +6,7 @@ near_module(assets
         material.cpp
         mesh.cpp
         picture.cpp
+        quality.cpp
         stb.cpp
     PUBLIC
         near::core
