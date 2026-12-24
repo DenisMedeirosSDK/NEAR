@@ -237,7 +237,7 @@ Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.
 
 ## 8. CI
 
-GitHub Actions, **uma vez por fase**: no pull request para `main` e quando disparado à mão (`gh workflow run ci --ref <branch>`). Os pushes de etapa no branch da fase são cópia de segurança e não disparam nada, nem o merge no `main`, que não traz código novo. Mudanças só em `docs/` ou em `.md` também não disparam. Antes era a cada push: na fase 1 foram 12 execuções de cerca de 33 minutos de runner cada.
+GitHub Actions, **uma vez por fase**: no pull request para `main` e quando disparado à mão (`gh workflow run ci --ref <branch>`). Os pushes de etapa no branch da fase são cópia de segurança e não disparam nada, nem o merge no `main`, que não traz código novo. `-f gpu_only=true` roda só os dois jobs que renderizam. Mudanças só em `docs/` ou em `.md` também não disparam. Antes era a cada push: na fase 1 foram 12 execuções de cerca de 33 minutos de runner cada.
 
 Cada etapa se prova na máquina local (PLANO, seção 1). O que só o CI pega, o Linux, fica para o pull request; o preset `clang` local com `-Wshadow-all` cobre a diferença que já apareceu.
 
@@ -248,11 +248,12 @@ Jobs:
 3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
 4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
 5. Em todos os jobs de teste: `near run` com o driver `offscreen` e `--no-render` por 120 frames, para abrir e fechar o jogo sem tela nem GPU.
-6. A partir da fase 2: compilação dos shaders. A partir da fase 4: cozinha dos assets.
+6. Em `linux-gcc` e `linux-clang`: Vulkan por software (lavapipe) com `NEAR_REQUIRE_GPU=1`. Rodam os testes de GPU e de imagem, `near shot` e `near run` com render, sem tela. Os sanitizers ficam sem ele, porque vigiariam também o driver.
+7. A partir da fase 4: cozinha dos assets.
 
-O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam.
+O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam, mesmo que a primeira falhe: o cache é gravado antes de compilar o projeto. No CI o build segue após o primeiro erro, para mostrar todos de uma vez.
 
-Os runners padrão não têm GPU. Testes de imagem rodam em Vulkan por software (lavapipe), com referências próprias, ou na máquina local. Medição de desempenho só vale na máquina de referência.
+Os runners padrão não têm GPU. As referências do lavapipe ficam em `tests/images/llvmpipe/`. Quando uma imagem muda de propósito, o job falha e deixa a obtida no artefato `logs-linux-*`, em `images/`: baixe com `gh run download`, olhe e guarde como referência. Medição de desempenho só vale na máquina de referência.
 
 Como não há Linux local, **o CI é a única prova de que o código funciona lá**, e deve existir desde a fase 0.
 

@@ -10,6 +10,11 @@ on:
       - "docs/**"
       - "**.md"
   workflow_dispatch:
+    inputs:
+      gpu_only:
+        description: only the Linux jobs that render, to work on them without running the others
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,14 +31,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: windows-msvc, os: windows-2022, preset: dev }
-          - { name: linux-gcc, os: ubuntu-26.04, preset: dev }
-          - { name: linux-clang, os: ubuntu-26.04, preset: clang }
-          - { name: windows-asan, os: windows-2022, preset: asan }
-          - { name: linux-asan-ubsan, os: ubuntu-26.04, preset: asan } # on Linux, asan includes UBSan
-          - { name: linux-tsan, os: ubuntu-26.04, preset: tsan }
-          - { name: windows-ship, os: windows-2022, preset: ship }
+        # On Linux, asan includes UBSan. The first list is the jobs with lavapipe.
+        include: >-
+          ${{ fromJSON(inputs.gpu_only && '[
+            { "name": "linux-gcc", "os": "ubuntu-26.04", "preset": "dev" },
+            { "name": "linux-clang", "os": "ubuntu-26.04", "preset": "clang" }
+          ]' || '[
+            { "name": "windows-msvc", "os": "windows-2022", "preset": "dev" },
+            { "name": "linux-gcc", "os": "ubuntu-26.04", "preset": "dev" },
+            { "name": "linux-clang", "os": "ubuntu-26.04", "preset": "clang" },
+            { "name": "windows-asan", "os": "windows-2022", "preset": "asan" },
+            { "name": "linux-asan-ubsan", "os": "ubuntu-26.04", "preset": "asan" },
+            { "name": "linux-tsan", "os": "ubuntu-26.04", "preset": "tsan" },
+            { "name": "windows-ship", "os": "windows-2022", "preset": "ship" }
+          ]') }}
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.near/vcpkg-cache
     steps:
@@ -92,6 +103,7 @@ jobs:
 
   check:
     name: check
+    if: ${{ !inputs.gpu_only }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:

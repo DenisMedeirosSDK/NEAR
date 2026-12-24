@@ -25,6 +25,15 @@ near_module(rhi
 if(WIN32)
     set(_near_layer_dir "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin")
 else()
-    set(_near_layer_dir "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/vulkan/explicit_layer.d")
+    # There the manifest names the library without a folder, for the system's loader path; ours gives the full path.
+    set(_near_layer "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/libVkLayer_khronos_validation.so")
+    if(NOT EXISTS "${_near_layer}")
+        message(FATAL_ERROR "the validation layer is not in ${_near_layer}; vcpkg.json asks for it")
+    endif()
+    set(_near_layer_dir "${CMAKE_CURRENT_BINARY_DIR}/layers")
+    file(READ "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json"
+        _near_manifest)
+    string(JSON _near_manifest SET "${_near_manifest}" layer library_path "\"${_near_layer}\"")
+    file(WRITE "${_near_layer_dir}/VkLayer_khronos_validation.json" "${_near_manifest}")
 endif()
 target_compile_definitions(near_rhi PRIVATE "$<$<NOT:$<CONFIG:Release>>:NR_VULKAN_LAYER_DIR=\"${_near_layer_dir}\">")
