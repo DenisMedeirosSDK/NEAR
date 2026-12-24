@@ -21,6 +21,14 @@ add_library(near::game_input ALIAS near_game_input)
 target_include_directories(near_game_input PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(near_game_input PUBLIC near::game_sim near::input PRIVATE near_options)
 
+# Configuration files of the game's own. Apart from presentation, so that near_headless can check them.
+add_library(near_game_config STATIC
+    config/sounds.cpp
+)
+add_library(near::game_config ALIAS near_game_config)
+target_include_directories(near_game_config PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(near_game_config PUBLIC near::data PRIVATE near_options)
+
 # What the player sees and hears: reads the simulation and never writes to it.
 find_package(imgui CONFIG REQUIRED)
 add_library(near_game_present STATIC
@@ -30,7 +38,8 @@ add_library(near_game_present STATIC
     present/extract.cpp
     present/hud.cpp
     present/report.cpp
+    present/sounds.cpp
 )
 add_library(near::game_present ALIAS near_game_present)
 target_include_directories(near_game_present PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_game_present PUBLIC near::assets near::game_sim near::render PRIVATE near_options imgui::imgui)
+target_link_libraries(near_game_present PUBLIC near::assets near::audio near::game_config near::game_sim near::render PRIVATE near_options imgui::imgui)

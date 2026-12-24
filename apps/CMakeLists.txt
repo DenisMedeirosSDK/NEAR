@@ -1,5 +1,5 @@
 add_executable(near_headless near_headless/main.cpp)
-target_link_libraries(near_headless PRIVATE near_options near::assets near::game_input near::game_sim)
+target_link_libraries(near_headless PRIVATE near_options near::assets near::game_config near::game_input near::game_sim)
 
 add_executable(near_cooker near_cooker/main.cpp)
 target_link_libraries(near_cooker PRIVATE near_options near::cook)
@@ -9,6 +9,9 @@ target_link_libraries(near_game PRIVATE near_options near::game_input near::game
 
 add_executable(near_shot near_shot/main.cpp)
 target_link_libraries(near_shot PRIVATE near_options near::game_present)
+
+add_executable(near_listen near_listen/main.cpp)
+target_link_libraries(near_listen PRIVATE near_options near::game_present)
 
 add_executable(near_bench near_bench/main.cpp)
 target_link_libraries(near_bench PRIVATE near_options near::game_present)

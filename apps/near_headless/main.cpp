@@ -11,6 +11,7 @@
 #include "core/log.h"
 #include "core/time.h"
 #include "data/json.h"
+#include "game/config/sounds.h"
 #include "game/input/controls.h"
 #include "game/sim/bot.h"
 #include "game/sim/components.h"
@@ -335,6 +336,8 @@ int check_assets(const Options& options) {
             canonical = nr::assets::format_material(root, *text, shown);
         } else if (logical == game::kControlsPath) {
             canonical = game::format_controls(*text, shown);
+        } else if (logical == game::kSoundsPath) {
+            canonical = game::format_sound_book(root, *text, shown);
         } else if (logical == nr::assets::kQualityPath) {
             canonical = nr::assets::format_quality(*text, shown);
         } else {

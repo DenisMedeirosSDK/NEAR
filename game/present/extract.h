@@ -46,6 +46,16 @@ struct Folders {
     std::filesystem::path cooked; // models and textures, where near cook puts them
 };
 
+struct NamedCamera {
+    std::string name;
+    nr::render::Camera camera;
+};
+
+// The viewpoints of the scene, by name. Replaces `out`.
+void scene_cameras(const nr::World& world, std::vector<NamedCamera>& out);
+// The first of them; when there is none, a camera that looks at the origin from above.
+nr::render::Camera default_camera(std::span<const NamedCamera> cameras);
+
 class Extractor {
 public:
     Extractor(Loader loader, Folders folders)
@@ -116,11 +126,6 @@ private:
         float radius = 0.f;
         float half_height = 0.f;
         uint32_t model = kNoModel;
-    };
-
-    struct NamedCamera {
-        std::string name;
-        nr::render::Camera camera;
     };
 
     nr::Result<uint32_t> load(std::string_view name, const nr::assets::Model& model);

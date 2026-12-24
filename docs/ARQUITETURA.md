@@ -48,11 +48,13 @@ NEAR/
   game/
     sim/                        regras do jogo (não conhece tela nem som)
     input/                      dispositivos → jogadores → PlayerCommand
+    config/                     arquivos de configuração do próprio jogo
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
     near_headless/              simulação sem GPU: testes e host dedicado
     near_cooker/                cozinha os assets que mudaram
+    near_listen/                grava o que se ouviria
     editor/                     ferramenta humana (fase 7)
   tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
@@ -67,7 +69,7 @@ Cada módulo é uma biblioteca estática do CMake. As dependências só descem, 
 
 ```
 apps                near_game · near_headless · editor
-game                game/present · game/input ─► game/sim
+game                game/present · game/input ─► game/sim · game/config
 apresentação        render · audio · ui             │
 simulação           physics · net · sim ◄───────────┘
 base                assets · data · input · platform · rhi
@@ -328,6 +330,8 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - `engine/audio` tem um mixer próprio, sem thread, dispositivo nem relógio: as mesmas chamadas dão as mesmas amostras, e os testes o escutam assim. O miniaudio só abre a saída e lê arquivos.
 - São até 64 vozes. Cheio, sai a de menor prioridade e, entre iguais, a mais baixa.
 - O jogo manda ordens (`audio::Sounds`) por uma fila sem trava à thread de áudio. Nenhuma espera a outra, e um som trocado só é destruído quando a thread de áudio já não o usa.
+- **`assets/config/sounds.json`** liga cada acontecimento do jogo a um som, com volume, alcance em metros, variação de tom e prioridade (`game/config/sounds.h` lista os campos). `near check` o valida, e ele recarrega com o jogo aberto, assim como cada `.wav`.
+- `game::hear` (`game/present/sounds.h`) lê os eventos do tick e decide o que se ouve, em números. Cada som toca **uma vez**, pelo ouvido mais próximo: as caixas de som são as mesmas para todos. O ouvido fica no corpo do jogador e gira com a câmera dele. `near listen` grava e lista o resultado.
 - Sem placa de som, `Output::open` falha e o jogo segue em silêncio, com aviso.
 
 ## 10. Erros, memória e threads

@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-24):** fases 0 a 4 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
+**Estado (2026-12-24):** fases 0 a 4 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `listen`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
 
 ---
 
@@ -149,10 +149,11 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, cada modelo pode ser cozido, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
-| `cook [--force]` | Cozinha em `.near/cooked/` os assets que mudaram, e apaga o que ficou sem fonte. `run`, `shot`, `bench` e `check` já fazem isso antes. `--force` refaz todos. **Existe** |
-| `run [cena] [--bots K] [--load-state S] [--report] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--no-render]` | Abre o jogo (padrão: a cena `arena`), com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Teclado ou controle entra no jogo ao apertar um botão de ação; **Esc** solta o mouse, e um clique o prende de novo. **F8** grava um relato (adiante). Alterar shader, textura, material, modelo, cena, prefab, controles ou qualidade com o jogo aberto muda a tela em menos de um segundo, e o terminal diz o que foi recarregado ou o que está errado. `--bots K` põe jogadores que jogam sozinhos nos últimos K dos 4 slots, para treinar sem companhia. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
+| `cook [--force]` | Cozinha em `.near/cooked/` os assets que mudaram, e apaga o que ficou sem fonte. `run`, `shot`, `listen`, `bench` e `check` já fazem isso antes. `--force` refaz todos. **Existe** |
+| `run [cena] [--bots K] [--load-state S] [--report] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--mute] [--no-render]` | Abre o jogo (padrão: a cena `arena`), com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Teclado ou controle entra no jogo ao apertar um botão de ação; **Esc** solta o mouse, e um clique o prende de novo. **F8** grava um relato (adiante). Alterar shader, textura, material, modelo, cena, prefab, controles ou qualidade com o jogo aberto muda a tela em menos de um segundo, e o terminal diz o que foi recarregado ou o que está errado. `--bots K` põe jogadores que jogam sozinhos nos últimos K dos 4 slots, para treinar sem companhia. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F] [--load-state S] [--save-state S]` | Simula sem janela e escreve estado e eventos. `--bots K` põe nos slots 0..K-1 jogadores que jogam sozinhos (`game/sim/bot.h`) e começam a partida; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
 | `shot <cena> [--load-state S] [--tick N] [--camera C] [--players K] [--bots] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1, com jogadores parados, que aparecem a partir de `--tick 1`, com o placar por cima; com `--bots`, eles jogam; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). **Existe** |
+| `listen <cena, replay ou relato> [--ticks N] [--bots K] [--load-state S] [-o F.wav]` | Faz pelo som o que o `shot` faz pela imagem: grava em WAV o que os jogadores ouviriam e lista cada som em texto, com tick, evento, de quem é o ouvido, volume, lado e tom. O mesmo replay dá o mesmo WAV. Sem jogadores, quem ouve é a primeira câmera da cena. **Existe** |
 | `replay <arquivo ou relato> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [nome...] [--runs N] [--update] [--slow-us N]` | Mede cenas fixas (OTIMIZACOES, seção 2) em 1080p, com bots onde há jogadores, no preset `ship`, 5 vezes cada, e compara com `tests/bench/<cpu>_<gpu>.json`; falha se piorar mais de 10%. `--update` grava a referência; `--slow-us` planta uma lentidão, para provar que ela é acusada. Leva 2 minutos. Feche outros programas pesados antes. **Existe** |
@@ -240,7 +241,7 @@ As últimas mensagens do log ficam na memória em JSONL, com tick, módulo e ní
 
 O glTF já usa metro, +Y para cima e triângulos anti-horários, e nada é convertido. As entidades olham para **-Z**: modele com a frente nesse sentido. Para conferir, ponha `models/axes.glb` na cena: 1 m em +X (vermelho), 2 m em +Y (verde), 3 m em +Z (azul) e um bloco branco na frente. Entram malha, normais, cor base, metal, rugosidade, oclusão, relevo e emissão, com texturas PNG ou JPEG; o cabeçalho de `engine/cook/gltf.h` diz o que ainda é ignorado.
 
-Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender, e `make_textures.py`, as texturas de `assets/textures/`.
+Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender, `make_textures.py`, as texturas de `assets/textures/`, e `make_sounds.py`, os sons de `assets/sounds/`.
 
 Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.blend` fica em `assets/_source/`. Todo asset externo tem origem e licença anotadas em `assets/CREDITS.md`.
 
@@ -259,8 +260,9 @@ Jobs:
 3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
 4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
 5. Em todos os jobs de teste: `near run` com bots, o driver `offscreen` e `--no-render`, para abrir e fechar o jogo sem tela nem GPU; ele grava um relato, que o `near replay` confere.
-6. Em `linux-gcc` e `linux-clang`: Vulkan por software (lavapipe) com `NEAR_REQUIRE_GPU=1`. Rodam os testes de GPU e de imagem, `near shot` e `near run` com render, sem tela. Os sanitizers ficam sem ele, porque vigiariam também o driver.
-7. Os testes cozinham os assets em todos os jobs, e o `check` também.
+6. Em todos os jobs de teste: `near listen` de uma partida, sem placa de som.
+7. Em `linux-gcc` e `linux-clang`: Vulkan por software (lavapipe) com `NEAR_REQUIRE_GPU=1`. Rodam os testes de GPU e de imagem, `near shot` e `near run` com render, sem tela. Os sanitizers ficam sem ele, porque vigiariam também o driver.
+8. Os testes cozinham os assets em todos os jobs, e o `check` também.
 
 O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam, mesmo que a primeira falhe: o cache é gravado antes de compilar o projeto. No CI o build segue após o primeiro erro, para mostrar todos de uma vez.
 

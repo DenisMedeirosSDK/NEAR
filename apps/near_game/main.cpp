@@ -2,6 +2,8 @@
 // Contract (docs/FERRAMENTAL.md,
 // section 4): errors on stderr, exit code 0 only on success.
 
+#include "audio/output.h"
+#include "audio/sounds.h"
 #include "core/assert.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -17,6 +19,7 @@
 #include "game/present/extract.h"
 #include "game/present/hud.h"
 #include "game/present/report.h"
+#include "game/present/sounds.h"
 #include "game/sim/bot.h"
 #include "game/sim/components.h"
 #include "game/sim/events.h"
@@ -79,6 +82,7 @@ struct Options {
     nr::platform::Extent size{.width = 1280, .height = 720};
     bool hidden = false;
     bool render = true;
+    bool mute = false;
 };
 
 constexpr std::string_view kUsage = R"(usage: near_game [options]
@@ -99,6 +103,7 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --watch FILE    reload what this file says that changed; near run writes it (game/present/changes.h)
   --report        write a report at the end, as F8 does; for tests
   --hidden        do not show the window
+  --mute          no sound
   --no-render     do not draw; for machines without a GPU)";
 
 std::optional<uint64_t> parse_number(std::string_view text) {
@@ -130,6 +135,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         const std::string_view arg = args[i];
         if (arg == "--no-render") {
             options.render = false;
+            continue;
+        }
+        if (arg == "--mute") {
+            options.mute = true;
             continue;
         }
         if (arg == "--debug") {
@@ -390,6 +399,36 @@ int run(const Options& options) {
         }
         scene_view = {{.camera = *camera}};
     }
+    nr::audio::Sounds sounds;
+    nr::Result<game::SoundPlayer> sound_player = game::SoundPlayer::load(
+        sounds, {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
+    if (!report(sound_player)) {
+        return 1;
+    }
+    std::unique_ptr<nr::audio::Output> loudspeaker; // none: the game goes on in silence
+    if (!options.mute) {
+        if (nr::Result<std::unique_ptr<nr::audio::Output>> opened = nr::audio::Output::open(sounds)) {
+            loudspeaker = std::move(*opened);
+            nr::log::info("audio", "playing on '{}'", loudspeaker->name());
+        } else {
+            nr::log::warn("audio", "no sound: {}", opened.error().to_string());
+        }
+    }
+    std::vector<game::Ear> ears;
+    std::vector<game::Heard> heard;
+    std::vector<game::NamedCamera> cameras;
+    const auto play_sounds = [&](const nr::World& world) {
+        if (!loudspeaker) {
+            return;
+        }
+        game::player_ears(world, looks, ears);
+        if (ears.empty()) {
+            game::scene_cameras(world, cameras);
+            ears.push_back(game::camera_ear(game::default_camera(cameras)));
+        }
+        game::hear(world, sound_player->book(), ears, heard);
+        sound_player->play(heard);
+    };
     const double frame_seconds_wanted =
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
 
@@ -427,6 +466,12 @@ int run(const Options& options) {
     std::map<std::string, std::string> problems; // by the file that was changed
     std::vector<std::string> told;               // by near run
 
+    const auto gather_looks = [&] {
+        looks.clear();
+        for (const game::LocalPlayer& player : players.players()) {
+            looks.push_back({.slot = player.slot, .yaw = player.yaw, .pitch = player.pitch});
+        }
+    };
     // Another game from the scene as it is now. The one being played goes on when the scene is not valid.
     const auto restart = [&]() -> nr::Result<void> {
         nr::Result<std::unique_ptr<Session>> next = start_session(options, jobs, "");
@@ -467,7 +512,8 @@ int run(const Options& options) {
             players.use(std::move(*next));
             return true;
         }
-        return renderer ? extractor.reload(path) : false;
+        const nr::Result<bool> sound = sound_player->reload(path);
+        return !sound || *sound || !renderer ? sound : extractor.reload(path);
     };
     const auto apply = [&](const game::Change& change) {
         if (change.kind == game::Change::Kind::Clear) {
@@ -524,6 +570,7 @@ int run(const Options& options) {
             }
         }
         ++frames;
+        sounds.update();
         if (window->minimized()) {
             // Nothing to show: the game pauses, and the time away does not count.
             nr::platform::Platform::wait(0.1);
@@ -547,6 +594,7 @@ int run(const Options& options) {
             }
         }
         window->capture_mouse(players.uses_mouse() && !mouse_busy);
+        gather_looks();
         const nr::FixedStep::Advance advance = step.advance(frame_seconds);
         if (advance.dropped_seconds > 0.0) {
             dropped += advance.dropped_seconds;
@@ -563,6 +611,7 @@ int run(const Options& options) {
             for (const nr::Event<game::PlayerPlaced>& placed : nr::events<game::PlayerPlaced>(world)) {
                 players.look(placed.data.slot, placed.data.yaw);
             }
+            play_sounds(world);
             if (renderer && !report(extractor.capture(world))) {
                 return 1;
             }
@@ -575,10 +624,7 @@ int run(const Options& options) {
         // The lines are where the bodies are now, so the meshes go there too instead of in between.
         const float alpha = panel.colliders ? 1.f : static_cast<float>(step.alpha());
         extractor.extract(alpha, frame);
-        looks.clear();
-        for (const game::LocalPlayer& player : players.players()) {
-            looks.push_back({.slot = player.slot, .yaw = player.yaw, .pitch = player.pitch});
-        }
+        gather_looks(); // again, because a tick may have turned someone
         frame.views = game::player_views(world, extractor, looks, alpha);
         const nr::platform::Extent size = window->pixel_size();
         const std::vector<nr::render::View> player_views = frame.views;

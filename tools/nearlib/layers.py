@@ -23,6 +23,7 @@ SIMULATION_SIDE = {"core", "data", "sim", "physics", "net", "assets"}
 OTHER = {
     "game/sim": SIMULATION_SIDE,
     "game/input": {"core", "data", "sim", "input"},
+    "game/config": {"core", "data"},
     "game/present": set(ENGINE) - {"cook"},  # the game reads what is already cooked
     "apps": set(ENGINE),
     "tests": set(ENGINE),
@@ -33,9 +34,10 @@ OTHER = {
 GAME = {
     "game/sim": {"game/sim"},
     "game/input": {"game/sim", "game/input"},
-    "game/present": {"game/sim", "game/present"},
-    "apps": {"game/sim", "game/input", "game/present"},
-    "tests": {"game/sim", "game/input", "game/present"},
+    "game/config": {"game/config"},
+    "game/present": {"game/sim", "game/config", "game/present"},
+    "apps": {"game/sim", "game/input", "game/config", "game/present"},
+    "tests": {"game/sim", "game/input", "game/config", "game/present"},
 }
 
 # Third-party include prefix -> folders allowed to include it directly.

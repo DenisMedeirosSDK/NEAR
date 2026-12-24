@@ -91,6 +91,8 @@ jobs:
         run: |
           python tools/near.py run arena --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
           python tools/near.py replay last --verify --preset ${{ matrix.preset }}
+      - name: Hear a match without loudspeakers
+        run: python tools/near.py listen arena --bots 4 --ticks 1500 --preset ${{ matrix.preset }}
       - name: Render without a display
         if: env.NEAR_REQUIRE_GPU == '1'
         run: |

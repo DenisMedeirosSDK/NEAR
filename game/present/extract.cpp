@@ -357,14 +357,7 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
         current_.players.push_back({.entity = entity, .transform = transform, .slot = player.slot});
     }
 
-    cameras_.clear();
-    for (const auto [entity, viewpoint, transform] :
-         world.registry.view<nr::Viewpoint, nr::Transform>().each()) {
-        nr::render::Camera camera = nr::render::look_from(transform.position, viewpoint.target);
-        camera.fov_y = nr::deg_to_rad(viewpoint.fov_y_deg);
-        cameras_.push_back({.name = std::string(world.name_of(entity)), .camera = camera});
-    }
-    std::ranges::sort(cameras_, {}, &NamedCamera::name);
+    scene_cameras(world, cameras_);
 
     before_.assign(before_.size(), kNowhere);
     for (size_t i = 0; i < previous_.drawn.size(); ++i) {
@@ -424,10 +417,24 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
     }
 }
 
+void scene_cameras(const nr::World& world, std::vector<NamedCamera>& out) {
+    out.clear();
+    for (const auto [entity, viewpoint, transform] :
+         world.registry.view<nr::Viewpoint, nr::Transform>().each()) {
+        nr::render::Camera camera = nr::render::look_from(transform.position, viewpoint.target);
+        camera.fov_y = nr::deg_to_rad(viewpoint.fov_y_deg);
+        out.push_back({.name = std::string(world.name_of(entity)), .camera = camera});
+    }
+    std::ranges::sort(out, {}, &NamedCamera::name);
+}
+
+nr::render::Camera default_camera(std::span<const NamedCamera> cameras) {
+    return cameras.empty() ? nr::render::look_from({0.f, 8.f, 16.f}, nr::Vec3(0.f)) : cameras.front().camera;
+}
+
 nr::Result<nr::render::Camera> Extractor::camera(std::string_view name) const {
     if (name.empty()) {
-        return cameras_.empty() ? nr::render::look_from({0.f, 8.f, 16.f}, nr::Vec3(0.f))
-                                : cameras_.front().camera;
+        return default_camera(cameras_);
     }
     std::string known;
     for (const NamedCamera& camera : cameras_) {
