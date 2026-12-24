@@ -6,6 +6,7 @@ add_executable(near_tests
     toolchain_test.cpp
     assets/picture_test.cpp
     audio/mixer_test.cpp
+    audio/music_test.cpp
     cook/cook_test.cpp
     cook/gltf_test.cpp
     cook/sound_test.cpp

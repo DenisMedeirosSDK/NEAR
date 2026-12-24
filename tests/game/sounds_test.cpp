@@ -120,6 +120,7 @@ TEST_CASE("sounds: a match counts down, begins, and gives everything it has a so
     REQUIRE_MESSAGE(book, (book ? "" : book.error().to_string()));
     std::vector<uint64_t> counted;
     uint64_t started = 0;
+    std::vector<std::string> music;
     size_t pushes = 0;
     size_t pushes_heard = 0;
     std::vector<game::Heard> heard;
@@ -136,6 +137,10 @@ TEST_CASE("sounds: a match counts down, begins, and gives everything it has a so
         game::player_ears(match.world, looks, ears);
         game::hear(match.world, *book, ears, heard);
         pushes += events<game::PlayerPushed>(match.world).size();
+        if (const std::string& now = game::music_of(match.world, *book).music;
+            music.empty() || music.back() != now) {
+            music.push_back(now);
+        }
         for (const game::Heard& one : heard) {
             pushes_heard += one.event == "player_pushed" ? 1 : 0;
             if (one.event == "countdown") {
@@ -149,6 +154,7 @@ TEST_CASE("sounds: a match counts down, begins, and gives everything it has a so
     CHECK(counted[1] - counted[0] == 60);
     CHECK(counted[2] - counted[1] == 60);
     CHECK(started == counted[2] + 60);
+    CHECK(music == std::vector<std::string>{"music/waiting.wav", "music/match.wav"});
     CHECK(pushes > 0);
     CHECK(pushes_heard == pushes); // each of them once
 }
@@ -171,12 +177,16 @@ TEST_CASE("sounds: the file is checked, and errors say what is wrong") {
     fails(R"({"version": 1, "player_fell": {"sound": "models/fall.glb"}})", ".wav in sounds/");
     fails(R"({"version": 1, "player_fell": {"gain": 9}})", "gain goes from 0 to 4");
     fails(R"({"version": 1, "player_fell": {"range": -1}})", "range goes from 0");
+    fails(R"({"version": 1, "music_match": {"music": "sounds/jump.wav"}})", ".wav in music/");
+    fails(R"({"version": 1, "music_match": {"music": "music/no.wav"}})", "'music/no.wav' not found");
     fails(R"({"player_fell": {}})", "version is 0");
 }
 
 TEST_CASE("sounds: the player loads them all, plays them, and reads a changed one again") {
-    audio::Sounds sounds;
-    Result<game::SoundPlayer> player = game::SoundPlayer::load(sounds, asset_folders());
+    const game::Folders folders = asset_folders();
+    audio::Music music(folders.cooked);
+    audio::Sounds sounds(&music);
+    Result<game::SoundPlayer> player = game::SoundPlayer::load(sounds, music, folders);
     REQUIRE_MESSAGE(player, (player ? "" : player.error().to_string()));
     const game::SoundBook& book = player->book();
     const std::vector<game::Heard> heard{{.event = "countdown", .cue = &book.countdown, .gain = 0.5f},
@@ -192,4 +202,13 @@ TEST_CASE("sounds: the player loads them all, plays them, and reads a changed on
     CHECK(sounds.playing() == 1); // the old one stopped
     CHECK(player->reload(game::kSoundsPath).value_or(false));
     CHECK_FALSE(player->reload("sounds/unknown.wav").value_or(true));
+
+    // With no other sound, the music is what is left.
+    player->play(book.music_match);
+    music.fill();
+    std::vector<float> longer(9600);
+    sounds.render(longer);
+    sounds.render(longer);
+    CHECK(std::ranges::any_of(longer, [](float sample) { return std::abs(sample) > 0.01f; }));
+    CHECK(player->reload(book.music_match.music).value_or(false));
 }

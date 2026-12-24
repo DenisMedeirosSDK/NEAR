@@ -12,6 +12,7 @@ target_link_libraries(near_miniaudio PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 near_module(audio
     SOURCES
         mixer.cpp
+        music.cpp
         output.cpp
         sounds.cpp
     PUBLIC

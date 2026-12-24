@@ -332,6 +332,8 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - O jogo manda ordens (`audio::Sounds`) por uma fila sem trava à thread de áudio. Nenhuma espera a outra, e um som trocado só é destruído quando a thread de áudio já não o usa.
 - **`assets/config/sounds.json`** liga cada acontecimento do jogo a um som, com volume, alcance em metros, variação de tom e prioridade (`game/config/sounds.h` lista os campos). `near check` o valida, e ele recarrega com o jogo aberto, assim como cada `.wav`.
 - `game::hear` (`game/present/sounds.h`) lê os eventos do tick e decide o que se ouve, em números. Cada som toca **uma vez**, pelo ouvido mais próximo: as caixas de som são as mesmas para todos. O ouvido fica no corpo do jogador e gira com a câmera dele. `near listen` grava e lista o resultado.
+- **Música** (`engine/audio/music.h`) é lida do disco enquanto toca, 0,4 s à frente, por uma thread própria; a de áudio só pega o que já está na memória, e disco lento vira silêncio, nunca espera. Repete sem emenda, e uma dá lugar à outra depois de sumir em meio segundo. `music_waiting` e `music_match`, no `sounds.json`, dizem qual toca fora e dentro da partida. O arquivo é aberto só a cada leitura, para que `near cook` possa trocá-lo.
+- **Volumes:** geral, efeitos e música (`audio::Volumes`), por enquanto no painel do F1; o menu de opções chega na 5.7.
 - Sem placa de som, `Output::open` falha e o jogo segue em silêncio, com aviso.
 
 ## 10. Erros, memória e threads

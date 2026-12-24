@@ -2,6 +2,7 @@
 // Contract (docs/FERRAMENTAL.md,
 // section 4): errors on stderr, exit code 0 only on success.
 
+#include "audio/music.h"
 #include "audio/output.h"
 #include "audio/sounds.h"
 #include "core/assert.h"
@@ -399,9 +400,11 @@ int run(const Options& options) {
         }
         scene_view = {{.camera = *camera}};
     }
-    nr::audio::Sounds sounds;
+    nr::audio::Music music(nr::path_from_utf8(options.cooked));
+    nr::audio::Sounds sounds(&music);
     nr::Result<game::SoundPlayer> sound_player = game::SoundPlayer::load(
-        sounds, {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
+        sounds, music,
+        {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
     if (!report(sound_player)) {
         return 1;
     }
@@ -409,6 +412,7 @@ int run(const Options& options) {
     if (!options.mute) {
         if (nr::Result<std::unique_ptr<nr::audio::Output>> opened = nr::audio::Output::open(sounds)) {
             loudspeaker = std::move(*opened);
+            music.read_in_background();
             nr::log::info("audio", "playing on '{}'", loudspeaker->name());
         } else {
             nr::log::warn("audio", "no sound: {}", opened.error().to_string());
@@ -428,6 +432,7 @@ int run(const Options& options) {
         }
         game::hear(world, sound_player->book(), ears, heard);
         sound_player->play(heard);
+        sound_player->play(game::music_of(world, sound_player->book()));
     };
     const double frame_seconds_wanted =
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
@@ -570,6 +575,7 @@ int run(const Options& options) {
             }
         }
         ++frames;
+        sounds.set_volumes(panel.volumes);
         sounds.update();
         if (window->minimized()) {
             // Nothing to show: the game pauses, and the time away does not count.

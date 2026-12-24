@@ -1,68 +1,76 @@
 {
   "version": 1,
+  "music_waiting": {
+    "music": "music/waiting.wav",
+    "gain": 0.22
+  },
+  "music_match": {
+    "music": "music/match.wav",
+    "gain": 0.22
+  },
   "player_jumped": {
     "sound": "sounds/jump.wav",
-    "gain": 0.35,
+    "gain": 0.25,
     "range": 18,
     "pitch_spread": 0.06
   },
   "player_pushed": {
     "sound": "sounds/push.wav",
-    "gain": 0.9,
+    "gain": 0.45,
     "range": 30,
     "pitch_spread": 0.08,
     "priority": 3
   },
   "player_fell": {
     "sound": "sounds/fall.wav",
-    "gain": 0.6,
+    "gain": 0.4,
     "range": 40,
     "pitch_spread": 0.05,
     "priority": 3
   },
   "crown_taken": {
     "sound": "sounds/crown_taken.wav",
-    "gain": 0.6,
+    "gain": 0.4,
     "range": 60,
     "priority": 4
   },
   "crown_dropped": {
     "sound": "sounds/crown_dropped.wav",
-    "gain": 0.6,
+    "gain": 0.4,
     "range": 60,
     "priority": 4
   },
   "point_scored": {
     "sound": "sounds/point.wav",
-    "gain": 0.15,
+    "gain": 0.12,
     "range": 12
   },
   "button_pressed": {
     "sound": "sounds/button.wav",
-    "gain": 0.6,
+    "gain": 0.4,
     "range": 25,
     "priority": 2
   },
   "door_moved": {
     "sound": "sounds/door.wav",
-    "gain": 0.7,
+    "gain": 0.45,
     "range": 30,
     "pitch_spread": 0.04,
     "priority": 2
   },
   "countdown": {
     "sound": "sounds/countdown.wav",
-    "gain": 0.6,
+    "gain": 0.4,
     "priority": 5
   },
   "match_started": {
     "sound": "sounds/start.wav",
-    "gain": 0.7,
+    "gain": 0.45,
     "priority": 5
   },
   "match_finished": {
     "sound": "sounds/finish.wav",
-    "gain": 0.8,
+    "gain": 0.5,
     "priority": 5
   }
 }

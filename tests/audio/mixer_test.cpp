@@ -159,9 +159,15 @@ TEST_CASE("mixer: many loud sounds press against the limit instead of passing it
     for (uint32_t i = 0; i < 20; ++i) {
         mixer.play(i + 1, sound, {});
     }
-    const Heard heard = listen(mixer, 10);
-    CHECK(heard.left[0] <= 1.f);
-    CHECK(heard.left[0] > 0.95f);
+    std::vector<float> stereo(20);
+    mixer.mix(stereo);
+    CHECK(stereo[0] > 10.f);
+    limit(stereo);
+    CHECK(stereo[0] <= 1.f);
+    CHECK(stereo[0] > 0.95f);
+    std::vector<float> quiet{0.f, 0.3f, -0.7f};
+    limit(quiet);
+    CHECK(quiet == std::vector<float>{0.f, 0.3f, -0.7f});
 }
 
 TEST_CASE("sounds: orders reach the voices, and a replaced sound is freed when nobody plays it") {

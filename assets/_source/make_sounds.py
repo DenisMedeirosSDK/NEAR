@@ -1,4 +1,4 @@
-"""Makes the sounds in assets/sounds/, which are code: oscillators and noise. Standard library only.
+"""Makes the sounds in assets/sounds/ and the music in assets/music/: oscillators and noise. Standard library only.
 
     python assets/_source/make_sounds.py
 
@@ -10,9 +10,10 @@ import math
 import random
 import struct
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-SOUNDS = Path(__file__).resolve().parents[1] / "sounds"
+ASSETS = Path(__file__).resolve().parents[1]
 RATE = 48000
 PEAK = 0.8
 
@@ -142,16 +143,71 @@ def finish():
     return out
 
 
+BEAT = 0.6  # seconds: 100 per minute
+BARS = 8
+CHORDS = ((110.0, 220.0, 261.63, 329.63), (87.31, 174.61, 220.0, 261.63),  # A minor, F
+          (130.81, 196.0, 261.63, 329.63), (98.0, 196.0, 246.94, 293.66))  # C, G
+
+
+def around(play):
+    """What still sounds at the end goes on over the beginning, so the music repeats without a seam."""
+    length = round(BARS * 4 * BEAT * RATE)
+    out = [0.0] * (length + 3 * RATE)
+    for bar in range(BARS):
+        play(out, bar * 4 * BEAT, CHORDS[bar % 4], bar)
+    for i in range(length, len(out)):
+        out[i - length] += out[i]
+    return out[:length]
+
+
+def pad(out, start, chord, volume):
+    for pitch in chord[1:]:
+        for detune in (0.997, 1.003):
+            tone(out, start, 4 * BEAT + 0.8, pitch * detune, volume, 0.5, 2.5, ((1, 1.0), (2, 0.25)))
+
+
+def waiting():
+    def play(out, start, chord, bar):
+        pad(out, start, chord, 0.16)
+        tone(out, start, 2.4, chord[0], 0.4, 0.02, 1.2, ((1, 1.0), (2, 0.2)))
+        for i, step in enumerate((1, 2, 3, 2)):
+            tone(out, start + i * BEAT, 1.6, chord[step] * 2, 0.22, 0.005, 0.4, BELL)
+    return around(play)
+
+
+def match():
+    def play(out, start, chord, bar):
+        pad(out, start, chord, 0.09)
+        for i in range(8):
+            half = start + i * BEAT / 2
+            tone(out, half, 0.28, chord[0] * (2 if i in (3, 6) else 1), 0.55, 0.004, 0.14, HORN)
+            tone(out, half, 0.5, chord[(1, 2, 3, 2, 1, 3, 2, 3)[i]] * 2, 0.2, 0.004, 0.12, BELL)
+            hiss(out, half + BEAT / 4, 0.05, 6000, 14000, 0.35, bar * 8 + i, 0.001, 0.015)
+        for beat in range(4):
+            tone(out, start + beat * BEAT, 0.25, glide(140, 45), 1.0, 0.002, 0.07)
+            if beat % 2 == 1:
+                hiss(out, start + beat * BEAT, 0.16, 900, 6000, 0.7, bar * 4 + beat, 0.001, 0.045)
+    return around(play)
+
+
+def write(folder, make):
+    samples = make()
+    scale = PEAK * 32767 / max(abs(s) for s in samples)
+    with wave.open(str(ASSETS / folder / f"{make.__name__}.wav"), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes(struct.pack(f"<{len(samples)}h", *(round(s * scale) for s in samples)))
+
+
 def main():
-    SOUNDS.mkdir(exist_ok=True)
-    for make in (jump, push, fall, crown_taken, crown_dropped, point, button, door, countdown, start, finish):
-        samples = make()
-        scale = PEAK * 32767 / max(abs(s) for s in samples)
-        with wave.open(str(SOUNDS / f"{make.__name__}.wav"), "wb") as file:
-            file.setnchannels(1)
-            file.setsampwidth(2)
-            file.setframerate(RATE)
-            file.writeframes(struct.pack(f"<{len(samples)}h", *(round(s * scale) for s in samples)))
+    made = {"music": (match, waiting), "sounds": (jump, push, fall, crown_taken, crown_dropped, point, button, door,
+                                                   countdown, start, finish)}
+    with ProcessPoolExecutor(4) as pool:
+        for folder, makers in made.items():
+            (ASSETS / folder).mkdir(exist_ok=True)
+            for done in [pool.submit(write, folder, make) for make in makers]:
+                done.result()
 
 
 if __name__ == "__main__":

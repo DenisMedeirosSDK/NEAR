@@ -4,6 +4,8 @@
 #include "core/hash.h"
 #include "data/binary.h"
 
+#include <algorithm>
+#include <fstream>
 #include <type_traits>
 #include <utility>
 
@@ -300,6 +302,57 @@ Result<Texture> load_texture(const std::filesystem::path& folder, std::string_vi
 
 Result<Sound> load_sound(const std::filesystem::path& folder, std::string_view asset) {
     return load<Sound>(folder, asset, read_cooked_sound);
+}
+
+Result<SoundFile> SoundFile::open(const std::filesystem::path& folder, std::string_view asset) {
+    SoundFile sound;
+    sound.path_ = cooked_path(folder, asset);
+    const auto damaged = [&](std::string_view what) {
+        return fail("loading asset '{}' from {}: {}; run: python tools/near.py cook", asset,
+                    path_to_utf8(sound.path_), what);
+    };
+    std::ifstream file(sound.path_, std::ios::binary | std::ios::ate);
+    if (!file) {
+        return damaged("it cannot be opened");
+    }
+    const auto size = static_cast<uint64_t>(file.tellg());
+    // More than what comes before the samples, whose hash is not checked: it would mean reading them all.
+    std::vector<std::byte> bytes(static_cast<size_t>(std::min<uint64_t>(size, 4096)));
+    file.seekg(0);
+    file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    data::BinaryReader in(bytes);
+    if (in.pod<uint32_t>() != kMagic || in.pod<uint32_t>() != kCookedFormat) {
+        return damaged("it is not a cooked file of this build");
+    }
+    in.pod<uint64_t>(); // hash
+    in.pod<uint64_t>(); // key
+    const uint32_t files = read_count(in);
+    for (uint32_t i = 0; i < files; ++i) {
+        in.string();
+    }
+    const auto kind = in.pod<Content>();
+    sound.channels_ = in.pod<uint32_t>();
+    const auto samples = in.pod<uint64_t>();
+    sound.start_ = in.position();
+    if (!file || in.failed() || kind != Content::Sound) {
+        return damaged("it is not a sound");
+    }
+    if (sound.channels_ < 1 || sound.channels_ > 2 || samples == 0 || samples % sound.channels_ != 0 ||
+        size - sound.start_ != samples * sizeof(int16_t)) {
+        return damaged("it is damaged");
+    }
+    sound.frames_ = samples / sound.channels_;
+    return sound;
+}
+
+Result<void> SoundFile::read(uint64_t frame, std::span<int16_t> out) const {
+    std::ifstream file(path_, std::ios::binary);
+    file.seekg(static_cast<std::streamoff>(start_ + frame * channels_ * sizeof(int16_t)));
+    file.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size_bytes()));
+    if (!file) {
+        return fail("cannot read {} samples of {} from frame {}", out.size(), path_to_utf8(path_), frame);
+    }
+    return {};
 }
 
 } // namespace nr::assets

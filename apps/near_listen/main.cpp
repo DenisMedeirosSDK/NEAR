@@ -3,6 +3,7 @@
 // stderr, exit code 0 only on success.
 
 #include "assets/sound.h"
+#include "audio/music.h"
 #include "audio/sounds.h"
 #include "core/assert.h"
 #include "core/file.h"
@@ -168,9 +169,11 @@ int run(const Options& options) {
         return 1;
     }
 
-    nr::audio::Sounds sounds;
+    nr::audio::Music music(nr::path_from_utf8(options.cooked)); // read below, not in the background
+    nr::audio::Sounds sounds(&music);
     nr::Result<game::SoundPlayer> player = game::SoundPlayer::load(
-        sounds, {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
+        sounds, music,
+        {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
     if (!report(player)) {
         return 1;
     }
@@ -184,6 +187,7 @@ int run(const Options& options) {
     std::vector<game::Ear> ears;
     std::vector<game::Heard> heard;
     std::vector<game::NamedCamera> cameras;
+    std::string playing;
     size_t count = 0;
     float peak = 0.f;
     for (size_t i = 0; i < last; ++i) {
@@ -214,6 +218,14 @@ int run(const Options& options) {
                          one.cue->sound);
         }
         count += heard.size();
+        const game::MusicCue& cue = game::music_of(world, player->book());
+        player->play(cue);
+        if (cue.music != playing) {
+            playing = cue.music;
+            std::println("tick {:>6}  {:<14}  volume {:.2f}  {}", world.tick, "music", cue.gain,
+                         playing.empty() ? "silence" : playing);
+        }
+        music.fill();
         sounds.render(block);
         for (const float sample : block) {
             peak = std::max(peak, std::abs(sample));

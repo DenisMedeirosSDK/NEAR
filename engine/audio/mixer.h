@@ -37,7 +37,8 @@ public:
     // Ends at once whatever plays it: it is about to be destroyed.
     void forget(const assets::Sound& sound);
 
-    // The next samples, left and right taking turns, from -1 to 1. Replaces what is there. Does not allocate.
+    // The next samples, left and right taking turns. Many at once go past 1: see limit(). Replaces what is
+    // there. Does not allocate.
     void mix(std::span<float> stereo);
 
     size_t playing() const;
@@ -64,5 +65,9 @@ private:
 
     std::array<Voice, kVoices> voices_;
 };
+
+// Up to 0.7 nothing changes, and above it the samples press against 1 instead of being cut, which would
+// crackle.
+void limit(std::span<float> samples);
 
 } // namespace nr::audio

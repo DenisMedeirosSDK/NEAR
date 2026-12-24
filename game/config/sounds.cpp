@@ -4,6 +4,7 @@
 #include "data/serialize.h"
 
 #include <utility>
+#include <vector>
 
 namespace game {
 
@@ -19,6 +20,16 @@ nr::Result<void> nr_validate(const SoundCue& cue) {
     }
     if (!(cue.pitch_spread >= 0.f && cue.pitch_spread <= 0.5f)) {
         return nr::fail("pitch_spread goes from 0 to 0.5, got {}", cue.pitch_spread);
+    }
+    return {};
+}
+
+nr::Result<void> nr_validate(const MusicCue& cue) {
+    if (!cue.music.empty() && (!cue.music.starts_with("music/") || !cue.music.ends_with(".wav"))) {
+        return nr::fail("music is a .wav in music/, as in \"music/match.wav\"; got '{}'", cue.music);
+    }
+    if (!(cue.gain >= 0.f && cue.gain <= 4.f)) {
+        return nr::fail("gain goes from 0 to 4, got {}", cue.gain);
     }
     return {};
 }
@@ -42,10 +53,13 @@ nr::Result<SoundBook> read_sound_book(const std::filesystem::path& assets, std::
     if (nr::Result<void> read = nr::data::read_text(text, source, book); !read) {
         return std::unexpected(std::move(read).error());
     }
+    std::vector<std::string_view> files{book.music_waiting.music, book.music_match.music};
     for (const SoundCue* cue : cues(book)) {
-        if (!cue->sound.empty() &&
-            !std::filesystem::is_regular_file(assets / nr::path_from_utf8(cue->sound))) {
-            return nr::fail("{}: asset '{}' not found in {}", source, cue->sound, nr::path_to_utf8(assets));
+        files.push_back(cue->sound);
+    }
+    for (const std::string_view file : files) {
+        if (!file.empty() && !std::filesystem::is_regular_file(assets / nr::path_from_utf8(file))) {
+            return nr::fail("{}: asset '{}' not found in {}", source, file, nr::path_to_utf8(assets));
         }
     }
     return book;

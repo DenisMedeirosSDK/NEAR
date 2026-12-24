@@ -10,6 +10,7 @@
 
 #include "assets/sound.h"
 #include "audio/mixer.h"
+#include "audio/music.h"
 
 #include <array>
 #include <atomic>
@@ -30,9 +31,19 @@ struct VoiceId {
     uint32_t id = 0;
 };
 
+// From 0 to 1, chosen by who plays.
+struct Volumes {
+    float master = 1.f;
+    float effects = 1.f;
+    float music = 1.f;
+
+    bool operator==(const Volumes&) const = default;
+};
+
 class Sounds {
 public:
-    Sounds();
+    // `music`, if any, is heard together, and must outlive it.
+    explicit Sounds(Music* music = nullptr);
     ~Sounds();
     Sounds(const Sounds&) = delete;
     Sounds& operator=(const Sounds&) = delete;
@@ -45,6 +56,8 @@ public:
     VoiceId play(SoundId sound, const Play& how);
     void adjust(VoiceId voice, float gain, float pan);
     void stop(VoiceId voice);
+
+    void set_volumes(const Volumes& volumes);
 
     // Once per frame: frees the sounds that were replaced and nobody plays any more.
     void update();
@@ -87,7 +100,14 @@ private:
     std::atomic<uint64_t> done_ = 0;
     std::atomic<size_t> playing_ = 0;
 
-    Mixer mixer_; // of the audio thread
+    std::atomic<float> effects_volume_ = 1.f; // with the master's
+    std::atomic<float> music_volume_ = 1.f;
+
+    // Of the audio thread.
+    Mixer mixer_;
+    Music* music_;
+    float effects_now_ = 1.f;
+    float music_now_ = 1.f;
 };
 
 } // namespace nr::audio

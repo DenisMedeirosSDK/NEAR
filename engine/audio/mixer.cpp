@@ -20,8 +20,6 @@ std::array<float, 2> gains(float gain, float pan) {
     return {gain * std::cos(angle), gain * std::sin(angle)};
 }
 
-// Many sounds at once go past 1. Up to the knee nothing changes, and above it they press against 1 instead of
-// being cut, which would crackle.
 float limited(float sample) {
     constexpr float kKnee = 0.7f;
     const float size = std::abs(sample);
@@ -137,7 +135,10 @@ void Mixer::mix(std::span<float> stereo) {
             voice.add_to(stereo);
         }
     }
-    for (float& sample : stereo) {
+}
+
+void limit(std::span<float> samples) {
+    for (float& sample : samples) {
         sample = limited(sample);
     }
 }

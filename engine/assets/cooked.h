@@ -48,4 +48,24 @@ Result<Model> load_model(const std::filesystem::path& folder, std::string_view a
 Result<Texture> load_texture(const std::filesystem::path& folder, std::string_view asset);
 Result<Sound> load_sound(const std::filesystem::path& folder, std::string_view asset);
 
+// A cooked sound read a part at a time, for music, which is too long to keep in memory. The file is open only
+// while it is read, so that near cook can replace it with the game open.
+class SoundFile {
+public:
+    static Result<SoundFile> open(const std::filesystem::path& folder, std::string_view asset);
+
+    uint32_t channels() const { return channels_; }
+
+    uint64_t frames() const { return frames_; }
+
+    // The samples from `frame` on, which must exist, as many as fit in `out` whole.
+    Result<void> read(uint64_t frame, std::span<int16_t> out) const;
+
+private:
+    std::filesystem::path path_;
+    uint64_t start_ = 0; // of the samples, in bytes
+    uint32_t channels_ = 1;
+    uint64_t frames_ = 0;
+};
+
 } // namespace nr::assets

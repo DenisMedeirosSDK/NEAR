@@ -134,8 +134,19 @@ void hear(const nr::World& world, const SoundBook& book, std::span<const Ear> ea
     }
 }
 
-nr::Result<SoundPlayer> SoundPlayer::load(nr::audio::Sounds& sounds, Folders folders) {
-    SoundPlayer player(sounds, std::move(folders));
+const MusicCue& music_of(const nr::World& world, const SoundBook& book) {
+    static const MusicCue silence;
+    const Match* match = find_match(world);
+    if (match == nullptr) {
+        return silence;
+    }
+    const bool playing = match->state == MatchState::Countdown || match->state == MatchState::Playing;
+    return playing ? book.music_match : book.music_waiting;
+}
+
+nr::Result<SoundPlayer> SoundPlayer::load(nr::audio::Sounds& sounds, nr::audio::Music& music,
+                                          Folders folders) {
+    SoundPlayer player(sounds, music, std::move(folders));
     if (nr::Result<void> loaded = player.load_book(); !loaded) {
         return std::unexpected(std::move(loaded).error());
     }
@@ -161,8 +172,22 @@ nr::Result<void> SoundPlayer::load_book() {
         }
         loaded_.push_back({.path = cue->sound, .id = sounds_->add(std::move(*sound))});
     }
+    for (const std::string& music : {book->music_waiting.music, book->music_match.music}) {
+        // It is read while it plays; here, only whether it can be.
+        if (nr::Result<nr::assets::SoundFile> file = nr::assets::SoundFile::open(folders_.cooked, music);
+            !music.empty() && !file) {
+            return std::unexpected(std::move(file).error());
+        }
+    }
     book_ = std::move(*book);
     return {};
+}
+
+void SoundPlayer::play(const MusicCue& cue) {
+    music_->play(cue.music, cue.gain);
+    if (playing_ != cue.music) {
+        playing_ = cue.music;
+    }
 }
 
 void SoundPlayer::play(std::span<const Heard> heard) {
@@ -179,6 +204,16 @@ void SoundPlayer::play(std::span<const Heard> heard) {
 nr::Result<bool> SoundPlayer::reload(std::string_view path) {
     if (path == kSoundsPath) {
         return load_book().transform([] { return true; });
+    }
+    if (path == book_.music_waiting.music || path == book_.music_match.music) {
+        if (nr::Result<nr::assets::SoundFile> file = nr::assets::SoundFile::open(folders_.cooked, path);
+            !file) {
+            return std::unexpected(std::move(file).error());
+        }
+        if (path == playing_) {
+            music_->again();
+        }
+        return true;
     }
     const auto found = std::ranges::find(loaded_, path, &Loaded::path);
     if (found == loaded_.end()) {

@@ -50,7 +50,7 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 
 ## 5. Fora do escopo da fase 3
 
-Som, menus, animação e rede local ficaram para as fases 5 e 6. As sombras chegaram na fase 4, e os sons, na 5: pular, empurrar, cair, coroa, ponto, botão, porta, contagem, início e fim (`assets/config/sounds.json`). Sem itens, armas nem outros modos.
+Som, menus, animação e rede local ficaram para as fases 5 e 6. As sombras chegaram na fase 4, e os sons, na 5: pular, empurrar, cair, coroa, ponto, botão, porta, contagem, início e fim, mais uma música de espera e outra de partida (`assets/config/sounds.json`). Sem itens, armas nem outros modos.
 
 ## 6. Pronto quando
 

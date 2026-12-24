@@ -3,11 +3,14 @@
 #include "core/assert.h"
 #include "core/log.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace nr::audio {
 
-Sounds::Sounds() = default;
+Sounds::Sounds(Music* music)
+    : music_(music) {}
+
 Sounds::~Sounds() = default;
 
 bool Sounds::send(const Order& order) {
@@ -63,6 +66,11 @@ void Sounds::stop(VoiceId voice) {
     }
 }
 
+void Sounds::set_volumes(const Volumes& volumes) {
+    effects_volume_.store(volumes.master * volumes.effects, std::memory_order_relaxed);
+    music_volume_.store(volumes.master * volumes.music, std::memory_order_relaxed);
+}
+
 void Sounds::update() {
     for (Retired& retired : retired_) {
         if (retired.after == UINT64_MAX &&
@@ -96,6 +104,21 @@ void Sounds::render(std::span<float> stereo) {
     }
     done_.store(done, std::memory_order_release);
     mixer_.mix(stereo);
+    // From the volume there was to the one there is along the block, to not click.
+    const float effects = effects_volume_.load(std::memory_order_relaxed);
+    const float step = (effects - effects_now_) / static_cast<float>(std::max<size_t>(stereo.size() / 2, 1));
+    for (size_t frame = 0; frame < stereo.size() / 2; ++frame) {
+        const float volume = effects_now_ + step * static_cast<float>(frame);
+        stereo[frame * 2] *= volume;
+        stereo[frame * 2 + 1] *= volume;
+    }
+    effects_now_ = effects;
+    const float music = music_volume_.load(std::memory_order_relaxed);
+    if (music_ != nullptr) {
+        music_->add_to(stereo, music_now_, music);
+    }
+    music_now_ = music;
+    limit(stereo);
     playing_.store(mixer_.playing(), std::memory_order_relaxed);
 }
 
