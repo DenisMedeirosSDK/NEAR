@@ -169,6 +169,9 @@ void Device::release(const Retired& retired) {
     case VK_OBJECT_TYPE_PIPELINE:
         vkDestroyPipeline(device_, handle_from<VkPipeline>(retired.object), nullptr);
         break;
+    case VK_OBJECT_TYPE_SAMPLER: // not an object: an index in the array of textures
+        free_textures_.push_back(static_cast<uint32_t>(retired.object));
+        break;
     default:
         NR_ASSERT(false, "Device::release does not know object type {}", static_cast<int>(retired.type));
     }

@@ -56,7 +56,8 @@ constexpr uint32_t kMaxVertices = 1'000'000;
 constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
 constexpr uint32_t kNotVisible = UINT32_MAX;
-constexpr VkClearColorValue kSky{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
+// Before tone mapping, which darkens it.
+constexpr VkClearColorValue kSky{.float32 = {0.0566f, 0.0666f, 0.0866f, 1.f}};
 
 VkFormat format_of(assets::TextureFormat format) {
     switch (format) {

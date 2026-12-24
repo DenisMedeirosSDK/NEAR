@@ -293,7 +293,8 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
 - **Forward+ em clusters** com pré-passo de profundidade e MSAA.
-- Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
+- Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. A ordem do quadro está em `Renderer::Impl::record` (`engine/render/renderer.cpp`), e a declaração, em `engine/render/passes.h`. Um render graph completo só se a lista de passes justificar.
+- A cena é desenhada como luz, sem limite, numa imagem de 16 bits por canal em ponto flutuante. O passe `tonemap` aplica a exposição e o Khronos PBR Neutral, que mantém a cor do material e só comprime o que passa de 0,8; os operadores do tipo filme mudariam as cores que identificam os jogadores.
 - Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.
 - As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro. Com mais de uma view, uma linha preta de 2 pixels as separa; com 3 jogadores, o quarto que sobra fica preto.
 - Renderiza sem janela, o que torna `near shot` possível.

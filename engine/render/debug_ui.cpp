@@ -25,17 +25,10 @@ static_assert(sizeof(ImDrawVert) == 20, "shaders/ui.slang reads vertices of 5 wo
 
 } // namespace
 
-Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& scene, VkFormat color,
-                                                 VkFormat depth) {
+Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& scene, VkFormat color) {
     std::unique_ptr<DebugUi> ui(new DebugUi(device));
-    const Result<VkPipeline> pipeline = device.create_pipeline({.name = "ui",
-                                                                .code = shaders::ui(),
-                                                                .color = color,
-                                                                .depth = depth,
-                                                                .cull = VK_CULL_MODE_NONE,
-                                                                .depth_write = false,
-                                                                .depth_compare = VK_COMPARE_OP_ALWAYS,
-                                                                .blend = true});
+    const Result<VkPipeline> pipeline = device.create_pipeline(
+        {.name = "ui", .code = shaders::ui(), .color = color, .cull = VK_CULL_MODE_NONE, .blend = true});
     if (!pipeline) {
         return std::unexpected(pipeline.error());
     }

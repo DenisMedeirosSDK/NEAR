@@ -53,6 +53,7 @@ struct FeatureSupport {
     bool variable_descriptor_count = false;
     bool update_after_bind_sampled_image = false;
     bool update_after_bind_storage_buffer = false;
+    bool update_unused_while_pending = false;
     bool nonuniform_sampled_image_indexing = false;
     bool draw_indirect_count = false;
     bool multi_draw_indirect = false;
@@ -121,9 +122,10 @@ public:
     // set of textures and samplers.
     VkPipelineLayout pipeline_layout() const { return pipeline_layout_; }
 
-    // Makes an image with VK_IMAGE_USAGE_SAMPLED_BIT readable by every shader, as textures[index]. For as
-    // long as the Device lives: do not destroy the image.
+    // Makes an image with VK_IMAGE_USAGE_SAMPLED_BIT readable by every shader, as textures[index]. Before
+    // destroying the image, give the index back: it is reused once no frame in flight can read it.
     Result<uint32_t> bind_texture(ImageHandle image);
+    void unbind_texture(uint32_t index);
 
     // Once per command buffer, before drawing.
     void bind_globals(VkCommandBuffer commands) const;
@@ -211,7 +213,8 @@ private:
     VkDescriptorPool global_pool_ = VK_NULL_HANDLE;
     VkDescriptorSet global_set_ = VK_NULL_HANDLE;
     VkSampler sampler_ = VK_NULL_HANDLE;
-    uint32_t textures_ = 0;
+    uint32_t textures_ = 0;               // indices given at least once
+    std::vector<uint32_t> free_textures_; // of those, the ones to give again
     std::filesystem::path pipeline_cache_path_;
     uint64_t pipeline_cache_hash_ = 0; // of what is on disk
     Pool<Buffer> buffers_;

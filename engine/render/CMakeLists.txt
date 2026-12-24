@@ -6,8 +6,10 @@ near_module(render
         frame.cpp
         frame_data.cpp
         lines.cpp
+        passes.cpp
         renderer.cpp
         scene.cpp
+        tonemap.cpp
     PUBLIC
         near::assets
         near::core
@@ -19,5 +21,6 @@ near_module(render
 near_shaders(near_render
     shaders/lines.slang
     shaders/scene.slang
+    shaders/tonemap.slang
     shaders/ui.slang
 )

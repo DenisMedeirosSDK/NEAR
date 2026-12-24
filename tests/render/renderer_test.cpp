@@ -8,6 +8,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <ostream>
@@ -105,4 +106,40 @@ TEST_CASE("render: a divided screen draws fewer triangles in each view") {
     CHECK(triangles(1, 1.f) == 16384);
     CHECK(triangles(4, 3.f) < triangles(1, 3.f));
     CHECK(triangles(1, 40.f) < 1500);
+}
+
+TEST_CASE("render: strong light turns white little by little instead of clipping") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const nr::Result<MeshId> box = renderer->add_mesh("box", pack(make_box(nr::Vec3(0.5f))));
+    REQUIRE(box);
+    // An orange wall that faces the sun and fills the picture.
+    Frame frame{.instances = {{.tint = {0.8f, 0.3f, 0.05f, 1.f}, .mesh = *box}},
+                .views = {{.camera = look_from({0.f, 0.f, 0.8f}, {0.f, 0.f, 0.f})}},
+                .sun = {.direction = {0.f, 0.f, -1.f}, .ambient = nr::Vec3(0.f)}};
+    const auto wall = [&](float light) {
+        frame.sun.color = nr::Vec3(light * nr::kPi);
+        const nr::Result<Picture> picture = renderer->capture(frame, {.width = 32, .height = 32});
+        REQUIRE(picture);
+        return picture->at(16, 16);
+    };
+    std::array<uint8_t, 4> before = wall(0.5f);
+    for (const float light : {1.f, 2.f, 4.f, 8.f, 16.f}) {
+        CAPTURE(light);
+        const std::array<uint8_t, 4> now = wall(light);
+        CHECK(now[0] < 255);
+        CHECK(now[0] >= before[0]);
+        CHECK(now[1] > before[1]); // still tells one light from the other
+        CHECK(now[2] > before[2]);
+        CHECK(now[0] > now[1]); // and still orange
+        CHECK(now[1] > now[2]);
+        before = now;
+    }
+    // The exposure does the same as more light.
+    frame.exposure = 16.f;
+    const std::array<uint8_t, 4> exposed = wall(1.f);
+    CHECK(std::abs(exposed[0] - before[0]) <= 1);
+    CHECK(std::abs(exposed[1] - before[1]) <= 1);
 }

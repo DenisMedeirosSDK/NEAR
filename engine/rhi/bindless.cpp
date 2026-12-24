@@ -1,6 +1,7 @@
 // The part of Device with the one descriptor set of the engine: every texture in an array, indexed by
 // materials. Buffers need no descriptors, since shaders read them by address.
 
+#include "core/assert.h"
 #include "core/error.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
@@ -46,10 +47,11 @@ Result<void> Device::create_bindless() {
                                                            .descriptorCount = 1,
                                                            .stageFlags = VK_SHADER_STAGE_ALL,
                                                            .pImmutableSamplers = &sampler_}};
-    // Most of the array is empty. Textures are written after the upload that filled them, which waited for
-    // everything submitted before, so no frame is using the set by then.
+    // Most of the array is empty, and an index is written while frames in flight read others.
     const std::array<VkDescriptorBindingFlags, 2> flags{
-        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT, 0};
+        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
+            VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT,
+        0};
     const VkDescriptorSetLayoutBindingFlagsCreateInfo flags_info{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
         .bindingCount = static_cast<uint32_t>(flags.size()),
@@ -91,19 +93,31 @@ Result<void> Device::create_bindless() {
 }
 
 Result<uint32_t> Device::bind_texture(ImageHandle image) {
-    if (textures_ == kMaxTextures) {
+    if (free_textures_.empty() && textures_ == kMaxTextures) {
         return fail("the engine holds {} textures and all are taken", kMaxTextures);
+    }
+    uint32_t index = textures_;
+    if (free_textures_.empty()) {
+        ++textures_;
+    } else {
+        index = free_textures_.back();
+        free_textures_.pop_back();
     }
     const VkDescriptorImageInfo info{.imageView = get(image).view, .imageLayout = use::kSampled.layout};
     const VkWriteDescriptorSet write{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                                      .dstSet = global_set_,
                                      .dstBinding = kTexturesBinding,
-                                     .dstArrayElement = textures_,
+                                     .dstArrayElement = index,
                                      .descriptorCount = 1,
                                      .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                                      .pImageInfo = &info};
     vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
-    return textures_++;
+    return index;
+}
+
+void Device::unbind_texture(uint32_t index) {
+    NR_ASSERT(index < textures_, "texture {} of {} was never bound", index, textures_);
+    retire({.type = VK_OBJECT_TYPE_SAMPLER, .object = index});
 }
 
 void Device::bind_globals(VkCommandBuffer commands) const {

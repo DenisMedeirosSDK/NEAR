@@ -25,6 +25,7 @@ FeatureSupport everything() {
             .variable_descriptor_count = true,
             .update_after_bind_sampled_image = true,
             .update_after_bind_storage_buffer = true,
+            .update_unused_while_pending = true,
             .nonuniform_sampled_image_indexing = true,
             .draw_indirect_count = true,
             .multi_draw_indirect = true,

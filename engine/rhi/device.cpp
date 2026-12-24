@@ -165,6 +165,7 @@ void enable_required(FeatureChain& chain) {
     chain.v12.descriptorBindingVariableDescriptorCount = VK_TRUE;
     chain.v12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
     chain.v12.descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE;
+    chain.v12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
     chain.v12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
     chain.v12.drawIndirectCount = VK_TRUE;
     chain.v13.dynamicRendering = VK_TRUE;
@@ -209,6 +210,7 @@ Candidate inspect(VkPhysicalDevice device, bool presentation) {
         support.update_after_bind_sampled_image = chain.v12.descriptorBindingSampledImageUpdateAfterBind != 0;
         support.update_after_bind_storage_buffer =
             chain.v12.descriptorBindingStorageBufferUpdateAfterBind != 0;
+        support.update_unused_while_pending = chain.v12.descriptorBindingUpdateUnusedWhilePending != 0;
         support.nonuniform_sampled_image_indexing = chain.v12.shaderSampledImageArrayNonUniformIndexing != 0;
         support.draw_indirect_count = chain.v12.drawIndirectCount != 0;
         support.dynamic_rendering = chain.v13.dynamicRendering != 0;
@@ -279,7 +281,7 @@ std::vector<std::string> missing_features(const FeatureSupport& support, bool pr
             std::format("Vulkan 1.3 (the driver offers {})", version_string(support.api_version)));
         return missing; // the feature structures below do not exist before 1.3
     }
-    const std::array<std::pair<bool, const char*>, 19> checks{{
+    const std::array<std::pair<bool, const char*>, 20> checks{{
         {support.dynamic_rendering, "dynamicRendering"},
         {support.synchronization2, "synchronization2"},
         {support.maintenance4, "maintenance4"},
@@ -291,6 +293,7 @@ std::vector<std::string> missing_features(const FeatureSupport& support, bool pr
         {support.variable_descriptor_count, "descriptorBindingVariableDescriptorCount"},
         {support.update_after_bind_sampled_image, "descriptorBindingSampledImageUpdateAfterBind"},
         {support.update_after_bind_storage_buffer, "descriptorBindingStorageBufferUpdateAfterBind"},
+        {support.update_unused_while_pending, "descriptorBindingUpdateUnusedWhilePending"},
         {support.nonuniform_sampled_image_indexing, "shaderSampledImageArrayNonUniformIndexing"},
         {support.draw_indirect_count, "drawIndirectCount"},
         {support.multi_draw_indirect, "multiDrawIndirect"},

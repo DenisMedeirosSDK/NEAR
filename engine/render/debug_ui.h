@@ -16,8 +16,7 @@ namespace nr::render {
 
 class DebugUi {
 public:
-    static Result<std::unique_ptr<DebugUi>> create(rhi::Device& device, Scene& scene, VkFormat color,
-                                                   VkFormat depth);
+    static Result<std::unique_ptr<DebugUi>> create(rhi::Device& device, Scene& scene, VkFormat color);
 
     DebugUi(const DebugUi&) = delete;
     DebugUi& operator=(const DebugUi&) = delete;

@@ -92,6 +92,8 @@ struct Frame {
     std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;
+    // Multiplies the light before it is fit into what a screen shows.
+    float exposure = 1.f;
 };
 
 // What one view of the last frame drew.

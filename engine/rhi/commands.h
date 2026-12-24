@@ -6,6 +6,7 @@
 #include "rhi/vulkan.h"
 
 #include <cstdint>
+#include <span>
 
 namespace nr::rhi {
 
@@ -49,6 +50,13 @@ struct MipRange {
     uint32_t first = 0;
     uint32_t count = VK_REMAINING_MIP_LEVELS;
 };
+
+VkImageMemoryBarrier2 image_barrier(VkImage image, const ImageUse& from, const ImageUse& to,
+                                    VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+                                    MipRange mips = {});
+
+// Several at once cost the GPU one wait instead of one each.
+void barriers(VkCommandBuffer commands, std::span<const VkImageMemoryBarrier2> images);
 
 void barrier(VkCommandBuffer commands, VkImage image, const ImageUse& from, const ImageUse& to,
              VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT, MipRange mips = {});

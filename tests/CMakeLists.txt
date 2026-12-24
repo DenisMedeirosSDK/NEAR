@@ -31,6 +31,7 @@ add_executable(near_tests
     platform/window_test.cpp
     render/frame_test.cpp
     render/image_test.cpp
+    render/passes_test.cpp
     render/renderer_test.cpp
     rhi/device_test.cpp
     rhi/frames_test.cpp
