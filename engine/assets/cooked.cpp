@@ -42,8 +42,11 @@ uint32_t read_count(data::BinaryReader& in) {
     return count;
 }
 
+enum class Content : uint32_t { Model, Texture };
+
 struct Opened {
     CookedSource source;
+    Content kind = Content::Model;
     std::span<const std::byte> content;
 };
 
@@ -67,11 +70,82 @@ Result<Opened> open(std::span<const std::byte> file) {
     for (uint32_t i = 0; i < files; ++i) {
         opened.source.files.push_back(in.string());
     }
+    opened.kind = in.pod<Content>();
     if (in.failed()) {
         return fail("it is damaged");
     }
     opened.content = file.subspan(in.position());
     return opened;
+}
+
+Result<data::BinaryReader> open_as(std::span<const std::byte> file, Content kind) {
+    const Result<Opened> opened = open(file);
+    if (!opened) {
+        return std::unexpected(opened.error());
+    }
+    if (opened->kind != kind) {
+        return fail("it is a {}", opened->kind == Content::Model ? "model" : "texture");
+    }
+    return data::BinaryReader(opened->content);
+}
+
+Result<void> check_end(const data::BinaryReader& in) {
+    if (in.failed() || in.remaining() != 0) {
+        return fail("its content does not match its format; was kCookedFormat changed with it?");
+    }
+    return {};
+}
+
+data::BinaryWriter start(const CookedSource& source, Content kind) {
+    data::BinaryWriter body;
+    body.pod(source.key);
+    body.pod(static_cast<uint32_t>(source.files.size()));
+    for (const std::string& file : source.files) {
+        body.string(file);
+    }
+    body.pod(kind);
+    return body;
+}
+
+std::vector<std::byte> finish(const data::BinaryWriter& body) {
+    data::BinaryWriter out;
+    out.pod(kMagic);
+    out.pod(kCookedFormat);
+    out.pod(hash_bytes(body.bytes));
+    out.raw(body.bytes.data(), body.bytes.size());
+    return std::move(out.bytes);
+}
+
+void write_texture(data::BinaryWriter& body, const Texture& texture) {
+    body.pod(texture.width);
+    body.pod(texture.height);
+    body.pod(texture.mips);
+    body.pod(texture.format);
+    write_array(body, texture.bytes);
+}
+
+Texture read_texture(data::BinaryReader& in) {
+    Texture texture;
+    texture.width = in.pod<uint32_t>();
+    texture.height = in.pod<uint32_t>();
+    texture.mips = in.pod<uint32_t>();
+    texture.format = in.pod<TextureFormat>();
+    texture.bytes = read_array<std::byte>(in);
+    return texture;
+}
+
+// Says which asset it was and how to make it again.
+template <class T>
+Result<T> load(const std::filesystem::path& folder, std::string_view asset,
+               Result<T> (*read)(std::span<const std::byte>)) {
+    const std::filesystem::path path = cooked_path(folder, asset);
+    const Result<std::vector<std::byte>> file = read_bytes(path);
+    Result<T> content = file ? read(*file) : Result<T>(std::unexpected(file.error()));
+    if (!content) {
+        return forward_error(std::move(content), "loading asset '{}' from {}; run: python tools/near.py cook",
+                             asset, path_to_utf8(path));
+    }
+    return content;
 }
 
 } // namespace
@@ -83,12 +157,7 @@ std::filesystem::path cooked_path(const std::filesystem::path& folder, std::stri
 }
 
 std::vector<std::byte> write_cooked(const Model& model, const CookedSource& source) {
-    data::BinaryWriter body;
-    body.pod(source.key);
-    body.pod(static_cast<uint32_t>(source.files.size()));
-    for (const std::string& file : source.files) {
-        body.string(file);
-    }
+    data::BinaryWriter body = start(source, Content::Model);
     body.pod(static_cast<uint32_t>(model.parts.size()));
     for (const ModelPart& part : model.parts) {
         body.pod(part.material);
@@ -104,23 +173,25 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
     for (const ModelMaterial& material : model.materials) {
         body.string(material.name);
         data::save(body, material.base_color);
-        body.pod(material.texture);
+        body.pod(material.metallic);
+        body.pod(material.roughness);
+        data::save(body, material.emission);
+        body.pod(material.color_texture);
+        body.pod(material.surface_texture);
+        body.pod(material.normal_texture);
+        body.pod(material.emission_texture);
     }
     body.pod(static_cast<uint32_t>(model.textures.size()));
     for (const Texture& texture : model.textures) {
-        body.pod(texture.width);
-        body.pod(texture.height);
-        body.pod(texture.mips);
-        body.pod(texture.format);
-        write_array(body, texture.bytes);
+        write_texture(body, texture);
     }
+    return finish(body);
+}
 
-    data::BinaryWriter out;
-    out.pod(kMagic);
-    out.pod(kCookedFormat);
-    out.pod(hash_bytes(body.bytes));
-    out.raw(body.bytes.data(), body.bytes.size());
-    return std::move(out.bytes);
+std::vector<std::byte> write_cooked(const Texture& texture, const CookedSource& source) {
+    data::BinaryWriter body = start(source, Content::Texture);
+    write_texture(body, texture);
+    return finish(body);
 }
 
 Result<CookedSource> cooked_source(std::span<const std::byte> file) {
@@ -132,11 +203,11 @@ Result<CookedSource> cooked_source(std::span<const std::byte> file) {
 }
 
 Result<Model> read_cooked_model(std::span<const std::byte> file) {
-    const Result<Opened> opened = open(file);
+    Result<data::BinaryReader> opened = open_as(file, Content::Model);
     if (!opened) {
-        return std::unexpected(opened.error());
+        return std::unexpected(std::move(opened).error());
     }
-    data::BinaryReader in(opened->content);
+    data::BinaryReader& in = *opened;
     Model model;
     model.parts.resize(read_count(in));
     for (ModelPart& part : model.parts) {
@@ -153,31 +224,42 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
     for (ModelMaterial& material : model.materials) {
         material.name = in.string();
         data::load(in, material.base_color);
-        material.texture = in.pod<uint32_t>();
+        material.metallic = in.pod<float>();
+        material.roughness = in.pod<float>();
+        data::load(in, material.emission);
+        material.color_texture = in.pod<uint32_t>();
+        material.surface_texture = in.pod<uint32_t>();
+        material.normal_texture = in.pod<uint32_t>();
+        material.emission_texture = in.pod<uint32_t>();
     }
     model.textures.resize(read_count(in));
     for (Texture& texture : model.textures) {
-        texture.width = in.pod<uint32_t>();
-        texture.height = in.pod<uint32_t>();
-        texture.mips = in.pod<uint32_t>();
-        texture.format = in.pod<TextureFormat>();
-        texture.bytes = read_array<std::byte>(in);
+        texture = read_texture(in);
     }
-    if (in.failed() || in.remaining() != 0) {
-        return fail("its content does not match its format; was kCookedFormat changed with it?");
+    if (Result<void> ended = check_end(in); !ended) {
+        return std::unexpected(std::move(ended).error());
     }
     return model;
 }
 
-Result<Model> load_model(const std::filesystem::path& folder, std::string_view asset) {
-    const std::filesystem::path path = cooked_path(folder, asset);
-    const Result<std::vector<std::byte>> file = read_bytes(path);
-    Result<Model> model = file ? read_cooked_model(*file) : Result<Model>(std::unexpected(file.error()));
-    if (!model) {
-        return forward_error(std::move(model), "loading asset '{}' from {}; run: python tools/near.py cook",
-                             asset, path_to_utf8(path));
+Result<Texture> read_cooked_texture(std::span<const std::byte> file) {
+    Result<data::BinaryReader> opened = open_as(file, Content::Texture);
+    if (!opened) {
+        return std::unexpected(std::move(opened).error());
     }
-    return model;
+    Texture texture = read_texture(*opened);
+    if (Result<void> ended = check_end(*opened); !ended) {
+        return std::unexpected(std::move(ended).error());
+    }
+    return texture;
+}
+
+Result<Model> load_model(const std::filesystem::path& folder, std::string_view asset) {
+    return load<Model>(folder, asset, read_cooked_model);
+}
+
+Result<Texture> load_texture(const std::filesystem::path& folder, std::string_view asset) {
+    return load<Texture>(folder, asset, read_cooked_texture);
 }
 
 } // namespace nr::assets

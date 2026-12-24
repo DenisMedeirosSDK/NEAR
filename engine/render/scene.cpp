@@ -26,20 +26,27 @@ static_assert(sizeof(GpuInstance) == 96);
 
 struct GpuMaterial {
     Vec4 base_color;
-    uint32_t base_texture;
+    Vec3 emission;
+    float metallic;
+    float roughness;
+    uint32_t color_texture;
+    uint32_t surface_texture;
+    uint32_t normal_texture;
+    uint32_t emission_texture;
     std::array<uint32_t, 3> unused;
 };
 
-static_assert(sizeof(GpuMaterial) == 32);
+static_assert(sizeof(GpuMaterial) == 64);
 
 struct GpuView {
     Mat4 world_to_clip;
     Vec4 to_sun;
     Vec4 sun_color;
     Vec4 ambient;
+    Vec4 eye;
 };
 
-static_assert(sizeof(GpuView) == 112);
+static_assert(sizeof(GpuView) == 128);
 
 struct Constants {
     VkDeviceAddress view;
@@ -110,7 +117,7 @@ Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color
         wanted.handle = *buffer;
     }
 
-    // Texture 0 and material 0: plain white.
+    // Texture 0 is what an index of 0 means, none, and is white. Material 0 is plain white.
     const Result<TextureId> white =
         scene->add_texture("white", {.width = 1, .height = 1, .rgba = {255, 255, 255, 255}});
     if (!white) {
@@ -224,8 +231,15 @@ Result<MaterialId> Scene::add_material(const Material& material) {
     if (material_count_ == kMaxMaterials) {
         return fail("the engine holds {} materials and all are taken", kMaxMaterials);
     }
-    const GpuMaterial gpu{
-        .base_color = material.base_color, .base_texture = material.base_texture.index, .unused = {}};
+    const GpuMaterial gpu{.base_color = material.base_color,
+                          .emission = material.emission,
+                          .metallic = material.metallic,
+                          .roughness = material.roughness,
+                          .color_texture = material.color_texture.index,
+                          .surface_texture = material.surface_texture.index,
+                          .normal_texture = material.normal_texture.index,
+                          .emission_texture = material.emission_texture.index,
+                          .unused = {}};
     if (Result<void> sent = device_.upload(materials_, VkDeviceSize{material_count_} * sizeof(GpuMaterial),
                                            std::as_bytes(std::span(&gpu, 1)));
         !sent) {
@@ -278,7 +292,8 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
         const GpuView gpu{.world_to_clip = world_to_clip(view.camera, aspect_of(rect)),
                           .to_sun = Vec4(-glm::normalize(frame.sun.direction), 0.f),
                           .sun_color = Vec4(frame.sun.color, 0.f),
-                          .ambient = Vec4(frame.sun.ambient, 0.f)};
+                          .ambient = Vec4(frame.sun.ambient, 0.f),
+                          .eye = Vec4(view.camera.position, 1.f)};
         std::memcpy(memory + offset, &gpu, sizeof(gpu));
         ViewDraw draw{.rect = rect,
                       .view = buffer->address + offset,

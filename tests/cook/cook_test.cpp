@@ -115,7 +115,7 @@ bool same(const cook::ImportedModel& a, const assets::Model& b) {
     for (size_t i = 0; i < a.materials.size(); ++i) {
         if (a.materials[i].name != b.materials[i].name ||
             a.materials[i].base_color != b.materials[i].base_color ||
-            a.materials[i].texture != b.materials[i].texture) {
+            a.materials[i].color_texture != b.materials[i].color_texture) {
             return false;
         }
     }
@@ -287,6 +287,6 @@ TEST_CASE("cook: a change in what is cooked comes with a new version") {
     kitchen.run();
     const Result<assets::Model> model = assets::load_model(kitchen.output, "models/crate.glb");
     REQUIRE(model);
-    CHECK(hash_bytes(assets::write_cooked(*model, {})) == 5720797294797045850u);
+    CHECK(hash_bytes(assets::write_cooked(*model, {})) == 9311823784155058555u);
 }
 #endif

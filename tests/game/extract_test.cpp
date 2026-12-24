@@ -46,16 +46,30 @@ struct Fixture {
     World world{game::make_schema()};
     std::vector<std::string> loaded;
     uint32_t next_mesh = 0;
-    game::Extractor extractor{[this](std::string_view name, const assets::Model& model) {
-                                  loaded.emplace_back(name);
-                                  std::vector<render::Part> parts;
-                                  for (const assets::ModelPart& part : model.parts) {
-                                      CHECK_FALSE(part.mesh.indices.empty());
-                                      parts.push_back({.mesh = {next_mesh++}, .material = {part.material}});
-                                  }
-                                  return Result<std::vector<render::Part>>(std::move(parts));
-                              },
-                              cooked_assets()};
+    std::vector<render::Material> materials;
+    game::Extractor extractor{{.model =
+                                   [this](std::string_view name, const assets::Model& model) {
+                                       loaded.emplace_back(name);
+                                       std::vector<render::Part> parts;
+                                       for (const assets::ModelPart& part : model.parts) {
+                                           CHECK_FALSE(part.mesh.indices.empty());
+                                           parts.push_back(
+                                               {.mesh = {next_mesh++}, .material = {part.material}});
+                                       }
+                                       return Result<std::vector<render::Part>>(std::move(parts));
+                                   },
+                               .texture =
+                                   [this](std::string_view name, const assets::Texture&) {
+                                       loaded.emplace_back(name);
+                                       return Result<render::TextureId>(render::TextureId{7});
+                                   },
+                               .material =
+                                   [this](const render::Material& material) {
+                                       materials.push_back(material);
+                                       return Result<render::MaterialId>(
+                                           render::MaterialId{100 + static_cast<uint32_t>(materials.size())});
+                                   }},
+                              asset_folders()};
     render::Frame frame;
 
     Fixture() {
@@ -213,4 +227,33 @@ TEST_CASE("extract: visuals and viewpoints are validated") {
               .starts_with("test.json:1:55: asset 'models/none.glb' not found"));
     CHECK(error(R"({"model": "models/crate.glb", "shape": "box"})").find("its own shape") !=
           std::string::npos);
+}
+
+TEST_CASE("extract: a material of a file replaces the one of the model, and is loaded once") {
+    Fixture f;
+    World world{game::make_schema()};
+    REQUIRE(load_scene_text(world, R"({"version": 1, "entities": {
+        "a": {"transform": {}, "visual": {"material": "materials/gold.json"}},
+        "b": {"transform": {}, "visual": {"model": "models/crown.glb", "material": "materials/gold.json"}},
+        "c": {"transform": {}, "visual": {"material": "materials/tiles.json"}}}})",
+                            "t.json"));
+    REQUIRE(f.extractor.capture(world));
+    REQUIRE(f.extractor.capture(world));
+    f.extractor.extract(1.f, f.frame);
+    REQUIRE(f.materials.size() == 2);
+    size_t golden = 0;
+    for (const render::Instance& instance : f.frame.instances) {
+        golden += f.materials.at(instance.material.index - 101).normal_texture.index == 0 ? 1 : 0;
+    }
+    CHECK(golden == f.frame.instances.size() - 1);
+    const auto tiles = std::ranges::find(f.materials, 1.f, &render::Material::roughness);
+    REQUIRE(tiles != f.materials.end());
+    CHECK(tiles->normal_texture.index == 7);
+
+    REQUIRE(load_scene_text(world, R"({"version": 1, "entities": {
+        "d": {"transform": {}, "visual": {"material": "materials/unknown.json"}}}})",
+                            "t.json"));
+    const Result<void> missing = f.extractor.capture(world);
+    REQUIRE_FALSE(missing);
+    CHECK(missing.error().to_string().find("'d'") != std::string::npos);
 }

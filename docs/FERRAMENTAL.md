@@ -238,9 +238,9 @@ As últimas mensagens do log ficam na memória em JSONL, com tick, módulo e ní
 | Áudio | WAV na fonte; formato comprimido para música |
 | UI | `.rml` e `.rcss`, texto que a IA edita direto |
 
-O glTF já usa metro, +Y para cima e triângulos anti-horários, e nada é convertido. As entidades olham para **-Z**: modele com a frente nesse sentido. Para conferir, ponha `models/axes.glb` na cena: 1 m em +X (vermelho), 2 m em +Y (verde), 3 m em +Z (azul) e um bloco branco na frente. Por enquanto entram malha, normais, cor base e sua textura (PNG ou JPEG); o cabeçalho de `engine/cook/gltf.h` diz o que ainda é ignorado.
+O glTF já usa metro, +Y para cima e triângulos anti-horários, e nada é convertido. As entidades olham para **-Z**: modele com a frente nesse sentido. Para conferir, ponha `models/axes.glb` na cena: 1 m em +X (vermelho), 2 m em +Y (verde), 3 m em +Z (azul) e um bloco branco na frente. Entram malha, normais, cor base, metal, rugosidade, oclusão, relevo e emissão, com texturas PNG ou JPEG; o cabeçalho de `engine/cook/gltf.h` diz o que ainda é ignorado.
 
-Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender.
+Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender, e `make_textures.py`, as texturas de `assets/textures/`.
 
 Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.blend` fica em `assets/_source/`. Todo asset externo tem origem e licença anotadas em `assets/CREDITS.md`.
 

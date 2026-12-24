@@ -44,7 +44,7 @@ TEST_CASE("texture: a compressed picture takes a quarter and looks the same") {
     const Result<cook::ImportedModel> crate =
         cook::read_gltf(std::filesystem::path(NEAR_SOURCE_DIR) / "assets/models/crate.glb");
     REQUIRE(crate);
-    const Picture& picture = crate->pictures.at(0);
+    const Picture& picture = crate->pictures.at(0).picture;
     const Texture texture = cook::make_texture(picture, TextureFormat::Color);
     CHECK(texture.mips == 8); // 128 pixels
     CHECK(mips_of(texture)[0].size() == picture.rgba.size() / 4);

@@ -12,6 +12,7 @@ add_executable(near_tests
     core/file_test.cpp
     core/id_hash_test.cpp
     core/jobs_test.cpp
+    assets/material_test.cpp
     core/log_test.cpp
     core/math_test.cpp
     core/memory_test.cpp
@@ -30,6 +31,7 @@ add_executable(near_tests
     physics/physics_test.cpp
     platform/window_test.cpp
     render/frame_test.cpp
+    render/furnace_test.cpp
     render/image_test.cpp
     render/passes_test.cpp
     render/renderer_test.cpp
@@ -50,5 +52,9 @@ add_executable(near_tests
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(near_tests PRIVATE near_options near::assets near::cook near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
+
+near_shaders(near_tests
+    render/furnace.slang
+)
 
 add_test(NAME near_tests COMMAND near_tests)

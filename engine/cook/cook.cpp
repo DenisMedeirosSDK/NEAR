@@ -19,10 +19,14 @@ namespace {
 
 // Change it when the same source has to give another result. tests/cook/cook_test.cpp notices when it was
 // forgotten.
-constexpr uint32_t kCookVersion = 3;
+constexpr uint32_t kCookVersion = 4;
 
 bool is_model(const std::filesystem::path& path) {
     return path.extension() == ".glb" || path.extension() == ".gltf";
+}
+
+bool is_picture(const std::filesystem::path& path) {
+    return path.extension() == ".png" || path.extension() == ".jpg" || path.extension() == ".jpeg";
 }
 
 // Hash of everything the cooked file depends on.
@@ -68,29 +72,53 @@ assets::Model cook_model(const ImportedModel& imported) {
         model.parts.push_back({.mesh = make_mesh(part.mesh, cube), .material = part.material});
     }
     model.textures.reserve(imported.pictures.size());
-    for (const assets::Picture& picture : imported.pictures) {
-        model.textures.push_back(make_texture(picture, assets::TextureFormat::Color));
+    for (const ImportedPicture& imported_picture : imported.pictures) {
+        model.textures.push_back(make_texture(imported_picture.picture, imported_picture.format));
     }
     return model;
 }
 
-Result<void> cook_file(const std::filesystem::path& source, const std::filesystem::path& target) {
-    Result<std::vector<std::string>> files = gltf_files(source);
-    if (!files) {
-        return std::unexpected(std::move(files).error());
-    }
-    // Before reading the model: if a file changes meanwhile, the key is the old one and it is cooked again.
-    Result<uint64_t> key = key_of(source, *files);
-    if (!key) {
-        return forward_error(std::move(key), "used by {}", path_to_utf8(source));
-    }
+Result<std::vector<std::byte>> cooked_model(const std::filesystem::path& source,
+                                            const assets::CookedSource& made_from) {
     const Result<ImportedModel> imported = read_gltf(source);
     if (!imported) {
         return std::unexpected(imported.error());
     }
-    const assets::Model model = cook_model(*imported);
-    Result<void> written =
-        write_atomic(target, assets::write_cooked(model, {.key = *key, .files = std::move(*files)}));
+    return assets::write_cooked(cook_model(*imported), made_from);
+}
+
+Result<std::vector<std::byte>> cooked_texture(const std::filesystem::path& source,
+                                              const assets::CookedSource& made_from) {
+    const std::string name = path_to_utf8(source);
+    const Result<std::vector<std::byte>> file = read_bytes(source);
+    if (!file) {
+        return std::unexpected(file.error());
+    }
+    const Result<assets::Picture> picture = assets::decode_picture(*file, name);
+    if (!picture) {
+        return std::unexpected(picture.error());
+    }
+    return assets::write_cooked(make_texture(*picture, assets::texture_format(name)), made_from);
+}
+
+Result<void> cook_file(const std::filesystem::path& source, const std::filesystem::path& target) {
+    Result<std::vector<std::string>> files =
+        is_model(source) ? gltf_files(source) : Result<std::vector<std::string>>();
+    if (!files) {
+        return std::unexpected(std::move(files).error());
+    }
+    // Before reading the asset: if a file changes meanwhile, the key is the old one and it is cooked again.
+    Result<uint64_t> key = key_of(source, *files);
+    if (!key) {
+        return forward_error(std::move(key), "used by {}", path_to_utf8(source));
+    }
+    const assets::CookedSource made_from{.key = *key, .files = std::move(*files)};
+    const Result<std::vector<std::byte>> content =
+        is_model(source) ? cooked_model(source, made_from) : cooked_texture(source, made_from);
+    if (!content) {
+        return std::unexpected(content.error());
+    }
+    Result<void> written = write_atomic(target, *content);
     // On Windows a file cannot be replaced while another process reads it, such as a second cook that has
     // just written the same.
     if (!written && is_current(source, target)) {
@@ -108,7 +136,7 @@ Result<Report> cook(const std::filesystem::path& assets, const std::filesystem::
          it.increment(error)) {
         if (it->is_directory() && path_to_utf8(it->path().filename()).starts_with('_')) {
             it.disable_recursion_pending();
-        } else if (it->is_regular_file() && is_model(it->path())) {
+        } else if (it->is_regular_file() && (is_model(it->path()) || is_picture(it->path()))) {
             sources.push_back(it->path());
         }
     }

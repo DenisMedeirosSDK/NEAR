@@ -5,6 +5,11 @@
 namespace nr {
 
 Result<void> nr_validate(const Visual& visual) {
+    if (!visual.material.path.empty() && !visual.material.path.starts_with("materials/")) {
+        return fail("material is '{}'; materials are the files in assets/materials/, as in "
+                    "\"materials/gold.json\"",
+                    visual.material.path);
+    }
     if (!visual.model.path.empty() && (visual.shape != VisualShape::Collider || visual.size != Vec3(1.f))) {
         return fail("a model has its own shape and size: remove \"shape\" and \"size\", or \"model\"");
     }

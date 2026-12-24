@@ -20,16 +20,27 @@ struct MeshId {
 };
 
 struct TextureId {
-    uint32_t index = 0; // white
+    uint32_t index = 0; // none
+
+    bool operator==(const TextureId&) const = default;
 };
 
 struct MaterialId {
     uint32_t index = 0;
+
+    bool operator==(const MaterialId&) const = default;
 };
 
+// Metal and roughness as in glTF. Each texture multiplies the numbers next to it.
 struct Material {
-    Vec4 base_color{1.f}; // linear; multiplies the texture
-    TextureId base_texture;
+    Vec4 base_color{1.f}; // linear
+    Vec3 emission{0.f};   // linear, and may be above 1
+    float metallic = 0.f;
+    float roughness = 0.6f;
+    TextureId color_texture;
+    TextureId surface_texture; // red: occlusion; green: roughness; blue: metallic
+    TextureId normal_texture;
+    TextureId emission_texture;
 };
 
 // What a loaded model is drawn with: one instance for each part, at the same place.

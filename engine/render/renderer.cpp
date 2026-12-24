@@ -266,10 +266,17 @@ Result<std::vector<Part>> Renderer::add_model(std::string_view name, const asset
     std::vector<MaterialId> materials;
     materials.reserve(model.materials.size());
     for (const assets::ModelMaterial& source : model.materials) {
-        Material material{.base_color = source.base_color, .base_texture = {}};
-        if (source.texture != assets::kNone) {
-            material.base_texture = textures[source.texture];
-        }
+        const auto texture = [&](uint32_t index) {
+            return index != assets::kNone ? textures[index] : TextureId{};
+        };
+        const Material material{.base_color = source.base_color,
+                                .emission = source.emission,
+                                .metallic = source.metallic,
+                                .roughness = source.roughness,
+                                .color_texture = texture(source.color_texture),
+                                .surface_texture = texture(source.surface_texture),
+                                .normal_texture = texture(source.normal_texture),
+                                .emission_texture = texture(source.emission_texture)};
         const Result<MaterialId> id = add_material(material);
         if (!id) {
             return std::unexpected(id.error());

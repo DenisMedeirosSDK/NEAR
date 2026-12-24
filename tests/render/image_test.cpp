@@ -2,6 +2,7 @@
 
 #include "assets/cooked.h"
 #include "assets/model.h"
+#include "cook/texture.h"
 #include "render/renderer.h"
 #include "support/cooked.h"
 #include "support/gpu.h"
@@ -60,7 +61,7 @@ TEST_CASE("image: primitives with one and two views") {
     const MeshId sphere = must(renderer->add_mesh("sphere", pack(make_sphere(0.5f))));
     const MeshId capsule = must(renderer->add_mesh("capsule", pack(make_capsule(0.3f, 0.5f))));
     const TextureId checker = must(renderer->add_texture("checker", checkerboard()));
-    const MaterialId textured = must(renderer->add_material({.base_texture = checker}));
+    const MaterialId textured = must(renderer->add_material({.color_texture = checker}));
     const MaterialId green = must(renderer->add_material({.base_color = {0.1f, 0.5f, 0.15f, 1.f}}));
 
     Frame frame;
@@ -100,6 +101,67 @@ TEST_CASE("image: glTF models with the right orientation, scale and texture") {
     add("models/crate.glb", {2.f, 0.5f, 0.f});
     frame.views = {{.camera = look_from({4.f, 3.f, 5.f}, {0.8f, 0.7f, 0.5f})}};
     check_reference("models", must(renderer->capture(frame, {.width = 320, .height = 180})), renderer->gpu());
+}
+
+TEST_CASE("image: a grid of materials") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const MeshId sphere = must(renderer->add_mesh("sphere", make_round(0.45f, 0.f)));
+    const MeshId box = must(renderer->add_mesh("box", pack(make_box(Vec3(0.42f)))));
+    Frame frame;
+    // Plastic above, gold below, from polished to rough.
+    for (int metallic = 0; metallic < 2; ++metallic) {
+        for (int i = 0; i < 6; ++i) {
+            const MaterialId material = must(renderer->add_material(
+                {.base_color = metallic != 0 ? Vec4(1.f, 0.62f, 0.2f, 1.f) : Vec4(0.6f, 0.05f, 0.04f, 1.f),
+                 .metallic = static_cast<float>(metallic),
+                 .roughness = static_cast<float>(i) / 5.f}));
+            frame.instances.push_back(place(
+                sphere, material, {static_cast<float>(i) - 3.f, 0.5f - static_cast<float>(metallic), 0.f}));
+        }
+    }
+    // Domes made only by normals, next to the same with occlusion and rust in the valleys, and a lamp.
+    constexpr uint32_t kSize = 128;
+    Picture domes{.width = kSize, .height = kSize, .rgba = {}};
+    Picture surface{.width = kSize, .height = kSize, .rgba = {}};
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) {
+            const Vec2 at =
+                Vec2(static_cast<float>(x % 64) - 31.5f, 31.5f - static_cast<float>(y % 64)) / 26.f;
+            const bool inside = glm::length(at) < 1.f;
+            const Vec2 slope = inside ? at * 0.8f : Vec2(0.f);
+            const auto byte = [](float v) {
+                return static_cast<uint8_t>(std::lround((v * 0.5f + 0.5f) * 255.f));
+            };
+            domes.rgba.insert(domes.rgba.end(), {byte(slope.x), byte(slope.y), 255, 255});
+            const uint8_t high = inside ? 255 : 0;
+            surface.rgba.insert(surface.rgba.end(), {static_cast<uint8_t>(inside ? 255 : 80),
+                                                     static_cast<uint8_t>(inside ? 90 : 255), high, 255});
+        }
+    }
+    const TextureId normals =
+        must(renderer->add_texture("domes", cook::make_texture(domes, TextureFormat::Normal)));
+    const TextureId worn =
+        must(renderer->add_texture("worn", cook::make_texture(surface, TextureFormat::Data)));
+    const Vec4 grey(0.5f, 0.5f, 0.5f, 1.f);
+    const MaterialId bumpy = must(renderer->add_material({.base_color = grey, .normal_texture = normals}));
+    const MaterialId rusty = must(renderer->add_material({.base_color = grey,
+                                                          .metallic = 1.f,
+                                                          .roughness = 1.f,
+                                                          .surface_texture = worn,
+                                                          .normal_texture = normals}));
+    const MaterialId lamp = must(renderer->add_material(
+        {.base_color = {0.f, 0.f, 0.f, 1.f}, .emission = {0.3f, 2.f, 3.f}, .roughness = 1.f}));
+    frame.instances.push_back(place(box, bumpy, {3.1f, 0.5f, 0.f}));
+    frame.instances.push_back(place(box, rusty, {3.1f, -0.5f, 0.f}));
+    frame.instances.push_back(place(sphere, lamp, {4.1f, 0.f, 0.f}));
+    frame.sun.direction = {-0.6f, -1.f, -0.8f};
+    frame.views = {{.camera = look_from({0.6f, 0.f, 14.f}, {0.6f, 0.f, 0.f})}};
+    frame.views[0].camera.fov_y = 0.17f;
+    check_reference("materials", must(renderer->capture(frame, {.width = 640, .height = 180})),
+                    renderer->gpu());
 }
 
 TEST_CASE("image: debug lines and interface over the scene") {

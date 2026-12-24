@@ -190,11 +190,8 @@ int run(const Options& options) {
     if (!report(renderer)) {
         return 1;
     }
-    game::Extractor extractor(
-        [&](std::string_view name, const nr::assets::Model& model) {
-            return renderer->add_model(name, model);
-        },
-        nr::path_from_utf8(options.cooked));
+    game::Extractor extractor(game::loader_for(*renderer), {.assets = nr::path_from_utf8(options.assets),
+                                                            .cooked = nr::path_from_utf8(options.cooked)});
 
     Times times;
     std::vector<nr::SlotCommand> commands;

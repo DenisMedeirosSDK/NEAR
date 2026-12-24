@@ -57,11 +57,13 @@ struct Visual {
     // Collider follows the entity's collider, and is a box of `size` when it has none.
     VisualShape shape = VisualShape::Collider;
     Vec3 size{1.f};  // meters, before the Transform's scale; round shapes use x as diameter and y as height
-    Vec3 color{1.f}; // sRGB, 0..1; multiplies the colors of a model
+    Vec3 color{1.f}; // sRGB, 0..1; multiplies the color of the material
     // Drawn instead of a shape. It has its own size; the Transform's scale changes it.
     AssetRef model;
+    // "materials/gold.json": what the surface is made of, instead of a plain one or of the model's own.
+    AssetRef material;
 };
-NR_REFLECT(Visual, shape, size, color, model)
+NR_REFLECT(Visual, shape, size, color, model, material)
 Result<void> nr_validate(const Visual& visual);
 
 // A camera of the scene: at the entity's position, looking at `target`. `near shot --camera <entity>` uses

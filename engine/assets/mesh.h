@@ -42,9 +42,9 @@ struct Cube {
 // Half the size of Vertex, laid out as the shaders read it (shaders/mesh.slang). Fractions of 65535.
 struct PackedVertex {
     std::array<uint16_t, 3> position{}; // in Mesh::cube
-    uint16_t tangent = 0;               // not used yet
-    std::array<uint16_t, 2> normal{};   // folded octahedron
-    std::array<uint16_t, 2> uv{};       // between Mesh::uv_low and uv_high
+    uint16_t unused = 0;
+    std::array<uint16_t, 2> normal{}; // folded octahedron
+    std::array<uint16_t, 2> uv{};     // between Mesh::uv_low and uv_high
 };
 
 static_assert(sizeof(PackedVertex) == 16);

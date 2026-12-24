@@ -1,6 +1,7 @@
 #include "game/present/extract.h"
 
 #include "assets/cooked.h"
+#include "assets/material.h"
 #include "core/hash.h"
 #include "game/sim/components.h"
 
@@ -38,8 +39,20 @@ nr::Transform interpolate(const nr::Transform& from, const nr::Transform& to, fl
             .scale = glm::mix(from.scale, to.scale, alpha)};
 }
 
+Loader loader_for(nr::render::Renderer& renderer) {
+    return {
+        .model = [&renderer](std::string_view name,
+                             const nr::assets::Model& model) { return renderer.add_model(name, model); },
+        .texture =
+            [&renderer](std::string_view name, const nr::assets::Texture& texture) {
+                return renderer.add_texture(name, texture);
+            },
+        .material =
+            [&renderer](const nr::render::Material& material) { return renderer.add_material(material); }};
+}
+
 nr::Result<uint32_t> Extractor::load(std::string_view name, const nr::assets::Model& model) {
-    nr::Result<std::vector<nr::render::Part>> parts = load_model_(name, model);
+    nr::Result<std::vector<nr::render::Part>> parts = loader_.model(name, model);
     if (!parts) {
         return std::unexpected(std::move(parts).error());
     }
@@ -95,13 +108,69 @@ nr::Result<uint32_t> Extractor::file(const nr::AssetRef& asset) {
     if (const auto known = files_.find(key); known != files_.end()) {
         return known->second;
     }
-    const nr::Result<nr::assets::Model> model = nr::assets::load_model(cooked_, asset.path);
+    const nr::Result<nr::assets::Model> model = nr::assets::load_model(folders_.cooked, asset.path);
     if (!model) {
         return std::unexpected(model.error());
     }
     const nr::Result<uint32_t> loaded = load(asset.path, *model);
     if (loaded) {
         files_.emplace(key, *loaded);
+    }
+    return loaded;
+}
+
+nr::Result<nr::render::TextureId> Extractor::texture(const std::string& path) {
+    if (path.empty()) {
+        return nr::render::TextureId{};
+    }
+    const uint64_t key = nr::hash_string(path);
+    if (const auto known = textures_.find(key); known != textures_.end()) {
+        return known->second;
+    }
+    const nr::Result<nr::assets::Texture> texture = nr::assets::load_texture(folders_.cooked, path);
+    if (!texture) {
+        return std::unexpected(texture.error());
+    }
+    const nr::Result<nr::render::TextureId> loaded = loader_.texture(path, *texture);
+    if (loaded) {
+        textures_.emplace(key, *loaded);
+    }
+    return loaded;
+}
+
+nr::Result<nr::render::MaterialId> Extractor::material(const nr::AssetRef& asset) {
+    const uint64_t key = nr::hash_string(asset.path);
+    if (const auto known = materials_.find(key); known != materials_.end()) {
+        return known->second;
+    }
+    const nr::Result<nr::assets::MaterialFile> file = nr::assets::load_material(folders_.assets, asset.path);
+    if (!file) {
+        return std::unexpected(file.error());
+    }
+    nr::render::Material material{.base_color = linear(file->color),
+                                  .emission = nr::Vec3(linear(file->emission)) * file->emission_strength,
+                                  .metallic = file->metallic,
+                                  .roughness = file->roughness};
+
+    struct Slot {
+        const std::string& path;
+        nr::render::TextureId& id;
+    };
+
+    for (const Slot& slot : {Slot{file->color_texture, material.color_texture},
+                             Slot{file->surface_texture, material.surface_texture},
+                             Slot{file->normal_texture, material.normal_texture},
+                             Slot{file->emission_texture, material.emission_texture}}) {
+        const nr::Result<nr::render::TextureId> id = texture(slot.path);
+        if (!id) {
+            return nr::forward_error(nr::Result<nr::render::MaterialId>(std::unexpected(id.error())),
+                                     "in material '{}'", asset.path);
+        }
+        slot.id = *id;
+    }
+    const nr::Result<nr::render::MaterialId> loaded = loader_.material(material);
+    if (loaded) {
+        materials_.emplace(key, *loaded);
     }
     return loaded;
 }
@@ -160,6 +229,14 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
             return std::unexpected(
                 std::move(chosen).error().with(std::format("drawing entity '{}'", world.name_of(entity))));
         }
+        if (!visual.material.path.empty()) {
+            const nr::Result<nr::render::MaterialId> chosen = material(visual.material);
+            if (!chosen) {
+                return std::unexpected(nr::Error(chosen.error())
+                                           .with(std::format("drawing entity '{}'", world.name_of(entity))));
+            }
+            drawn.material = *chosen;
+        }
         current_.drawn.push_back(drawn);
     }
     for (const auto [entity, player, transform] :
@@ -198,8 +275,10 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
             existed ? interpolate(previous_.drawn[at].transform, now.transform, alpha) : now.transform;
         const nr::Mat4 to_world = matrix(transform, now.size);
         for (const nr::render::Part& part : models_[now.model]) {
-            frame.instances.push_back(
-                {.transform = to_world, .tint = now.tint, .mesh = part.mesh, .material = part.material});
+            frame.instances.push_back({.transform = to_world,
+                                       .tint = now.tint,
+                                       .mesh = part.mesh,
+                                       .material = now.material.value_or(part.material)});
         }
     }
 }

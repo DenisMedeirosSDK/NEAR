@@ -94,11 +94,7 @@ TEST_CASE("image: the screen of 1, 2, 3 and 4 players") {
         for (int i = 0; i < 30; ++i) {
             game::tick(world, commands);
         }
-        game::Extractor extractor(
-            [&](std::string_view name, const assets::Model& model) {
-                return renderer->add_model(name, model);
-            },
-            cooked_assets());
+        game::Extractor extractor(game::loader_for(*renderer), asset_folders());
         REQUIRE(extractor.capture(world));
         render::Frame frame;
         extractor.extract(1.f, frame);
@@ -157,8 +153,7 @@ TEST_CASE("camera: the screen is divided only between who is in the scene") {
         "a": {"transform": {}, "player_controlled": {"slot": 1}},
         "b": {"transform": {}, "player_controlled": {"slot": 3}}}})",
                             "t.json"));
-    game::Extractor extractor(
-        [](std::string_view, const assets::Model&) { return Result<std::vector<render::Part>>(); }, "");
+    game::Extractor extractor({}, {});
     REQUIRE(extractor.capture(world));
     const std::vector<game::PlayerLook> looks{{.slot = 0}, {.slot = 1}, {.slot = 3}};
     const std::vector<render::View> views = game::player_views(world, extractor, looks, 1.f);

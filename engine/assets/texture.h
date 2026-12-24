@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace nr::assets {
@@ -16,6 +17,10 @@ enum class TextureFormat : uint8_t {
     Data,   // BC7, linear: numbers such as roughness
     Normal, // BC5: x and y of a direction, from which the shader finds z
 };
+
+// What a picture in assets/ holds, by the end of its name: wood_normal.png are normals, wood_surface.png is
+// data, and any other name is a color.
+TextureFormat texture_format(std::string_view path);
 
 struct Texture {
     uint32_t width = 0;

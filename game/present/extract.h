@@ -4,13 +4,16 @@
 // and never sees the World; the World never knows it is being watched.
 
 #include "assets/model.h"
+#include "assets/texture.h"
 #include "physics/components.h"
 #include "render/frame.h"
+#include "render/renderer.h"
 #include "sim/world.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -19,19 +22,31 @@
 
 namespace game {
 
-// How the extraction loads what it draws: Renderer::add_model, or a fake in tests.
-using ModelLoader =
-    std::function<nr::Result<std::vector<nr::render::Part>>(std::string_view, const nr::assets::Model&)>;
+// How the extraction loads what it draws: the renderer, or a fake in tests.
+struct Loader {
+    std::function<nr::Result<std::vector<nr::render::Part>>(std::string_view, const nr::assets::Model&)>
+        model;
+    std::function<nr::Result<nr::render::TextureId>(std::string_view, const nr::assets::Texture&)> texture;
+    std::function<nr::Result<nr::render::MaterialId>(const nr::render::Material&)> material;
+};
+
+// The renderer must stay where it is, and outlive the loader.
+Loader loader_for(nr::render::Renderer& renderer);
+
+// Where assets are read from.
+struct Folders {
+    std::filesystem::path assets; // materials
+    std::filesystem::path cooked; // models and textures, where near cook puts them
+};
 
 class Extractor {
 public:
-    // `cooked` is the folder where near cook puts the models.
-    Extractor(ModelLoader load_model, std::filesystem::path cooked)
-        : load_model_(std::move(load_model))
-        , cooked_(std::move(cooked)) {}
+    Extractor(Loader loader, Folders folders)
+        : loader_(std::move(loader))
+        , folders_(std::move(folders)) {}
 
     // After loading and after every tick. The state before it becomes the start of the interpolation. Loads
-    // models seen for the first time, and fails when one cannot be loaded.
+    // models and materials seen for the first time, and fails when one cannot be loaded.
     nr::Result<void> capture(const nr::World& world);
 
     // The last two captures mixed: alpha 0 is the one before, 1 the last. What did not exist before appears
@@ -54,6 +69,7 @@ private:
         nr::Vec3 size{1.f}; // of the model, inside the transform
         nr::Vec4 tint{1.f};
         uint32_t model = kNoModel;
+        std::optional<nr::render::MaterialId> material; // instead of the model's
     };
 
     struct Player {
@@ -84,15 +100,19 @@ private:
     nr::Result<uint32_t> sphere();
     nr::Result<uint32_t> capsule(float radius, float half_height);
     nr::Result<uint32_t> file(const nr::AssetRef& asset);
+    nr::Result<nr::render::TextureId> texture(const std::string& path);
+    nr::Result<nr::render::MaterialId> material(const nr::AssetRef& asset);
     // Decides the model and the size.
     nr::Result<void> choose(Drawn& drawn, const nr::Visual& visual, const nr::physics::Collider* collider);
     nr::Result<void> choose_capsule(Drawn& drawn, float radius, float half_height);
 
-    ModelLoader load_model_;
-    std::filesystem::path cooked_;
+    Loader loader_;
+    Folders folders_;
     std::vector<std::vector<nr::render::Part>> models_;
     // By the hash of the path, so no string is compared in a tick. Only looked up, never iterated.
     std::unordered_map<uint64_t, uint32_t> files_;
+    std::unordered_map<uint64_t, nr::render::TextureId> textures_;
+    std::unordered_map<uint64_t, nr::render::MaterialId> materials_;
     uint32_t box_ = kNoModel;
     uint32_t sphere_ = kNoModel;
     std::vector<Capsule> capsules_; // one mesh per size, since scaling one would flatten its ends

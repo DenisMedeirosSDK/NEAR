@@ -3,12 +3,12 @@ find_package(Stb REQUIRED)
 near_module(assets
     SOURCES
         cooked.cpp
+        material.cpp
         mesh.cpp
         picture.cpp
         stb.cpp
     PUBLIC
         near::core
-    PRIVATE
         near::data
 )
 target_include_directories(near_assets SYSTEM PRIVATE ${Stb_INCLUDE_DIR})

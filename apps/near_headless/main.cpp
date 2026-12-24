@@ -2,6 +2,7 @@
 // Contract (docs/FERRAMENTAL.md, section 4): summary on stdout, errors on stderr, exit code 0 only on
 // success.
 
+#include "assets/material.h"
 #include "core/assert.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -329,6 +330,8 @@ int check_assets(const Options& options) {
             canonical = nr::format_scene(schema, assets, *text, shown);
         } else if (logical.starts_with("prefabs/")) {
             canonical = nr::format_prefab(schema, assets, *text, shown);
+        } else if (logical.starts_with("materials/")) {
+            canonical = nr::assets::format_material(root, *text, shown);
         } else if (logical == game::kControlsPath) {
             canonical = game::format_controls(*text, shown);
         } else {

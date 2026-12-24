@@ -327,10 +327,8 @@ int run(const Options& options) {
         renderer = std::move(*created);
     }
     game::Extractor extractor(
-        [&](std::string_view name, const nr::assets::Model& model) {
-            return renderer->add_model(name, model);
-        },
-        nr::path_from_utf8(options.cooked));
+        renderer ? game::loader_for(*renderer) : game::Loader{},
+        {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
     nr::render::Frame frame;
     std::vector<game::PlayerLook> looks;
     std::vector<nr::render::View> scene_view; // until somebody plays

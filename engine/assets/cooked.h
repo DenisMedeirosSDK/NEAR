@@ -4,6 +4,7 @@
 // for the build that made them. `near cook` writes them to .near/cooked/, under the name of their source.
 
 #include "assets/model.h"
+#include "assets/texture.h"
 #include "core/error.h"
 
 #include <cstddef>
@@ -18,7 +19,7 @@ namespace nr::assets {
 
 // Change it with the layout of anything written below, or of what it contains. It is part of
 // CookedSource::key, so everything is cooked again.
-inline constexpr uint32_t kCookedFormat = 3;
+inline constexpr uint32_t kCookedFormat = 4;
 
 // What a cooked file was made from.
 struct CookedSource {
@@ -32,12 +33,15 @@ struct CookedSource {
 std::filesystem::path cooked_path(const std::filesystem::path& folder, std::string_view asset);
 
 std::vector<std::byte> write_cooked(const Model& model, const CookedSource& source);
+std::vector<std::byte> write_cooked(const Texture& texture, const CookedSource& source);
 
 // Fails when the file is damaged or from another version of the engine.
 Result<CookedSource> cooked_source(std::span<const std::byte> file);
 Result<Model> read_cooked_model(std::span<const std::byte> file);
+Result<Texture> read_cooked_texture(std::span<const std::byte> file);
 
 // The asset by its logical path. The error says how to cook it.
 Result<Model> load_model(const std::filesystem::path& folder, std::string_view asset);
+Result<Texture> load_texture(const std::filesystem::path& folder, std::string_view asset);
 
 } // namespace nr::assets

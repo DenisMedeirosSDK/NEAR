@@ -19,3 +19,7 @@ std::filesystem::path cooked_assets() {
     }();
     return folder;
 }
+
+game::Folders asset_folders() {
+    return {.assets = std::filesystem::path(NEAR_SOURCE_DIR) / "assets", .cooked = cooked_assets()};
+}
