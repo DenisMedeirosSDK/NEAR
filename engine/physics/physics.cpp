@@ -159,6 +159,24 @@ JPH::Quat to_jolt(const Quat& q) {
     return {xyzw[0], xyzw[1], xyzw[2], xyzw[3]};
 }
 
+Vec3 horizontal(const Vec3& v) {
+    return {v.x, 0.f, v.z};
+}
+
+// Characters slide down any slope under gravity, however gentle: this holds the ones that want to stand.
+class StandStill final : public JPH::CharacterContactListener {
+public:
+    bool standing = false; // the character being moved
+
+    void OnContactSolve(const JPH::CharacterVirtual* character, const JPH::BodyID&, const JPH::SubShapeID&,
+                        JPH::RVec3Arg, JPH::Vec3Arg normal, JPH::Vec3Arg contact_velocity,
+                        const JPH::PhysicsMaterial*, JPH::Vec3Arg, JPH::Vec3& velocity) override {
+        if (standing && contact_velocity.IsNearZero() && !character->IsSlopeTooSteep(normal)) {
+            velocity = JPH::Vec3::sZero();
+        }
+    }
+};
+
 Vec3 from_jolt(JPH::Vec3Arg v) {
     return {v.GetX(), v.GetY(), v.GetZ()};
 }
@@ -223,6 +241,13 @@ struct BodyRecord {
     Vec3 scale{1.f, 1.f, 1.f};
 };
 
+// A character as it was created, like BodyRecord. `id` is its body in the world, which only follows it.
+struct CharacterRecord {
+    JPH::BodyID id;
+    Character settings;
+    JPH::Ref<JPH::CharacterVirtual> character;
+};
+
 // Everything Jolt keeps for one World. Lives in the registry's context. One per World, so its padding does
 // not matter; the fields stay in the order that reads best.
 struct PhysicsWorld { // NOLINT(clang-analyzer-optin.performance.Padding)
@@ -264,6 +289,9 @@ struct PhysicsWorld { // NOLINT(clang-analyzer-optin.performance.Padding)
     std::map<BodyPair, int> counts;
     // Equal shapes are shared (docs/OTIMIZACOES.md, section 4).
     std::map<std::array<float, 8>, JPH::RefConst<JPH::Shape>> shapes;
+    StandStill stand_still;
+    // In entity order, which is the order they move in. After `system`, because they remove their bodies.
+    std::map<Entity, CharacterRecord> characters;
 };
 
 namespace {
@@ -380,6 +408,31 @@ void add_bodies(World& world, PhysicsWorld& physics, std::span<const std::pair<E
     }
 }
 
+void make_character(World& world, PhysicsWorld& physics, Entity entity, CharacterRecord& record) {
+    const Character& from = record.settings;
+    const float half_height = from.height / 2.f - from.radius;
+    const JPH::Shape* shape = shape_of(
+        physics, {.shape = Shape::Capsule, .radius = from.radius, .half_height = half_height}, Vec3(1.f));
+    JPH::CharacterVirtualSettings settings;
+    settings.mID = JPH::CharacterID(record.id.GetIndexAndSequenceNumber()); // Jolt would count globally
+    settings.mShape = shape;
+    settings.mMass = from.mass;
+    settings.mMaxStrength = from.strength;
+    settings.mMaxSlopeAngle = deg_to_rad(from.max_slope_deg);
+    // Only what touches the lower round end can hold it up.
+    settings.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), half_height);
+    settings.mInnerBodyShape = shape;
+    settings.mInnerBodyIDOverride = record.id;
+    settings.mInnerBodyLayer = LayerCharacter;
+    record.character = new JPH::CharacterVirtual(
+        &settings, to_jolt(world.registry.get<Transform>(entity).position), JPH::Quat::sIdentity(),
+        static_cast<JPH::uint64>(entt::to_integral(entity)), &physics.system);
+    NR_ASSERT(record.character->GetInnerBodyID() == record.id, "Jolt refused the body of character '{}'",
+              world.name_of(entity));
+    record.character->SetListener(&physics.stand_still);
+    physics.entities[record.id.GetIndexAndSequenceNumber()] = entity;
+}
+
 void remove_gone(World& world, PhysicsWorld& physics) {
     std::vector<JPH::BodyID> gone;
     for (auto it = physics.bodies.begin(); it != physics.bodies.end();) {
@@ -400,6 +453,16 @@ void remove_gone(World& world, PhysicsWorld& physics) {
             release_id(physics, id);
         }
     }
+    for (auto it = physics.characters.begin(); it != physics.characters.end();) {
+        if (world.registry.valid(it->first) && world.registry.all_of<Character, Transform>(it->first)) {
+            ++it;
+            continue;
+        }
+        const JPH::BodyID id = it->second.id;
+        it = physics.characters.erase(it); // and its body
+        physics.removed.push_back(id.GetIndexAndSequenceNumber());
+        release_id(physics, id);
+    }
 }
 
 void add_new(World& world, PhysicsWorld& physics) {
@@ -417,6 +480,22 @@ void add_new(World& world, PhysicsWorld& physics) {
         physics.bodies.emplace(entity, record);
     }
     add_bodies(world, physics, fresh, JPH::EActivation::Activate);
+
+    std::vector<Entity> walkers;
+    for (const auto [entity, character, transform] : world.registry.view<Character, Transform>().each()) {
+        if (!physics.characters.contains(entity)) {
+            NR_ASSERT(!world.registry.all_of<RigidBody>(entity),
+                      "entity '{}' has both character and rigid_body; keep one", world.name_of(entity));
+            walkers.push_back(entity);
+        }
+    }
+    std::ranges::sort(walkers);
+    for (const Entity entity : walkers) {
+        CharacterRecord& record = physics.characters[entity];
+        record.id = allocate_id(physics, world, entity);
+        record.settings = world.registry.get<Character>(entity);
+        make_character(world, physics, entity, record);
+    }
 }
 
 void move_kinematic(World& world, PhysicsWorld& physics) {
@@ -428,6 +507,52 @@ void move_kinematic(World& world, PhysicsWorld& physics) {
         const auto& transform = world.registry.get<Transform>(entity);
         bodies.MoveKinematic(record.id, to_jolt(transform.position), to_jolt(transform.rotation),
                              kTickSeconds);
+    }
+}
+
+// Before Jolt's step, so that what they push and stand on answers in the same tick.
+void move_characters(World& world, PhysicsWorld& physics) {
+    const Vec3 fall = from_jolt(physics.system.GetGravity()) * kTickSeconds;
+    for (auto& [entity, record] : physics.characters) {
+        JPH::CharacterVirtual& body = *record.character;
+        auto& character = world.registry.get<Character>(entity);
+        auto& transform = world.registry.get<Transform>(entity);
+        const Vec3 start = transform.position;
+        Vec3 ground{0.f};
+        if (from_jolt(body.GetPosition()) != start) {
+            body.SetPosition(to_jolt(start)); // the game put it somewhere else
+        } else if (character.on_ground) {
+            body.UpdateGroundVelocity();
+            ground = from_jolt(body.GetGroundVelocity());
+        }
+        const Vec3 wanted = character.velocity + ground + fall;
+        physics.stand_still.standing = horizontal(character.velocity) == Vec3(0.f);
+
+        JPH::CharacterVirtual::ExtendedUpdateSettings steps;
+        steps.mWalkStairsStepUp = {0.f, record.settings.step_height, 0.f};
+        steps.mStickToFloorStepDown = {0.f, -record.settings.step_height, 0.f};
+        body.SetLinearVelocity(to_jolt(wanted));
+        body.ExtendedUpdate(kTickSeconds, physics.system.GetGravity(), steps,
+                            physics.system.GetDefaultBroadPhaseLayerFilter(LayerCharacter),
+                            physics.system.GetDefaultLayerFilter(LayerCharacter), {}, {}, physics.temp);
+        transform.position = from_jolt(body.GetPosition());
+
+        const bool stood = character.on_ground;
+        const bool rising = wanted.y - ground.y > 0.1f; // a jump still touches the ground in its first tick
+        character.on_ground =
+            !rising && body.GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+        if (character.on_ground) {
+            if (!stood) {
+                character.velocity = wanted - from_jolt(body.GetGroundVelocity());
+            }
+            character.velocity.y = 0.f;
+        } else {
+            character.velocity = wanted;
+            // A ceiling ends a jump, and what slows a fall slows it for good.
+            const float climbed = (transform.position.y - start.y) / kTickSeconds;
+            character.velocity.y =
+                wanted.y > 0.f ? std::clamp(climbed, 0.f, wanted.y) : std::clamp(climbed, wanted.y, 0.f);
+        }
     }
 }
 
@@ -591,10 +716,19 @@ void save_part(const World& world, data::BinaryWriter& out) {
             save_pair(out, pair);
         }
     }
+    out.pod(static_cast<uint32_t>(physics.characters.size()));
+    for (const auto& [entity, record] : physics.characters) {
+        out.pod(entity);
+        out.pod(record.id.GetIndexAndSequenceNumber());
+        data::save(out, record.settings);
+    }
     const size_t size_at = out.bytes.size();
     out.pod(uint32_t{0});
     ByteRecorder recorder(out);
     physics.system.SaveState(recorder);
+    for (const auto& [entity, record] : physics.characters) {
+        record.character->SaveState(recorder);
+    }
     const auto size = static_cast<uint32_t>(out.bytes.size() - size_at - sizeof(uint32_t));
     std::memcpy(out.bytes.data() + size_at, &size, sizeof(size));
 }
@@ -644,6 +778,20 @@ Result<void> load_part(World& world, data::BinaryReader& in) {
     for (const SubPair& pair : physics->touching) {
         ++physics->counts[pair.bodies()];
     }
+    const auto character_count = in.pod<uint32_t>();
+    if (character_count > in.remaining()) {
+        return fail("physics section is damaged");
+    }
+    for (uint32_t i = 0; i < character_count && !in.failed(); ++i) {
+        const auto entity = in.pod<Entity>();
+        CharacterRecord& record = physics->characters[entity];
+        record.id = JPH::BodyID(in.pod<JPH::uint32>());
+        data::load(in, record.settings);
+        if (!in.failed() && !world.registry.all_of<Character, Transform>(entity)) {
+            return fail("physics character {} belongs to no entity with character and transform",
+                        record.id.GetIndexAndSequenceNumber());
+        }
+    }
     const auto jolt_size = in.pod<uint32_t>();
     if (in.failed() || jolt_size > in.remaining()) {
         return fail("physics section is damaged");
@@ -655,8 +803,16 @@ Result<void> load_part(World& world, data::BinaryReader& in) {
     for (auto& [entity, record] : records) {
         physics->bodies.emplace(entity, record);
     }
+    for (auto& [entity, record] : physics->characters) {
+        make_character(world, *physics, entity, record);
+    }
     ByteRecorder recorder(jolt);
-    if (!physics->system.RestoreState(recorder) || recorder.IsFailed() || !recorder.IsEOF()) {
+    bool restored = physics->system.RestoreState(recorder);
+    for (auto& [entity, record] : physics->characters) {
+        record.character->RestoreState(recorder);
+    }
+    restored = restored && !recorder.IsFailed() && recorder.IsEOF();
+    if (!restored) {
         return fail("Jolt could not restore its state; the snapshot is damaged or from another build");
     }
     context.world = std::move(physics);
@@ -686,13 +842,16 @@ void attach(World& world, JobSystem& jobs, const Limits& limits) {
 void step(World& world) {
     PhysicsWorld* physics = find_physics(world);
     if (physics == nullptr) {
-        NR_ASSERT(world.registry.view<RigidBody>().empty(),
-                  "the World has rigid bodies but no physics; call nr::physics::attach after creating it");
+        NR_ASSERT(
+            world.registry.view<RigidBody>().empty() && world.registry.view<Character>().empty(),
+            "the World has bodies or characters but no physics; call nr::physics::attach after creating "
+            "it");
         return;
     }
     remove_gone(world, *physics);
     add_new(world, *physics);
     move_kinematic(world, *physics);
+    move_characters(world, *physics);
     const JPH::EPhysicsUpdateError error =
         physics->system.Update(kTickSeconds, 1, &physics->temp, &physics->jobs);
     NR_ASSERT(error == JPH::EPhysicsUpdateError::None,
@@ -717,16 +876,8 @@ void debug_lines(const World& world, std::vector<DebugLine>& lines) {
     const JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
     constexpr int kBatch = 256;
     std::array<JPH::Float3, size_t{3} * kBatch> corners;
-    for (const auto& [entity, record] : physics.bodies) {
-        DebugKind kind = DebugKind::Static;
-        if (record.body.layer == Layer::Sensor) {
-            kind = DebugKind::Sensor;
-        } else if (record.body.motion == Motion::Kinematic) {
-            kind = DebugKind::Kinematic;
-        } else if (record.body.motion == Motion::Dynamic) {
-            kind = bodies.IsActive(record.id) ? DebugKind::Awake : DebugKind::Asleep;
-        }
-        const JPH::TransformedShape shape = bodies.GetTransformedShape(record.id);
+    const auto add = [&](JPH::BodyID id, DebugKind kind) {
+        const JPH::TransformedShape shape = bodies.GetTransformedShape(id);
         JPH::TransformedShape::GetTrianglesContext triangles;
         shape.GetTrianglesStart(triangles, JPH::AABox::sBiggest(), JPH::RVec3::sZero());
         for (int count = 0; (count = shape.GetTrianglesNext(triangles, kBatch, corners.data())) > 0;) {
@@ -736,7 +887,37 @@ void debug_lines(const World& world, std::vector<DebugLine>& lines) {
                 lines.push_back({.from = {a.x, a.y, a.z}, .to = {b.x, b.y, b.z}, .kind = kind});
             }
         }
+    };
+    for (const auto& [entity, record] : physics.bodies) {
+        DebugKind kind = DebugKind::Static;
+        if (record.body.layer == Layer::Sensor) {
+            kind = DebugKind::Sensor;
+        } else if (record.body.motion == Motion::Kinematic) {
+            kind = DebugKind::Kinematic;
+        } else if (record.body.motion == Motion::Dynamic) {
+            kind = bodies.IsActive(record.id) ? DebugKind::Awake : DebugKind::Asleep;
+        }
+        add(record.id, kind);
     }
+    for (const auto& [entity, record] : physics.characters) {
+        add(record.id, DebugKind::Kinematic);
+    }
+}
+
+float free_path(const World& world, const Vec3& from, const Vec3& to, float radius) {
+    const auto* context = world.registry.ctx().find<PhysicsContext>();
+    if (context == nullptr || from == to) {
+        return 1.f;
+    }
+    JPH::SphereShape ball(radius);
+    ball.SetEmbedded(); // on the stack, not counted
+    const JPH::RShapeCast cast(&ball, JPH::Vec3::sReplicate(1.f), JPH::RMat44::sTranslation(to_jolt(from)),
+                               to_jolt(to - from));
+    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> closest;
+    context->world->system.GetNarrowPhaseQuery().CastShape(
+        cast, {}, JPH::RVec3::sZero(), closest, JPH::SpecifiedBroadPhaseLayerFilter(kTree[LayerStatic]),
+        JPH::SpecifiedObjectLayerFilter(LayerStatic));
+    return closest.HadHit() ? closest.mHit.mFraction : 1.f;
 }
 
 uint32_t body_count(const World& world) {

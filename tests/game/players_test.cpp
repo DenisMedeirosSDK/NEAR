@@ -111,7 +111,7 @@ TEST_CASE("players: keys and mouse become movement and angles") {
     CHECK(command.move_y == 90);
     CHECK(command.buttons == game::kRun);
     CHECK(nr::yaw_of(command) == doctest::Approx(nr::deg_to_rad(-10.f)).epsilon(0.001)); // clockwise
-    CHECK(nr::pitch_of(command) == doctest::Approx(nr::deg_to_rad(5.f)).epsilon(0.001));
+    CHECK(nr::pitch_of(command) == doctest::Approx(game::kStartPitch + nr::deg_to_rad(5.f)).epsilon(0.001));
 
     // While a tool window has the pointer, only the keys work.
     press(devices.keyboard, Key::MouseLeft);

@@ -17,6 +17,7 @@ add_executable(near_tests
     core/time_test.cpp
     data/json_test.cpp
     data/serialize_test.cpp
+    game/character_test.cpp
     game/extract_test.cpp
     game/players_test.cpp
     input/devices_test.cpp

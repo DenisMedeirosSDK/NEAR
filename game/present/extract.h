@@ -42,8 +42,8 @@ public:
     // looks at the origin from above; an unknown name is an error that lists the ones that exist.
     nr::Result<nr::render::Camera> camera(std::string_view name = {}) const;
 
-    // Behind and above the player's entity, looking where it faces. Error when the slot has no entity.
-    nr::Result<nr::render::Camera> follow(uint8_t slot, float alpha) const;
+    // Where the entity of a player is drawn, for the camera that follows it. Error when the slot has none.
+    nr::Result<nr::Transform> player(uint8_t slot, float alpha) const;
 
 private:
     static constexpr uint32_t kNoModel = UINT32_MAX;

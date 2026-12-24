@@ -105,6 +105,8 @@ public:
     // `components` is an object as in scene files: {"transform": {...}, "mover": {...}}. The entity is named
     // "<prefix>_<n>", with n counting every spawn of the World.
     void spawn_later(std::string_view prefix, json::Value components);
+    // With exactly this name, which no entity left by this flush's destructions may have.
+    void spawn_named_later(std::string_view name, json::Value components);
     void flush();
 
     // Number of spawns so far; part of the state, because it picks the next name.
@@ -127,8 +129,9 @@ private:
     };
 
     struct PendingSpawn {
-        std::string prefix;
+        std::string name;
         json::Value components;
+        bool numbered = true; // the name is a prefix
     };
 
     void clear_events();

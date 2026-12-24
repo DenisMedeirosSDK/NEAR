@@ -1,4 +1,5 @@
 #include "core/jobs.h"
+#include "game/present/camera.h"
 #include "game/present/extract.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
@@ -144,7 +145,7 @@ TEST_CASE("extract: watching the World does not change it") {
     }
 }
 
-TEST_CASE("extract: cameras by name, the default one, and behind a player") {
+TEST_CASE("extract: cameras by name, the default one, and where a player is") {
     Fixture f;
     const Result<render::Camera> first = f.extractor.camera();
     REQUIRE(first);
@@ -157,11 +158,17 @@ TEST_CASE("extract: cameras by name, the default one, and behind a player") {
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().message.find("view_a, view_b") != std::string::npos);
 
-    const Result<render::Camera> player = f.extractor.follow(1, 1.f);
+    const Result<Transform> player = f.extractor.player(1, 1.f);
     REQUIRE(player);
-    CHECK(player->position.z > 8.f); // it faces -Z
-    CHECK((player->rotation * kForward).z < -0.5f);
-    CHECK_FALSE(f.extractor.follow(0, 1.f));
+    CHECK(player->position == Vec3(0.f, 0.f, 8.f));
+    CHECK_FALSE(f.extractor.player(0, 1.f));
+
+    const render::Camera behind = game::third_person(f.world, player->position, 0.f, 0.f);
+    CHECK(behind.position.z > 12.f); // it looks to -Z
+    CHECK((behind.rotation * kForward).z == doctest::Approx(-1.f));
+    const render::Camera left_and_up = game::third_person(f.world, player->position, kPi / 2.f, 0.5f);
+    CHECK((left_and_up.rotation * kForward).x < -0.8f);
+    CHECK((left_and_up.rotation * kForward).y > 0.4f);
 }
 
 TEST_CASE("extract: a model is loaded once and drawn part by part") {

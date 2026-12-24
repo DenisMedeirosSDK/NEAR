@@ -13,9 +13,11 @@ nr::Schema make_schema() {
     schema.components.add<Lifetime>();
     schema.components.add<Spawner>();
     schema.components.add<PlayerControlled>();
+    schema.components.add<PlayerStart>();
     schema.components.add<Score>();
     schema.components.add<nr::physics::RigidBody>();
     schema.components.add<nr::physics::Collider>();
+    schema.components.add<nr::physics::Character>();
     schema.components.add<nr::Visual>();
     schema.components.add<nr::Viewpoint>();
 

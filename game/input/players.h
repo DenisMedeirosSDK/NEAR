@@ -4,6 +4,7 @@
 // on it becomes that slot's commands. The simulation sees only the commands.
 
 #include "game/input/controls.h"
+#include "game/sim/components.h"
 #include "input/devices.h"
 #include "sim/input.h"
 
@@ -26,7 +27,7 @@ struct LocalPlayer {
     std::optional<uint32_t> device;
     // Of the camera, every frame; the commands carry them quantized.
     float yaw = 0.f;
-    float pitch = 0.f;
+    float pitch = kStartPitch;
 };
 
 class LocalPlayers {

@@ -1,6 +1,8 @@
+#include "core/jobs.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
+#include "physics/physics.h"
 #include "sim/input.h"
 #include "sim/replay.h"
 #include "sim/scene.h"
@@ -9,6 +11,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,19 +22,28 @@ constexpr std::string_view kScene = R"({
   "version": 1,
   "entities": {
     "fountain": {"transform": {"position": [0, 1, 0]}, "spawner": {"interval": 7, "speed": 2, "lifetime": 30}},
-    "player_0": {"transform": {"position": [0, 0, 4]}, "player_controlled": {"slot": 0}},
-    "player_1": {"transform": {"position": [4, 0, 4]}, "player_controlled": {"slot": 1}}
+    "floor": {"transform": {}, "rigid_body": {"motion": "static"}, "collider": {"half_extents": [50, 0.5, 50]}},
+    "player_0": {"transform": {"position": [0, 1.4, 4]}, "player_controlled": {"slot": 0}, "character": {}},
+    "player_1": {"transform": {"position": [4, 1.4, 4]}, "player_controlled": {"slot": 1}, "character": {}}
   }
 })";
 
-void load(nr::World& world) {
-    REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
-}
+struct Match {
+    nr::JobSystem jobs{1};
+    nr::World world;
+
+    explicit Match(uint64_t seed)
+        : world(game::make_schema(), seed) {
+        nr::physics::initialize();
+        nr::physics::attach(world, jobs);
+        REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
+    }
+};
 
 // Two scripted players for `ticks` ticks.
 nr::Replay record(int ticks) {
-    nr::World world(game::make_schema(), 5);
-    load(world);
+    Match match(5);
+    nr::World& world = match.world;
     nr::Replay replay{"test.json", 0, 5, {}};
     nr::Snapshot scratch;
     for (int i = 0; i < ticks; ++i) {
@@ -81,8 +93,8 @@ TEST_CASE("replay: two players, written, read and played, give the same hashes")
     REQUIRE(read);
     CHECK(nr::write_replay(*read) == text);
 
-    nr::World world(game::make_schema(), read->seed);
-    load(world);
+    Match match(read->seed);
+    nr::World& world = match.world;
     CHECK_FALSE(nr::play_replay(world, game::tick, *read, 400, true));
     CHECK(world.tick == 400);
     // The players moved: the commands reached the simulation.
@@ -94,15 +106,16 @@ TEST_CASE("replay: a changed command is reported with its tick and components") 
     nr::PlayerCommand& command = replay.ticks[99].commands[1].command; // tick 100, slot 1
     command.move_x = static_cast<int8_t>(command.move_x == 0 ? 127 : 0);
 
-    nr::World world(game::make_schema(), replay.seed);
-    load(world);
+    Match match(replay.seed);
+    nr::World& world = match.world;
     const auto divergence = nr::play_replay(world, game::tick, replay, 200, true);
     REQUIRE(divergence);
     if (divergence) { // REQUIRE stops the test; this tells clang-tidy the optional is set
         const nr::Divergence& found = *divergence;
         CHECK(found.tick == 100);
-        CHECK(found.sections == std::vector<std::string>{"players", "transform"});
-        CHECK(found.describe() == "diverged at tick 100; sections that differ: players, transform");
+        CHECK(found.sections == std::vector<std::string>{"players", "transform", "character", "physics"});
+        CHECK(found.describe() ==
+              "diverged at tick 100; sections that differ: players, transform, character, physics");
     }
 }
 

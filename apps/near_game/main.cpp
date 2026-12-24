@@ -10,6 +10,7 @@
 #include "core/time.h"
 #include "game/input/controls.h"
 #include "game/input/players.h"
+#include "game/present/camera.h"
 #include "game/present/debug.h"
 #include "game/present/extract.h"
 #include "game/sim/schema.h"
@@ -62,7 +63,7 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --fps N         frames per second at most (default: the display's refresh rate)
   --debug         start with the debug panel open (F1 opens and closes it)
   --profile       let Tracy connect, from this machine only
-  --threads N     worker threads besides the main one (default: one per hardware thread)
+  --threads N     worker threads besides the main one (default: 7, or fewer on a small CPU)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none)
   --hidden        do not show the window
@@ -161,12 +162,14 @@ bool report(const nr::Result<T>& result) {
 }
 
 // The screen divided between the players that have something to follow in the World.
-std::vector<nr::render::View> player_views(const game::LocalPlayers& players,
+std::vector<nr::render::View> player_views(const nr::World& world, const game::LocalPlayers& players,
                                            const game::Extractor& extractor, float alpha) {
     std::vector<nr::render::View> views;
     for (const game::LocalPlayer& player : players.players()) {
-        if (const nr::Result<nr::render::Camera> camera = extractor.follow(player.slot, alpha)) {
-            views.push_back({.camera = *camera, .rect = {}, .slot = player.slot});
+        if (const nr::Result<nr::Transform> body = extractor.player(player.slot, alpha)) {
+            views.push_back({.camera = game::third_person(world, body->position, player.yaw, player.pitch),
+                             .rect = {},
+                             .slot = player.slot});
         }
     }
     if (!views.empty()) {
@@ -313,7 +316,7 @@ int run(const Options& options) {
         // The lines are where the bodies are now, so the meshes go there too instead of in between.
         const float alpha = panel.colliders ? 1.f : static_cast<float>(step.alpha());
         extractor.extract(alpha, frame);
-        frame.views = player_views(players, extractor, alpha);
+        frame.views = player_views(world, players, extractor, alpha);
         if (frame.views.empty()) {
             frame.views = scene_view;
         }

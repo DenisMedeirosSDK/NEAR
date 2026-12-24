@@ -6,8 +6,10 @@
 #include "core/file.h"
 #include "core/jobs.h"
 #include "core/log.h"
+#include "game/present/camera.h"
 #include "game/present/debug.h"
 #include "game/present/extract.h"
+#include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
@@ -51,7 +53,8 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
   --tick N        ticks to simulate before the picture, 60 per second (default 0: the scene as loaded)
   --camera C      an entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at (default: the
                   scene's first viewpoint)
-  --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera
+  --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera;
+                  they do nothing, and appear at tick 1
   --physics       also the colliders, as lines: green awake, dark blue asleep, grey-blue static, violet kinematic,
                   orange sensors; darker where something hides them
   --size WxH      picture size (default 1280x720)
@@ -152,18 +155,24 @@ std::optional<nr::render::Camera> parse_camera(std::string_view text) {
     return nr::render::look_from(position, target);
 }
 
-nr::Result<std::vector<nr::render::View>> choose_views(const Options& options,
+nr::Result<std::vector<nr::render::View>> choose_views(const Options& options, const nr::World& world,
                                                        const game::Extractor& extractor) {
     std::vector<nr::render::View> views;
     if (options.players > 0) {
         const std::vector<nr::render::Rect> rects = nr::render::split_screen(options.players);
         for (uint32_t i = 0; i < options.players; ++i) {
             const auto slot = static_cast<uint8_t>(i);
-            const nr::Result<nr::render::Camera> camera = extractor.follow(slot, 1.f);
-            if (!camera) {
-                return std::unexpected(camera.error());
+            nr::Result<nr::Transform> body = extractor.player(slot, 1.f);
+            if (!body) {
+                return std::unexpected(std::move(body).error().with(
+                    "players appear at the end of the first tick, where the scene has a player_start for "
+                    "their slot; use --tick 1 or more"));
             }
-            views.push_back({.camera = *camera, .rect = rects[i], .slot = slot});
+            const nr::PlayerCommand& command = world.players.current[slot];
+            views.push_back(
+                {.camera = game::third_person(world, body->position, nr::yaw_of(command), game::kStartPitch),
+                 .rect = rects[i],
+                 .slot = slot});
         }
         return views;
     }
@@ -194,8 +203,13 @@ int run(const Options& options) {
     if (!report(nr::load_scene_text(world, *scene, options.scene))) {
         return 1;
     }
+    std::vector<nr::SlotCommand> commands; // of players who do nothing
+    commands.reserve(options.players);
+    for (uint32_t i = 0; i < options.players; ++i) {
+        commands.push_back({static_cast<uint8_t>(i), {}});
+    }
     for (uint64_t i = 0; i < options.tick; ++i) {
-        game::tick(world);
+        game::tick(world, commands);
     }
 
     nr::Result<nr::render::Renderer> renderer = nr::render::Renderer::create(
@@ -212,7 +226,7 @@ int run(const Options& options) {
     if (!report(extractor.capture(world))) {
         return 1;
     }
-    nr::Result<std::vector<nr::render::View>> views = choose_views(options, extractor);
+    nr::Result<std::vector<nr::render::View>> views = choose_views(options, world, extractor);
     if (!report(views)) {
         return 1;
     }

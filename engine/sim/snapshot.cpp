@@ -11,7 +11,7 @@ namespace nr {
 namespace {
 
 constexpr uint32_t kMagic = 0x4E534E52; // "RNSN"
-constexpr uint32_t kVersion = 3;
+constexpr uint32_t kVersion = 4;
 
 // Layout of the whole table, so a snapshot from another build is refused instead of misread.
 uint64_t schema_hash(const ComponentTable& table, const std::vector<StatePart>& parts) {
@@ -56,6 +56,7 @@ void World::save(Snapshot& out) const {
         for (const PlayerCommand& command : players.previous) {
             data::save(writer, command);
         }
+        writer.pod(players.active);
     });
     // Every identifier ever made, live ones first, then the free list with its versions: restoring it makes
     // the next created entity the same as in the original.
@@ -98,6 +99,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     for (PlayerCommand& command : saved_players.previous) {
         data::load(reader, command);
     }
+    saved_players.active = reader.pod<uint32_t>();
 
     registry.clear();
     auto& entities = registry.storage<Entity>();

@@ -1,5 +1,6 @@
 # Game rules: what the simulation does. Knows nothing about screens or sound (docs/ARQUITETURA.md, section 2.2).
 add_library(near_game_sim STATIC
+    sim/components.cpp
     sim/schema.cpp
     sim/tick.cpp
 )
@@ -19,6 +20,7 @@ target_link_libraries(near_game_input PUBLIC near::game_sim near::input PRIVATE 
 # What the player sees and hears: reads the simulation and never writes to it.
 find_package(imgui CONFIG REQUIRED)
 add_library(near_game_present STATIC
+    present/camera.cpp
     present/debug.cpp
     present/extract.cpp
 )
