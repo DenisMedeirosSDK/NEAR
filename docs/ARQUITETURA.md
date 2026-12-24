@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa e relatos reproduzíveis. Áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam draw indireto, pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 4 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters e sombras. Áudio, UI de jogo, animação, partículas, rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -40,6 +40,7 @@ NEAR/
     rhi/                        Vulkan: device, memória, comandos, pipelines
     sim/                        World, tick, comandos, eventos, FSM, cenas
     assets/                     formato cozido, carregamento, hot reload
+    cook/                       importa as fontes e grava o cozido; o jogo não a inclui
     physics/                    Jolt
     net/                        transporte, replicação
     render/                     cena de render, passes, shaders .slang
@@ -51,8 +52,9 @@ NEAR/
   apps/
     near_game/                  executável com janela
     near_headless/              simulação sem GPU: testes e host dedicado
+    near_cooker/                cozinha os assets que mudaram
     editor/                     ferramenta humana (fase 7)
-  tools/                        near.py (CLI) e cooker
+  tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
   tests/                        unitários, cenários, replays, imagens de referência
   docs/
@@ -70,6 +72,7 @@ apresentação        render · audio · ui             │
 simulação           physics · net · sim ◄───────────┘
 base                assets · data · input · platform · rhi
                     core
+só ferramentas      cook (importa as fontes; usa assets, data e core)
 ```
 
 **Regra central:** `sim`, `physics`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
@@ -212,10 +215,10 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
 - **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
-- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e textura próprios. `color` (sRGB) multiplica a cor de qualquer um deles. `viewpoint` faz da entidade uma câmera que olha para `target`. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
+- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e materiais próprios. `material` (`"materials/gold.json"`) troca o material de qualquer um deles, e `color` (sRGB) multiplica a cor. `viewpoint` faz da entidade uma câmera que olha para `target`. `light` faz dela uma lâmpada: `point` ou `spot`, com `range` obrigatório, porque o alcance é o que decide o custo. `environment`, um por cena, diz o sol, a luz do céu, a cor do fundo e a exposição; sem ele, vale um dia comum. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
 - **Jogador entra na cena por `player_start`.** Quando um slot começa a mandar comandos e ainda não tem entidade, o ponto de partida dele cria `player_<slot>` a partir do prefab citado, no fim do tick. Quem joga está em `World::players.active`, que também vai no snapshot.
 - **Caminho de asset em componente é `AssetRef`.** Carregar a cena falha, com linha e coluna, quando o arquivo não existe.
-- **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
+- **Assets são referenciados por caminho lógico** (`models/crate.glb`). O arquivo cozido tem o mesmo nome, com `.cooked` no fim, e o jogo guarda o hash do caminho para não comparar texto a cada tick. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
 - Só se grava o que difere do padrão ou do prefab. Entidades em ordem alfabética, componentes na ordem do schema, campos na ordem da declaração.
 - A escrita é **canônica** (campos na ordem da declaração, indentação de 2 espaços, números na forma exata mais curta: `0.1`, nunca `0.10000000149011612`) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
 - `version` permite migração automática.
@@ -289,8 +292,15 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - `rhi` é uma camada fina e **assumidamente Vulkan**: reduz repetição, cuida de sincronização e destruição adiada, e não finge ser multi-API.
 - **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
-- **Forward+ em clusters** com pré-passo de profundidade e MSAA.
-- Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
+- **Forward+ em clusters**: cada view é cortada em 16×9 colunas e linhas da tela e 24 fatias de profundidade, e a CPU monta a lista das luzes que alcançam cada pedaço (`engine/render/clusters.h`). O pixel soma só as do pedaço dele. Um teste compara com o quadro em que todo pixel soma todas as luzes: são iguais. Até 1023 luzes por quadro.
+- **Sombras de lâmpada** só com `"shadow": true`. A cena é vista da luz num atlas de 4096², em pedaços de 512²: um para spot de até 120°, seis para as outras (`engine/render/shadows.h`). Como não dependem da câmera, servem a todas as views, e um pedaço só é refeito quando muda o hash da luz e de tudo o que ela alcança. Cabem 64; passar disso é erro. O `visual` da própria lâmpada não faz sombra.
+- **Sombra do sol em cascatas**: o que cada câmera vê é cortado em trechos de distância, e o sol olha para cada um com uma imagem própria (`engine/render/sun.h`). O tamanho do trecho não depende da câmera, e a imagem anda só em pixels inteiros, presa ao mundo: a borda da sombra não treme. Um trecho passa ao seguinte aos poucos.
+- **`assets/config/quality.json`** diz, para 1, 2 e 4 views, quantas amostras, cascatas, pixels e metros de sombra cada uma tem. `near check` o valida, e ele recarrega com o jogo aberto.
+- Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. A ordem do quadro está em `Renderer::Impl::record` (`engine/render/renderer.cpp`), e a declaração, em `engine/render/passes.h`. Um render graph completo só se a lista de passes justificar.
+- O pré-passo grava só a profundidade, e o passe da cena desenha apenas o que é igual a ela: cada pixel é iluminado uma vez. Os dois usam o mesmo vertex shader, com posição `[[vk::invariant]]`.
+- **MSAA** de 4 amostras com 1 ou 2 views e de 2 com mais (`assets/config/quality.json`); se a GPU não tem, vale a mais próxima acima. As amostras viram um pixel dentro do `tonemap`, já em cor de tela: misturadas ainda em luz, uma lâmpada apagaria as vizinhas e a borda continuaria serrilhada.
+- A cena é desenhada como luz, sem limite, numa imagem de 16 bits por canal em ponto flutuante. O passe `tonemap` aplica a exposição e o Khronos PBR Neutral, que mantém a cor do material e só comprime o que passa de 0,8; os operadores do tipo filme mudariam as cores que identificam os jogadores.
+- **Materiais PBR** com metal e rugosidade, como no glTF: GGX com sombreamento de Smith para o reflexo e Lambert para o resto, em `engine/render/shaders/brdf.slang`. Nenhum material devolve mais luz do que recebe, e um teste integra o shader real para provar. O céu entra como luz de cima e de baixo, com reflexo aproximado, até haver iluminação indireta. O relevo das normais usa as derivadas do pixel, então a malha não carrega tangentes.
 - Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.
 - As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro. Com mais de uma view, uma linha preta de 2 pixels as separa; com 3 jogadores, o quarto que sobra fica preto.
 - Renderiza sem janela, o que torna `near shot` possível.
@@ -298,9 +308,17 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 
 ## 9. Assets
 
-- Fonte em `assets/`, resultado cozido em `.near/cooked/`. O runtime carrega só o cozido.
-- Cozinha incremental por hash de conteúdo mais versão do cozinheiro; funciona como biblioteca e como CLI.
-- Hot reload de shaders, texturas, materiais, malhas e JSON enquanto o jogo roda.
+- Fonte em `assets/`, resultado cozido em `.near/cooked/`. O runtime carrega só o cozido, e os importadores (glTF) ficam em `engine/cook`, que o jogo não inclui.
+- Cozinha incremental, como biblioteca (`cook::cook`) e como CLI (`near cook`). Cada arquivo cozido guarda o hash da fonte, dos arquivos que ela usa e da versão da cozinha (`kCookVersion`, `kCookedFormat`); não há um índice à parte. Um teste acusa mudança no resultado sem versão nova.
+- O arquivo cozido leva o hash do próprio conteúdo. Danificado ou de outra versão, o jogo diz qual é e manda rodar `near cook`, que o refaz.
+- Malha cozida tem vértices de 16 bytes (`assets::PackedVertex`): posição em 16 bits por eixo dentro de um cubo que as partes do modelo dividem, para que as bordas continuem se encontrando, e normal em octaedro. Vem com até 6 níveis de detalhe, cada um com o erro da superfície em unidades da malha. O render escolhe, por instância e por view, o mais simples cujo erro não passa de um pixel.
+- **Material** é um JSON em `assets/materials/`, que o jogo lê direto, como cena e prefab (`engine/assets/material.h` lista os campos). `near check` acusa campo desconhecido, valor fora da faixa e textura que não existe.
+- **`tile_meters`** no material repete as texturas a cada tantos metros em cada face de uma caixa, seja qual for o tamanho dela: a mesma pedra serve ao degrau e ao muro. Sem ele, vale o que a malha traz.
+- **O fim do nome diz o que a textura guarda**: `_normal` são normais (verde para cima); `_surface` traz oclusão, rugosidade e metal em vermelho, verde e azul; qualquer outro nome é cor. Usar uma no lugar da outra é erro.
+- Textura cozida é BC7 (cor em sRGB, ou dados) ou BC5 (normais), com todos os mipmaps: um quarto da memória do original. A média dos mipmaps é feita em luz, e a das normais, em direção.
+- `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
+- **Hot reload** de shader, textura, material, malha, cena, prefab e controles com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
+- Mudar a cena ou um prefab que ela usa começa outra partida: o replay precisa partir de uma cena só. Os jogadores continuam nos seus slots.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
 - Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.
 
@@ -360,7 +378,7 @@ As etapas de cada fase e os pontos de commit estão em [PLANO.md](PLANO.md). Cad
 | **1. Simulação** | `World`, tick, reflexão, cena JSON, comandos, eventos, replay, Jolt, dump | Uma caixa cai em headless; o replay dá o mesmo hash 100 vezes; dois `World` coexistem |
 | **2. Imagem** | SDL3, Vulkan, Slang, glTF, câmera, ImGui, `near shot` | `near shot` gera um PNG da cena sem abrir janela |
 | **3. Jogável** | Personagem, input por slot, **tela dividida para 2 a 4**, FSM | Dois controles jogam uma arena pequena; um replay de 2 jogadores roda em teste |
-| **4. Conteúdo** | Cozinha, KTX2, materiais, hot reload, sombras, Forward+ | Cena de referência dentro do orçamento |
+| **4. Conteúdo** | Cozinha, texturas comprimidas, materiais, hot reload, sombras, Forward+ | Cena de referência dentro do orçamento |
 | **5. Sistemas** | Áudio, RmlUi, animação com skinning, partículas, navegação | Menu, partida e fim de jogo completos |
 | **6. Rede local** | ENet, snapshots, predição, descoberta | Dois PCs jogam; testes passam com 100 ms e 5% de perda simulados |
 | **7. Editor** | App separado: hierarquia, inspetor por reflexão, gizmos | Abrir e salvar sem mudanças não gera diff; alteração da IA no arquivo aparece no editor aberto |

@@ -2,12 +2,19 @@ find_package(imgui CONFIG REQUIRED)
 
 near_module(render
     SOURCES
+        clusters.cpp
         debug_ui.cpp
         frame.cpp
         frame_data.cpp
         lines.cpp
+        passes.cpp
+        pipelines.cpp
+        ranges.cpp
         renderer.cpp
         scene.cpp
+        shadows.cpp
+        sun.cpp
+        tonemap.cpp
     PUBLIC
         near::assets
         near::core
@@ -19,5 +26,6 @@ near_module(render
 near_shaders(near_render
     shaders/lines.slang
     shaders/scene.slang
+    shaders/tonemap.slang
     shaders/ui.slang
 )

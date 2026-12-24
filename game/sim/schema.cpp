@@ -24,6 +24,8 @@ nr::Schema make_schema() {
     schema.components.add<nr::physics::Collider>();
     schema.components.add<nr::physics::Character>();
     schema.components.add<nr::Visual>();
+    schema.components.add<nr::Light>();
+    schema.components.add<nr::Environment>();
     schema.components.add<nr::Viewpoint>();
 
     schema.events.add<Spawned>();

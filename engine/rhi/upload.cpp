@@ -111,4 +111,33 @@ Result<void> Device::upload(ImageHandle image, std::span<const std::byte> texels
     return done;
 }
 
+Result<void> Device::upload(ImageHandle image, std::span<const std::span<const std::byte>> mips) {
+    const Image target = get(image);
+    NR_ASSERT(mips.size() == target.mips, "{} mips for an image of {}", mips.size(), target.mips);
+    std::vector<std::byte> bytes;
+    std::vector<VkBufferImageCopy> regions;
+    regions.reserve(mips.size());
+    for (uint32_t mip = 0; mip < target.mips; ++mip) {
+        regions.push_back(
+            {.bufferOffset = bytes.size(),
+             .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = mip, .layerCount = 1},
+             .imageExtent = {.width = std::max(1u, target.extent.width >> mip),
+                             .height = std::max(1u, target.extent.height >> mip),
+                             .depth = 1}});
+        bytes.insert(bytes.end(), mips[mip].begin(), mips[mip].end());
+    }
+    const Result<BufferHandle> source = staging(bytes);
+    if (!source) {
+        return std::unexpected(source.error());
+    }
+    Result<void> done = run_now([&](VkCommandBuffer commands) {
+        barrier(commands, target.image, use::kNothing, use::kCopyTarget);
+        vkCmdCopyBufferToImage(commands, get(*source).buffer, target.image, use::kCopyTarget.layout,
+                               static_cast<uint32_t>(regions.size()), regions.data());
+        barrier(commands, target.image, use::kCopyTarget, use::kSampled);
+    });
+    destroy(*source);
+    return done;
+}
+
 } // namespace nr::rhi

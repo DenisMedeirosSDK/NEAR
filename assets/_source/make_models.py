@@ -6,6 +6,7 @@ axes.glb   Shows where a model points and how big it is: 1 m along +X in red, 2 
            in blue, from the origin, and a white block to -Z, where an entity faces.
 crate.glb  A wooden crate of 1 m, centered, with a texture that marks the upright side.
 crown.glb  A golden crown 0.6 m wide and 0.36 m high, centered.
+knot.glb   A ring 1 m wide tied in a knot, of 16 thousand triangles: something with details to lose.
 """
 
 import json
@@ -39,6 +40,40 @@ def box():
             normals.append(normal)
             uvs.append((u, v))
         indices += [first, first + 1, first + 2, first, first + 2, first + 3]
+    return positions, normals, uvs, indices
+
+
+def knot(along=256, around=32, thickness=0.11):
+    """A tube that goes three times around its axis and twice through its middle."""
+    def center(t):
+        r = 0.27 + 0.12 * math.cos(3 * t)
+        return (r * math.cos(2 * t), r * math.sin(2 * t), 0.14 * math.sin(3 * t))
+
+    def unit(v):
+        length = math.sqrt(sum(c * c for c in v))
+        return tuple(c / length for c in v)
+
+    def cross(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+    positions, normals, uvs, indices = [], [], [], []
+    for i in range(along + 1):
+        t = 2 * math.pi * (i % along) / along
+        here, ahead, behind = center(t), center(t + 0.01), center(t - 0.01)
+        tangent = unit(tuple(a - b for a, b in zip(ahead, behind)))
+        side = unit(cross(tangent, tuple(a + b for a, b in zip(ahead, behind))))
+        out = cross(side, tangent)
+        for j in range(around + 1):
+            angle = 2 * math.pi * (j % around) / around
+            normal = tuple(math.cos(angle) * o + math.sin(angle) * s for o, s in zip(out, side))
+            positions.append(tuple(c + thickness * n for c, n in zip(here, normal)))
+            normals.append(normal)
+            uvs.append((16 * i / along, j / around))
+    for i in range(along):
+        for j in range(around):
+            a = i * (around + 1) + j
+            b = a + around + 1
+            indices += [a, a + 1, b, a + 1, b + 1, b]
     return positions, normals, uvs, indices
 
 
@@ -152,6 +187,7 @@ def main():
               [{"name": "crate", "mesh": 0}], png(128, 128, crate_pixel))
     write_glb(MODELS / "crown.glb", box(), [colored("gold", (0.95, 0.6, 0.08)), colored("gem", (0.7, 0.03, 0.08))],
               crown_nodes())
+    write_glb(MODELS / "knot.glb", knot(), [colored("clay", (0.55, 0.22, 0.14))], [{"name": "knot", "mesh": 0}])
 
 
 if __name__ == "__main__":

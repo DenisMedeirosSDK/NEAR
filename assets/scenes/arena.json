@@ -82,6 +82,20 @@
         "position": [0, 1.4, 0]
       }
     },
+    "crown_light": {
+      "transform": {
+        "position": [0, 9, 0]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.9, 0.7],
+        "intensity": 260,
+        "range": 14,
+        "angle_deg": 44,
+        "inner_angle_deg": 30,
+        "shadow": true
+      }
+    },
     "dais": {
       "transform": {
         "position": [0, 0.6, 0]
@@ -93,13 +107,24 @@
         "half_extents": [3, 0.6, 3]
       },
       "visual": {
-        "color": [0.6, 0.58, 0.5]
+        "color": [1, 0.95, 0.85],
+        "material": "materials/stone.json"
       }
     },
     "door": {
       "prefab": "prefabs/door.json",
       "transform": {
         "position": [0, 1, -10]
+      }
+    },
+    "environment": {
+      "environment": {
+        "sun_direction": [-0.55, -0.6, -0.45],
+        "sun_color": [1, 0.86, 0.72],
+        "sun_strength": 2.2,
+        "ambient_color": [0.8, 0.86, 1],
+        "ambient_strength": 0.42,
+        "sky_color": [0.22, 0.25, 0.38]
       }
     },
     "floor": {
@@ -113,11 +138,176 @@
         "half_extents": [15, 0.5, 15]
       },
       "visual": {
-        "color": [0.45, 0.5, 0.55]
+        "color": [0.8, 0.83, 0.88],
+        "material": "materials/floor.json"
+      }
+    },
+    "lantern_a": {
+      "transform": {
+        "position": [-13.85, 2.9, -14.75]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.36, 0.36, 0.36],
+        "color": [1, 0.76, 0.5],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.76, 0.5],
+        "intensity": 70,
+        "range": 16,
+        "shadow": true
+      }
+    },
+    "lantern_b": {
+      "transform": {
+        "position": [13.85, 2.9, -14.75]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.36, 0.36, 0.36],
+        "color": [1, 0.76, 0.5],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.76, 0.5],
+        "intensity": 70,
+        "range": 16,
+        "shadow": true
+      }
+    },
+    "lantern_c": {
+      "transform": {
+        "position": [-13.85, 2.9, 14.75]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.36, 0.36, 0.36],
+        "color": [1, 0.76, 0.5],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.76, 0.5],
+        "intensity": 70,
+        "range": 16,
+        "shadow": true
+      }
+    },
+    "lantern_d": {
+      "transform": {
+        "position": [13.85, 2.9, 14.75]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.36, 0.36, 0.36],
+        "color": [1, 0.76, 0.5],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.76, 0.5],
+        "intensity": 70,
+        "range": 16,
+        "shadow": true
       }
     },
     "match": {
       "match": {}
+    },
+    "post_a": {
+      "transform": {
+        "position": [-14.75, 1.6, -14.75]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.1, 1.6, 0.1]
+      },
+      "visual": {
+        "material": "materials/iron.json"
+      }
+    },
+    "post_arm_a": {
+      "transform": {
+        "position": [-14.3, 3.15, -14.75]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [1.1, 0.08, 0.08],
+        "material": "materials/iron.json"
+      }
+    },
+    "post_arm_b": {
+      "transform": {
+        "position": [14.3, 3.15, -14.75]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [1.1, 0.08, 0.08],
+        "material": "materials/iron.json"
+      }
+    },
+    "post_arm_c": {
+      "transform": {
+        "position": [-14.3, 3.15, 14.75]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [1.1, 0.08, 0.08],
+        "material": "materials/iron.json"
+      }
+    },
+    "post_arm_d": {
+      "transform": {
+        "position": [14.3, 3.15, 14.75]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [1.1, 0.08, 0.08],
+        "material": "materials/iron.json"
+      }
+    },
+    "post_b": {
+      "transform": {
+        "position": [14.75, 1.6, -14.75]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.1, 1.6, 0.1]
+      },
+      "visual": {
+        "material": "materials/iron.json"
+      }
+    },
+    "post_c": {
+      "transform": {
+        "position": [-14.75, 1.6, 14.75]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.1, 1.6, 0.1]
+      },
+      "visual": {
+        "material": "materials/iron.json"
+      }
+    },
+    "post_d": {
+      "transform": {
+        "position": [14.75, 1.6, 14.75]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.1, 1.6, 0.1]
+      },
+      "visual": {
+        "material": "materials/iron.json"
+      }
     },
     "ramp_east": {
       "transform": {
@@ -131,7 +321,7 @@
         "half_extents": [2.0881, 0.1, 1.5]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "material": "materials/wood.json"
       }
     },
     "ramp_west": {
@@ -146,7 +336,7 @@
         "half_extents": [2.0881, 0.1, 1.5]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "material": "materials/wood.json"
       }
     },
     "start_0": {
@@ -203,7 +393,8 @@
         "half_extents": [1.5, 0.45, 0.4]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "color": [0.85, 0.85, 0.8],
+        "material": "materials/stone.json"
       }
     },
     "step_north_2": {
@@ -217,7 +408,8 @@
         "half_extents": [1.5, 0.3, 0.4]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "color": [0.85, 0.85, 0.8],
+        "material": "materials/stone.json"
       }
     },
     "step_north_3": {
@@ -231,7 +423,8 @@
         "half_extents": [1.5, 0.15, 0.4]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "color": [0.85, 0.85, 0.8],
+        "material": "materials/stone.json"
       }
     },
     "step_south_1": {
@@ -245,7 +438,8 @@
         "half_extents": [1.5, 0.45, 0.4]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "color": [0.85, 0.85, 0.8],
+        "material": "materials/stone.json"
       }
     },
     "step_south_2": {
@@ -259,7 +453,8 @@
         "half_extents": [1.5, 0.3, 0.4]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "color": [0.85, 0.85, 0.8],
+        "material": "materials/stone.json"
       }
     },
     "step_south_3": {
@@ -273,7 +468,116 @@
         "half_extents": [1.5, 0.15, 0.4]
       },
       "visual": {
-        "color": [0.5, 0.56, 0.42]
+        "color": [0.85, 0.85, 0.8],
+        "material": "materials/stone.json"
+      }
+    },
+    "torch_left_back": {
+      "transform": {
+        "position": [-1.8, 1.7, -10.3]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.18, 0.18, 0.18],
+        "color": [1, 0.55, 0.25],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.55, 0.25],
+        "intensity": 8,
+        "range": 6
+      }
+    },
+    "torch_left_front": {
+      "transform": {
+        "position": [-1.8, 1.7, -9.7]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.18, 0.18, 0.18],
+        "color": [1, 0.55, 0.25],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.55, 0.25],
+        "intensity": 8,
+        "range": 6
+      }
+    },
+    "torch_right_back": {
+      "transform": {
+        "position": [1.8, 1.7, -10.3]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.18, 0.18, 0.18],
+        "color": [1, 0.55, 0.25],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.55, 0.25],
+        "intensity": 8,
+        "range": 6
+      }
+    },
+    "torch_right_front": {
+      "transform": {
+        "position": [1.8, 1.7, -9.7]
+      },
+      "visual": {
+        "shape": "sphere",
+        "size": [0.18, 0.18, 0.18],
+        "color": [1, 0.55, 0.25],
+        "material": "materials/lamp.json"
+      },
+      "light": {
+        "color": [1, 0.55, 0.25],
+        "intensity": 8,
+        "range": 6
+      }
+    },
+    "trim_east": {
+      "transform": {
+        "position": [14.85, 0.01, 0]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [0.3, 0.02, 29.4],
+        "color": [1, 0.85, 0.5],
+        "material": "materials/stone.json"
+      }
+    },
+    "trim_north": {
+      "transform": {
+        "position": [0, 0.01, -14.85]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [30, 0.02, 0.3],
+        "color": [1, 0.85, 0.5],
+        "material": "materials/stone.json"
+      }
+    },
+    "trim_south": {
+      "transform": {
+        "position": [0, 0.01, 14.85]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [30, 0.02, 0.3],
+        "color": [1, 0.85, 0.5],
+        "material": "materials/stone.json"
+      }
+    },
+    "trim_west": {
+      "transform": {
+        "position": [-14.85, 0.01, 0]
+      },
+      "visual": {
+        "shape": "box",
+        "size": [0.3, 0.02, 29.4],
+        "color": [1, 0.85, 0.5],
+        "material": "materials/stone.json"
       }
     },
     "wall_left": {
@@ -287,7 +591,8 @@
         "half_extents": [3.75, 1, 0.15]
       },
       "visual": {
-        "color": [0.38, 0.36, 0.42]
+        "color": [0.78, 0.76, 0.85],
+        "material": "materials/stone.json"
       }
     },
     "wall_right": {
@@ -301,7 +606,8 @@
         "half_extents": [3.75, 1, 0.15]
       },
       "visual": {
-        "color": [0.38, 0.36, 0.42]
+        "color": [0.78, 0.76, 0.85],
+        "material": "materials/stone.json"
       }
     }
   }

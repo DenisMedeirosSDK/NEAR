@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "color_texture": "textures/planks.png",
+  "metallic": 1,
+  "roughness": 1,
+  "surface_texture": "textures/planks_surface.png",
+  "normal_texture": "textures/planks_normal.png",
+  "tile_meters": 1.2
+}

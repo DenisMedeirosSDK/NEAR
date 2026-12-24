@@ -10,6 +10,7 @@ from . import build
 from .common import IS_WINDOWS, NEAR_DIR, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
 
 ASSETS = ROOT / "assets"
+COOKED = NEAR_DIR / "cooked"
 
 
 def app_exe(name: str, preset: str) -> Path:
@@ -69,6 +70,40 @@ def run_headless(preset: str, arguments: list[str], log_name: str, timeout: floa
     return None, result.output
 
 
+def run_cooker(preset: str, env: dict, log: Path, force: bool = False) -> tuple[list[str], list[str]]:
+    """Cooks what changed, with near_cooker already built. Returns (problems, every line it wrote)."""
+    result = run([str(app_exe("near_cooker", preset)), "--assets", rel(ASSETS), "--output", rel(COOKED),
+                  *(["--force"] if force else [])], env=env, log=log, timeout=600, cwd=ROOT)
+    lines = [line for line in result.output.strip().splitlines() if line.strip()]
+    if result.ok:
+        return [], lines
+    problems = [line.removeprefix("error: ") for line in lines if line.startswith("error: ")]
+    return problems or [f"near_cooker failed with code {result.code}", *lines[-30:]], lines
+
+
+def cook_assets(preset: str, env: dict, log: Path, force: bool = False) -> tuple[list[str], str]:
+    """The same, but returns (problems, its last line)."""
+    problems, lines = run_cooker(preset, env, log, force)
+    return problems, "" if problems else lines[-1]
+
+
+def cook(args) -> Result:
+    """near cook: what run, shot, bench and check do first, by itself."""
+    env = build.environment()
+    built = build.build_preset(args.preset, env)
+    if not built.ok:
+        return built
+    log = new_log("cook")
+    problems, summary = cook_assets(args.preset, env, log, args.force)
+    if problems:
+        return Result(False, "some assets could not be cooked; the others were", problems, log=log)
+    return Result(True, f"{rel(COOKED)}: {summary}", log=log)
+
+
+def _cook_failure(problems: list[str], log: Path) -> Result:
+    return Result(False, "the assets could not be cooked", problems, log=log)
+
+
 def shot(args) -> Result:
     """near shot: one picture of a scene, without a window."""
     scene = resolve_scene(args.scene)
@@ -78,6 +113,9 @@ def shot(args) -> Result:
         return built
     output = Path(args.output).resolve() if args.output else OUT_DIR / "shot" / f"{scene.stem}.png"
     log = new_log("shot")
+    problems, _ = cook_assets(args.preset, env, log)
+    if problems:
+        return _cook_failure(problems, log)
     result = run([str(app_exe("near_shot", args.preset)), "--scene", rel(scene), "--output", str(output),
                   "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
                   *(["--camera", args.camera] if args.camera else []),
@@ -158,6 +196,9 @@ def run_game(args) -> Result:
     state, state_scene = resolve_state(args.load_state) if args.load_state else (None, None)
     scene = resolve_scene(args.scene or state_scene or "arena")
     env = build.environment()
+    log = new_log("run")
+    from . import watch  # which uses this module
+    watcher = watch.Watcher(args.preset, env, log)  # before building, so what changes meanwhile is seen
     built = build.build_preset(args.preset, env)
     if not built.ok:
         return built
@@ -179,10 +220,15 @@ def run_game(args) -> Result:
         arguments.append("--profile")
     if args.fps is not None:
         arguments += ["--fps", str(args.fps)]
-    log = new_log("run")
+    problems, _ = cook_assets(args.preset, env, log)
+    if problems:
+        return _cook_failure(problems, log)
+    arguments += watch.argument(watcher)
     timeout = args.timeout if args.frames is not None else None
     env = {**env, "NEAR_COMMIT": _commit(), "NEAR_PRESET": args.preset}  # for reports
-    result = run([str(app_exe("near_game", args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
+    with watcher:
+        result = run([str(app_exe("near_game", args.preset)), *arguments], env=env, log=log, timeout=timeout,
+                     cwd=ROOT)
     lines = [line for line in result.output.strip().splitlines() if line.strip()]
     reports = [line for line in lines if line.startswith("report: ")]
     if result.timed_out:

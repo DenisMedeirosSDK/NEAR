@@ -2,7 +2,7 @@
 
 Orçamentos, regras e técnicas de desempenho. Estrutura em [ARQUITETURA.md](ARQUITETURA.md); ferramentas de medição em [FERRAMENTAL.md](FERRAMENTAL.md), seção 6.
 
-**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem sombras, pré-passo, partículas e som, tudo cabe com folga.
+**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem partículas e som, tudo cabe com folga.
 
 ---
 
@@ -74,20 +74,25 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 
 ### Proteção contra regressão
 
-`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. Existem `many_bodies` e `split_4`; `many_meshes`, `many_lights` e `fx_heavy` chegam com o que elas medem.
+`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. O `near_bench` desenha com dois quadros em voo, como o jogo: se a GPU espera entre um quadro e outro, o driver baixa o clock e tudo parece até 24% mais lento. Se até o `tonemap` piorou, que não depende da cena, outro programa está usando a GPU: meça de novo. Existem `many_bodies`, `many_meshes` (400 modelos de 16 mil triângulos), `many_lights` (300 lâmpadas com 1 câmera; `many_lights_4`, com 4 jogadores) e `split_4`; `fx_heavy` chega com o que ela mede.
 
 Se as regras do jogo mudam, os bots fazem outra coisa. O `near bench` avisa quando o estado final não é o da referência.
 
-Medido na fase 3, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99):
+Medido na fase 4, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99). A arena é o `split_4` com 4 bots, vista por 1, 2 e 4 jogadores; as outras cenas estão em `tests/bench/`.
 
-| | `many_bodies`, 1 câmera | `split_4`, 4 jogadores |
-| --- | --- | --- |
-| Tick | 0,85 / 1,03 | 0,10 / 0,16 |
-| Extração | 0,08 / 0,10 | 0,01 / 0,02 |
-| Placar (ImGui) | – | 0,04 / 0,05 |
-| Culling e gravação de comandos | 0,05 / 0,08 | 0,04 / 0,08 |
-| **CPU** | **0,99 / 1,17** | **0,20 / 0,28** |
-| **GPU** | **0,17 / 0,28** | **0,15 / 0,23** |
+| | Arena, 4 jogadores | `many_lights`, 4 jogadores | `many_bodies`, 1 câmera |
+| --- | --- | --- | --- |
+| Tick | 0,08 / 0,14 | 0,08 / 0,13 | 0,84 / 0,99 |
+| Extração | 0,02 / 0,02 | 0,06 / 0,07 | 0,08 / 0,09 |
+| Culling e gravação de comandos | 0,43 / 0,62 | 1,61 / 2,06 | 0,10 / 0,13 |
+| **CPU** | **0,59 / 0,82** | **1,76 / 2,21** | **1,03 / 1,20** |
+| Sombras (sol e lâmpadas) | 0,08 / 0,09 | 0,05 / 0,05 | 0,09 / 0,10 |
+| Pré-passo | 0,04 / 0,05 | 0,03 / 0,04 | 0,07 / 0,07 |
+| Iluminação e opacos | 0,98 / 1,13 | 0,90 / 1,08 | 0,43 / 0,43 |
+| Tone mapping e UI | 0,13 / 0,13 | 0,11 / 0,12 | 0,18 / 0,19 |
+| **GPU** | **1,24 / 1,39** | **1,10 / 1,29** | **0,78 / 0,80** |
+
+Na arena, com outro programa usando a GPU, 1 jogador custou 1,31 ms de GPU no p50 e 2 jogadores, 1,40. Cinco minutos de partida com 4: pior quadro de 2,7 ms de CPU e 6,8 de GPU. Abrir o processo, carregar a cena e desenhar um quadro leva 0,53 s. A memória de vídeo fica em 193 MiB com 4 jogadores e 270 com 1. No meio da partida o tick não aloca, e um teste garante.
 
 ---
 
@@ -191,7 +196,7 @@ O número de pixels é quase o mesmo; o que multiplica é o trabalho por view: c
 
 - **[BASE]** Faça uma vez só: simulação, extração, animação, lista de luzes, sombras locais e envio de dados à GPU.
 - **[BASE]** Faça por view: culling, LOD, clusters, cascatas e pós-processamento.
-- **[BASE]** Esses limites ficam em um perfil de qualidade em JSON, escolhido pelo número de views.
+- **[BASE]** Esses limites ficam em `assets/config/quality.json`, escolhidos pelo número de views.
 - **[BASE]** Todas as views em um único conjunto de alvos, com viewport e scissor, em vez de alvos por jogador.
 - **[BASE]** Animação e partículas são atualizadas se **qualquer** view as enxergar.
 - **[BASE]** Meça `split_4` desde a fase 3. Descobrir esse custo no fim do projeto sai caro.

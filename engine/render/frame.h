@@ -4,10 +4,13 @@
 // 8).
 
 #include "assets/mesh.h"
+#include "assets/quality.h"
 #include "core/math.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace nr::render {
@@ -18,16 +21,29 @@ struct MeshId {
 };
 
 struct TextureId {
-    uint32_t index = 0; // white
+    uint32_t index = 0; // none
+
+    bool operator==(const TextureId&) const = default;
 };
 
 struct MaterialId {
     uint32_t index = 0;
+
+    bool operator==(const MaterialId&) const = default;
 };
 
+// Metal and roughness as in glTF. Each texture multiplies the numbers next to it.
 struct Material {
-    Vec4 base_color{1.f}; // linear; multiplies the texture
-    TextureId base_texture;
+    Vec4 base_color{1.f}; // linear
+    Vec3 emission{0.f};   // linear, and may be above 1
+    float metallic = 0.f;
+    float roughness = 0.6f;
+    TextureId color_texture;
+    TextureId surface_texture; // red: occlusion; green: roughness; blue: metallic
+    TextureId normal_texture;
+    TextureId emission_texture;
+    // Meters for each repetition of the textures on a box; 0 for where the mesh puts them.
+    float tile_meters = 0.f;
 };
 
 // What a loaded model is drawn with: one instance for each part, at the same place.
@@ -41,6 +57,7 @@ struct Instance {
     Vec4 tint{1.f};      // linear; multiplies the material's color
     MeshId mesh;
     MaterialId material;
+    bool shadow = true; // whether it stops the light
 };
 
 struct Camera {
@@ -78,6 +95,19 @@ struct Sun {
     Vec3 ambient{0.25f, 0.28f, 0.33f};
 };
 
+// Reaches no farther than `range`, where it fades to nothing. The same in every view.
+struct Light {
+    Vec3 position{0.f};
+    float range = 1.f;
+    Vec3 color{1.f}; // linear, at one meter; may be above 1
+    // A spot has the cosines of half of its angles: full light inside `cos_inner` and none outside
+    // `cos_outer`. With the defaults it shines everywhere.
+    Vec3 direction{0.f, -1.f, 0.f}; // unit
+    float cos_inner = -2.f;
+    float cos_outer = -3.f;
+    bool shadow = false;
+};
+
 // For debugging: one pixel wide, darker where something is in front of it.
 struct Line {
     Vec3 from{0.f};
@@ -87,9 +117,21 @@ struct Line {
 
 struct Frame {
     std::vector<Instance> instances;
+    std::vector<Light> lights;
     std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;
+    Vec3 sky{0.0566f, 0.0666f, 0.0866f}; // linear; what is behind everything
+    // Multiplies the light before it is fit into what a screen shows.
+    float exposure = 1.f;
+    assets::Quality quality; // by the number of views: assets::QualityProfile
+};
+
+// What one view of the last frame drew.
+struct ViewStats {
+    uint32_t instances = 0;
+    uint32_t draws = 0;
+    uint64_t triangles = 0;
 };
 
 // The planes of a view, normals inward. There is no far plane.
@@ -101,6 +143,12 @@ struct Frustum {
     // False only when nothing of the sphere is inside.
     bool touches(const assets::Sphere& sphere) const;
 };
+
+// How many pixels one meter covers at the nearest point of the sphere, in a view `height` pixels high.
+float pixels_per_meter(const Camera& camera, float height, const assets::Sphere& sphere);
+
+// The simplest detail whose surface moves less than one pixel. `pixels_per_unit` is in the mesh's units.
+size_t choose_lod(std::span<const assets::Lod> lods, float pixels_per_unit);
 
 // The sphere after a transform with any scale.
 assets::Sphere transformed(const assets::Sphere& sphere, const Mat4& transform);

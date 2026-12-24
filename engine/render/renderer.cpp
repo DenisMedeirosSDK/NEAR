@@ -1,10 +1,13 @@
 #include "render/renderer.h"
 
 #include "core/assert.h"
+#include "core/log.h"
 #include "core/time.h"
 #include "render/debug_ui.h"
 #include "render/lines.h"
+#include "render/passes.h"
 #include "render/scene.h"
+#include "render/tonemap.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
 #include "rhi/frames.h"
@@ -19,6 +22,7 @@ namespace nr::render {
 
 namespace {
 
+constexpr VkFormat kLightFormat = VK_FORMAT_R16G16B16A16_SFLOAT; // linear, without a limit
 constexpr VkFormat kColorFormat = VK_FORMAT_R8G8B8A8_SRGB;
 constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
 // First use of a swapchain image as the target of a copy.
@@ -37,52 +41,142 @@ struct Renderer::Impl {
     std::unique_ptr<rhi::Frames> frames;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<Lines> lines;
+    std::unique_ptr<Tonemap> tonemap;
     std::unique_ptr<DebugUi> ui;
-    // What every view is drawn to, at the size of the last frame.
-    rhi::ImageHandle color;
-    rhi::ImageHandle depth;
+
+    // An image of the renderer, as big as the last frame.
+    struct Owned {
+        rhi::ImageHandle handle;
+        Target target;
+    };
+
+    Owned light; // every view, before tone mapping
+    Owned depth;
+    Owned color; // what the screen shows
+    Owned sun;   // the shadow of the sun, for every view (render/sun.h)
+    std::optional<uint32_t> sun_texture;
+    glm::uvec2 sun_extent{0};
+    Owned shadows;                         // the atlas, always of the same size (render/shadows.h)
+    std::optional<uint32_t> light_texture; // its index for shaders
     VkExtent2D extent{};
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; // of light and depth
     double record_milliseconds = 0.0;
 
-    Result<void> size_targets(VkExtent2D size);
+    Result<void> size_targets(VkExtent2D size, const assets::Quality& quality);
+    Result<void> size_sun(glm::uvec2 size);
+    Result<Owned> create_target(std::string_view name, VkExtent2D size, VkFormat format,
+                                VkImageUsageFlags usage, VkSampleCountFlagBits sample_count) const;
     // Writes the frame's data where the GPU reads it.
     Result<void> prepare(const Frame& frame, VkExtent2D size);
-    // Leaves `color` ready to be copied from.
-    void draw_scene(VkCommandBuffer commands);
+    // Every pass, in order, until `color` has the frame.
+    void record(Passes& passes, const Frame& frame);
+    // Prepares and records a whole frame, and takes the time of it.
+    Result<void> record_frame(VkCommandBuffer commands, Passes& passes, const Frame& frame, VkExtent2D size);
 };
 
-Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
-    if (color.valid() && size.width == extent.width && size.height == extent.height) {
+Result<Renderer::Impl::Owned> Renderer::Impl::create_target(std::string_view name, VkExtent2D size,
+                                                            VkFormat format, VkImageUsageFlags usage,
+                                                            VkSampleCountFlagBits sample_count) const {
+    const Result<rhi::ImageHandle> handle = device->create_image(
+        {.name = name, .extent = size, .format = format, .usage = usage, .samples = sample_count});
+    if (!handle) {
+        return std::unexpected(handle.error());
+    }
+    const rhi::Image& image = device->get(*handle);
+    return Owned{.handle = *handle,
+                 .target = {.image = image.image,
+                            .view = image.view,
+                            .aspect = static_cast<VkImageAspectFlags>(format == kDepthFormat
+                                                                          ? VK_IMAGE_ASPECT_DEPTH_BIT
+                                                                          : VK_IMAGE_ASPECT_COLOR_BIT),
+                            .last = {}}};
+}
+
+Result<void> Renderer::Impl::size_targets(VkExtent2D size, const assets::Quality& quality) {
+    const VkSampleCountFlagBits sample_count = rhi::nearest_samples(device->sample_counts(), quality.samples);
+    if (size.width == extent.width && size.height == extent.height && sample_count == samples) {
         return {};
     }
-    Result<rhi::ImageHandle> new_color = device->create_image(
-        {.name = "scene_color",
-         .extent = size,
-         .format = kColorFormat,
-         .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT});
-    if (!new_color) {
-        return std::unexpected(std::move(new_color).error());
+    if (static_cast<uint32_t>(sample_count) != quality.samples) {
+        log::info("render", "{} samples per pixel instead of {}, which the GPU does not have",
+                  static_cast<uint32_t>(sample_count), quality.samples);
     }
-    Result<rhi::ImageHandle> new_depth =
-        device->create_image({.name = "scene_depth",
-                              .extent = size,
-                              .format = kDepthFormat,
-                              .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT});
-    if (!new_depth) {
-        device->destroy(*new_color);
-        return std::unexpected(std::move(new_depth).error());
+    if (light_texture) {
+        device->unbind_texture(*light_texture);
+        light_texture.reset();
     }
-    if (color.valid()) {
-        device->destroy(color);
-        device->destroy(depth);
+    for (Owned* old : {&light, &depth, &color}) {
+        if (old->handle.valid()) {
+            device->destroy(old->handle);
+            *old = {};
+        }
     }
-    color = *new_color;
-    depth = *new_depth;
+    extent = {};
+
+    struct Wanted {
+        Owned& owned;
+        const char* name;
+        VkFormat format;
+        VkImageUsageFlags usage;
+        VkSampleCountFlagBits samples;
+    };
+
+    for (const Wanted& wanted :
+         {Wanted{light, "scene_light", kLightFormat,
+                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, sample_count},
+          Wanted{depth, "scene_depth", kDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                 sample_count},
+          Wanted{color, "screen", kColorFormat,
+                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                 VK_SAMPLE_COUNT_1_BIT}}) {
+        Result<Owned> created = create_target(wanted.name, size, wanted.format, wanted.usage, wanted.samples);
+        if (!created) {
+            return std::unexpected(std::move(created).error());
+        }
+        wanted.owned = *created;
+    }
+    const Result<uint32_t> index = device->bind_texture(light.handle);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    light_texture = *index;
     extent = size;
+    samples = sample_count;
+    return {};
+}
+
+Result<void> Renderer::Impl::size_sun(glm::uvec2 size) {
+    if (size.x == 0 || size.y == 0 || size == sun_extent) {
+        return {};
+    }
+    if (sun_texture) {
+        device->unbind_texture(*sun_texture);
+        sun_texture.reset();
+        device->destroy(sun.handle);
+        sun = {};
+        sun_extent = {};
+    }
+    const Result<Owned> created = create_target(
+        "sun_shadow", {.width = size.x, .height = size.y}, kDepthFormat,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_SAMPLE_COUNT_1_BIT);
+    if (!created) {
+        return std::unexpected(created.error());
+    }
+    sun = *created;
+    const Result<uint32_t> index = device->bind_texture(sun.handle);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    sun_texture = *index;
+    sun_extent = size;
+    scene->use_sun_atlas(*index);
     return {};
 }
 
 Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
+    if (Result<void> sized = size_sun(sun_atlas_extent(frame.views.size(), frame.quality)); !sized) {
+        return sized;
+    }
     if (Result<void> ready = scene->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
@@ -92,51 +186,68 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
     return ui->prepare(frames->slot(), size);
 }
 
-void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
-    const rhi::Image& color_image = device->get(color);
-    const rhi::Image& depth_image = device->get(depth);
-    // The previous frame may still be copying the color or testing the depth: its contents are dropped, but
-    // not before it is done.
-    rhi::barrier(commands, color_image.image, {.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT},
-                 rhi::use::kColorTarget);
-    rhi::barrier(commands, depth_image.image,
-                 {.stage = rhi::use::kDepthTarget.stage, .access = rhi::use::kDepthTarget.access},
-                 rhi::use::kDepthTarget, VK_IMAGE_ASPECT_DEPTH_BIT);
-
-    const VkRenderingAttachmentInfo color_target{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-                                                 .imageView = color_image.view,
-                                                 .imageLayout = rhi::use::kColorTarget.layout,
-                                                 .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
-                                                 .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-                                                 .clearValue = {.color = scene->background()}};
+void Renderer::Impl::record(Passes& passes, const Frame& frame) {
+    if (scene->shadow_tiles_to_draw() > 0) {
+        passes.run({.name = "shadows",
+                    .extent = {.width = kShadowAtlasSize, .height = kShadowAtlasSize},
+                    .color = {},
+                    .depth = {.target = &shadows.target},
+                    .uses = {}},
+                   [&](VkCommandBuffer commands) { scene->draw_shadows(commands); });
+    }
     // Reverse-Z: the far plane is 0.
-    const VkRenderingAttachmentInfo depth_target{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-                                                 .imageView = depth_image.view,
-                                                 .imageLayout = rhi::use::kDepthTarget.layout,
-                                                 .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
-                                                 .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
-                                                 .clearValue = {.depthStencil = {.depth = 0.f}}};
-    const VkRenderingInfo rendering{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
-                                    .renderArea = {.extent = extent},
-                                    .layerCount = 1,
-                                    .colorAttachmentCount = 1,
-                                    .pColorAttachments = &color_target,
-                                    .pDepthAttachment = &depth_target};
-    vkCmdBeginRendering(commands, &rendering);
-    {
-        const rhi::GpuZone zone(frames->timer(), commands, "scene");
-        scene->draw(commands);
+    constexpr VkClearValue kFar{.depthStencil = {.depth = 0.f}};
+    if (scene->sun_has_shadow()) {
+        passes.run({.name = "sun",
+                    .extent = {.width = sun_extent.x, .height = sun_extent.y},
+                    .color = {},
+                    .depth = {.target = &sun.target, .clear = kFar},
+                    .uses = {}},
+                   [&](VkCommandBuffer commands) { scene->draw_sun(commands); });
     }
-    if (!lines->empty()) {
-        const rhi::GpuZone zone(frames->timer(), commands, "lines");
-        lines->draw(commands);
-    }
+    passes.run({.name = "prepass",
+                .extent = extent,
+                .color = {},
+                .depth = {.target = &depth.target, .clear = kFar},
+                .uses = {}},
+               [&](VkCommandBuffer commands) { scene->draw_depth(commands, samples); });
+    passes.run({.name = "scene",
+                .extent = extent,
+                .color = {.target = &light.target, .clear = VkClearValue{.color = scene->background()}},
+                .depth = {.target = &depth.target, .clear = {}, .keep = false},
+                .uses = {{.target = shadows.target, .use = rhi::use::kSampled},
+                         {.target = sun.target, .use = rhi::use::kSampled}}},
+               [&](VkCommandBuffer commands) {
+                   scene->draw(commands, samples);
+                   if (!lines->empty()) {
+                       lines->draw(commands, samples);
+                   }
+               });
+    passes.run({.name = "tonemap",
+                .extent = extent,
+                .color = {.target = &color.target, .clear = VkClearValue{}},
+                .depth = {},
+                .uses = {{.target = light.target, .use = rhi::use::kSampled}}},
+               [&](VkCommandBuffer commands) {
+                   tonemap->draw(commands, extent, light_texture.value_or(0), samples, frame.exposure);
+               });
     if (!ui->empty()) {
-        const rhi::GpuZone zone(frames->timer(), commands, "ui");
-        ui->draw(commands, extent);
+        passes.run(
+            {.name = "ui", .extent = extent, .color = {.target = &color.target}, .depth = {}, .uses = {}},
+            [&](VkCommandBuffer commands) { ui->draw(commands, extent); });
     }
-    vkCmdEndRendering(commands);
-    rhi::barrier(commands, color_image.image, rhi::use::kColorTarget, rhi::use::kCopySource);
+}
+
+Result<void> Renderer::Impl::record_frame(VkCommandBuffer commands, Passes& passes, const Frame& frame,
+                                          VkExtent2D size) {
+    const Stopwatch recording;
+    if (Result<void> ready = prepare(frame, size); !ready) {
+        return ready;
+    }
+    frames->timer().begin(commands, "frame");
+    record(passes, frame);
+    record_milliseconds = recording.milliseconds();
+    return {};
 }
 
 Renderer::Renderer(std::unique_ptr<Impl> impl)
@@ -181,18 +292,34 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(frames).error());
     }
     impl->frames = std::move(*frames);
-    Result<std::unique_ptr<Scene>> scene = Scene::create(*impl->device, kColorFormat, kDepthFormat);
+    Result<std::unique_ptr<Scene>> scene = Scene::create(*impl->device, kLightFormat, kDepthFormat);
     if (!scene) {
         return std::unexpected(std::move(scene).error());
     }
     impl->scene = std::move(*scene);
-    Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kColorFormat, kDepthFormat);
+    Result<Impl::Owned> shadows = impl->create_target(
+        "shadow_atlas", {.width = kShadowAtlasSize, .height = kShadowAtlasSize}, kDepthFormat,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_SAMPLE_COUNT_1_BIT);
+    if (!shadows) {
+        return std::unexpected(std::move(shadows).error());
+    }
+    impl->shadows = *shadows;
+    const Result<uint32_t> atlas = impl->device->bind_texture(impl->shadows.handle);
+    if (!atlas) {
+        return std::unexpected(atlas.error());
+    }
+    impl->scene->use_shadow_atlas(*atlas);
+    Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kLightFormat, kDepthFormat);
     if (!lines) {
         return std::unexpected(std::move(lines).error());
     }
     impl->lines = std::move(*lines);
-    Result<std::unique_ptr<DebugUi>> ui =
-        DebugUi::create(*impl->device, *impl->scene, kColorFormat, kDepthFormat);
+    Result<std::unique_ptr<Tonemap>> tonemap = Tonemap::create(*impl->device, kColorFormat);
+    if (!tonemap) {
+        return std::unexpected(std::move(tonemap).error());
+    }
+    impl->tonemap = std::move(*tonemap);
+    Result<std::unique_ptr<DebugUi>> ui = DebugUi::create(*impl->device, *impl->scene, kColorFormat);
     if (!ui) {
         return std::unexpected(std::move(ui).error());
     }
@@ -205,7 +332,7 @@ std::string_view Renderer::gpu() const {
     return impl_->device->gpu().name;
 }
 
-Result<MeshId> Renderer::add_mesh(std::string_view name, const assets::MeshData& mesh) {
+Result<MeshId> Renderer::add_mesh(std::string_view name, const assets::Mesh& mesh) {
     return impl_->scene->add_mesh(name, mesh);
 }
 
@@ -213,16 +340,58 @@ Result<TextureId> Renderer::add_texture(std::string_view name, const assets::Pic
     return impl_->scene->add_texture(name, picture);
 }
 
+Result<TextureId> Renderer::add_texture(std::string_view name, const assets::Texture& texture) {
+    return impl_->scene->add_texture(name, texture);
+}
+
 Result<MaterialId> Renderer::add_material(const Material& material) {
     return impl_->scene->add_material(material);
 }
 
+Result<void> Renderer::replace_texture(TextureId id, std::string_view name, const assets::Texture& texture) {
+    return impl_->scene->replace_texture(id, name, texture);
+}
+
+Result<void> Renderer::replace_material(MaterialId id, const Material& material) {
+    return impl_->scene->replace_material(id, material);
+}
+
+void Renderer::remove_model(std::span<const Part> parts) {
+    impl_->scene->remove(parts);
+}
+
+Result<void> Renderer::replace_shader(std::string_view name, std::span<const uint32_t> spirv) {
+    constexpr uint32_t kMagic = 0x07230203;
+    if (spirv.size() < 5 || spirv[0] != kMagic) {
+        return fail("the shader '{}' is not SPIR-V", name);
+    }
+    const auto set = [&]() -> Result<void> {
+        if (name == "scene") {
+            return impl_->scene->set_shader(spirv);
+        }
+        if (name == "lines") {
+            return impl_->lines->set_shader(spirv);
+        }
+        if (name == "tonemap") {
+            return impl_->tonemap->set_shader(spirv);
+        }
+        if (name == "ui") {
+            return impl_->ui->set_shader(spirv);
+        }
+        return fail("no pass uses the shader '{}'", name);
+    };
+    impl_->device->begin_loading();
+    Result<void> done = set();
+    impl_->device->end_loading();
+    return done;
+}
+
 Result<std::vector<Part>> Renderer::add_model(std::string_view name, const assets::Model& model) {
     std::vector<TextureId> textures;
-    textures.reserve(model.pictures.size());
-    for (const assets::Picture& picture : model.pictures) {
+    textures.reserve(model.textures.size());
+    for (const assets::Texture& source : model.textures) {
         const Result<TextureId> texture =
-            add_texture(std::format("{} picture {}", name, textures.size()), picture);
+            add_texture(std::format("{} texture {}", name, textures.size()), source);
         if (!texture) {
             return std::unexpected(texture.error());
         }
@@ -231,10 +400,17 @@ Result<std::vector<Part>> Renderer::add_model(std::string_view name, const asset
     std::vector<MaterialId> materials;
     materials.reserve(model.materials.size());
     for (const assets::ModelMaterial& source : model.materials) {
-        Material material{.base_color = source.base_color, .base_texture = {}};
-        if (source.picture != assets::kNone) {
-            material.base_texture = textures[source.picture];
-        }
+        const auto texture = [&](uint32_t index) {
+            return index != assets::kNone ? textures[index] : TextureId{};
+        };
+        const Material material{.base_color = source.base_color,
+                                .emission = source.emission,
+                                .metallic = source.metallic,
+                                .roughness = source.roughness,
+                                .color_texture = texture(source.color_texture),
+                                .surface_texture = texture(source.surface_texture),
+                                .normal_texture = texture(source.normal_texture),
+                                .emission_texture = texture(source.emission_texture)};
         const Result<MaterialId> id = add_material(material);
         if (!id) {
             return std::unexpected(id.error());
@@ -272,6 +448,18 @@ std::vector<GpuTime> Renderer::gpu_times() const {
     return times;
 }
 
+std::vector<ViewStats> Renderer::view_stats() const {
+    return impl_->scene->stats();
+}
+
+size_t Renderer::shadow_tiles_drawn() const {
+    return impl_->scene->shadow_tiles_to_draw();
+}
+
+uint64_t Renderer::gpu_memory_bytes() const {
+    return impl_->device->gpu_memory_bytes();
+}
+
 double Renderer::record_milliseconds() const {
     return impl_->record_milliseconds;
 }
@@ -284,31 +472,34 @@ Result<bool> Renderer::draw(const Frame& frame) {
     if (!target) {
         return false;
     }
-    if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
+    if (Result<void> sized = impl_->size_targets(target->extent, frame.quality); !sized) {
         return std::unexpected(std::move(sized).error());
     }
-    const Stopwatch recording;
-    if (Result<void> ready = impl_->prepare(frame, target->extent); !ready) {
-        return std::unexpected(std::move(ready).error());
+    Passes passes(commands, frames.timer());
+    if (Result<void> recorded = impl_->record_frame(commands, passes, frame, target->extent); !recorded) {
+        return std::unexpected(std::move(recorded).error());
     }
-    frames.timer().begin(commands, "frame");
-    impl_->draw_scene(commands);
-    impl_->record_milliseconds = recording.milliseconds();
 
-    frames.timer().begin(commands, "copy");
-    rhi::barrier(commands, target->image, kAcquiredForCopy, rhi::use::kCopyTarget);
-    const VkOffset3D corner{.x = static_cast<int32_t>(target->extent.width),
-                            .y = static_cast<int32_t>(target->extent.height),
-                            .z = 1};
-    // A blit, not a copy: the window's channels may be in another order.
-    const VkImageBlit region{.srcSubresource = color_layer(),
-                             .srcOffsets = {{}, corner},
-                             .dstSubresource = color_layer(),
-                             .dstOffsets = {{}, corner}};
-    vkCmdBlitImage(commands, impl_->device->get(impl_->color).image, rhi::use::kCopySource.layout,
-                   target->image, rhi::use::kCopyTarget.layout, 1, &region, VK_FILTER_NEAREST);
+    Target window{.image = target->image, .view = target->view, .last = kAcquiredForCopy};
+    passes.run({.name = "copy",
+                .extent = target->extent,
+                .color = {},
+                .depth = {},
+                .uses = {{.target = impl_->color.target, .use = rhi::use::kCopySource},
+                         {.target = window, .use = rhi::use::kCopyTarget, .overwrite = true}}},
+               [&](VkCommandBuffer) {
+                   const VkOffset3D corner{.x = static_cast<int32_t>(target->extent.width),
+                                           .y = static_cast<int32_t>(target->extent.height),
+                                           .z = 1};
+                   // A blit, not a copy: the window's channels may be in another order.
+                   const VkImageBlit region{.srcSubresource = color_layer(),
+                                            .srcOffsets = {{}, corner},
+                                            .dstSubresource = color_layer(),
+                                            .dstOffsets = {{}, corner}};
+                   vkCmdBlitImage(commands, impl_->color.target.image, rhi::use::kCopySource.layout,
+                                  target->image, rhi::use::kCopyTarget.layout, 1, &region, VK_FILTER_NEAREST);
+               });
     rhi::barrier(commands, target->image, rhi::use::kCopyTarget, rhi::use::kPresent);
-    frames.timer().end(commands);
     frames.timer().end(commands);
     frames.end(
         {.wait = frames.acquired(), .signal = target->drawn, .wait_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT});
@@ -316,9 +507,25 @@ Result<bool> Renderer::draw(const Frame& frame) {
     return true;
 }
 
+Result<void> Renderer::draw_unseen(const Frame& frame, platform::Extent size) {
+    const VkExtent2D extent{.width = size.width, .height = size.height};
+    if (Result<void> sized = impl_->size_targets(extent, frame.quality); !sized) {
+        return sized;
+    }
+    rhi::Frames& frames = *impl_->frames;
+    VkCommandBuffer commands = frames.begin();
+    Passes passes(commands, frames.timer());
+    if (Result<void> recorded = impl_->record_frame(commands, passes, frame, extent); !recorded) {
+        return recorded;
+    }
+    frames.timer().end(commands);
+    frames.end();
+    return {};
+}
+
 Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent size) {
     const VkExtent2D extent{.width = size.width, .height = size.height};
-    if (Result<void> sized = impl_->size_targets(extent); !sized) {
+    if (Result<void> sized = impl_->size_targets(extent, frame.quality); !sized) {
         return std::unexpected(std::move(sized).error());
     }
     assets::Picture picture{.width = size.width, .height = size.height, .rgba = {}};
@@ -333,18 +540,23 @@ Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent s
         return std::unexpected(readback.error());
     }
     VkCommandBuffer commands = impl_->frames->begin();
-    const Stopwatch recording;
-    if (Result<void> ready = impl_->prepare(frame, extent); !ready) {
-        return std::unexpected(std::move(ready).error());
+    Passes passes(commands, impl_->frames->timer());
+    if (Result<void> recorded = impl_->record_frame(commands, passes, frame, extent); !recorded) {
+        return std::unexpected(std::move(recorded).error());
     }
-    impl_->frames->timer().begin(commands, "frame");
-    impl_->draw_scene(commands);
-    impl_->record_milliseconds = recording.milliseconds();
-    impl_->frames->timer().end(commands);
-    const VkBufferImageCopy region{.imageSubresource = color_layer(),
-                                   .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};
-    vkCmdCopyImageToBuffer(commands, device.get(impl_->color).image, rhi::use::kCopySource.layout,
-                           device.get(*readback).buffer, 1, &region);
+    impl_->frames->timer().end(commands); // the copy below is not part of a frame
+    passes.run({.name = "copy",
+                .extent = extent,
+                .color = {},
+                .depth = {},
+                .uses = {{.target = impl_->color.target, .use = rhi::use::kCopySource}}},
+               [&](VkCommandBuffer) {
+                   const VkBufferImageCopy region{
+                       .imageSubresource = color_layer(),
+                       .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};
+                   vkCmdCopyImageToBuffer(commands, impl_->color.target.image, rhi::use::kCopySource.layout,
+                                          device.get(*readback).buffer, 1, &region);
+               });
     rhi::barrier(commands, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                  VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
     device.wait(impl_->frames->end());

@@ -53,17 +53,22 @@ struct FeatureSupport {
     bool variable_descriptor_count = false;
     bool update_after_bind_sampled_image = false;
     bool update_after_bind_storage_buffer = false;
+    bool update_unused_while_pending = false;
     bool nonuniform_sampled_image_indexing = false;
     bool draw_indirect_count = false;
     bool multi_draw_indirect = false;
     bool draw_indirect_first_instance = false;
     bool sampler_anisotropy = false;
+    bool texture_compression_bc = false;
     bool shader_draw_parameters = false;
     bool swapchain = false; // the extension; required only with DeviceDesc::presentation
 };
 
 // Names of the missing base features, empty when the GPU qualifies.
 std::vector<std::string> missing_features(const FeatureSupport& support, bool presentation);
+
+// The fewest samples per pixel that are supported and not fewer than wanted, or the most there are.
+VkSampleCountFlagBits nearest_samples(VkSampleCountFlags supported, uint32_t wanted);
 
 struct GpuInfo {
     std::string name;
@@ -100,6 +105,9 @@ public:
 
     const GpuInfo& gpu() const { return gpu_; }
 
+    // For images that are drawn to and then read, with color or with depth.
+    VkSampleCountFlags sample_counts() const { return sample_counts_; }
+
     bool validation() const { return messenger_ != VK_NULL_HANDLE; }
 
     // Errors reported by the validation layers so far (when they do not abort).
@@ -120,9 +128,12 @@ public:
     // set of textures and samplers.
     VkPipelineLayout pipeline_layout() const { return pipeline_layout_; }
 
-    // Makes an image with VK_IMAGE_USAGE_SAMPLED_BIT readable by every shader, as textures[index]. For as
-    // long as the Device lives: do not destroy the image.
+    // Makes an image with VK_IMAGE_USAGE_SAMPLED_BIT readable by every shader, as textures[index]. Before
+    // destroying the image, give the index back: it is reused once no frame in flight can read it.
     Result<uint32_t> bind_texture(ImageHandle image);
+    void unbind_texture(uint32_t index);
+    // Another image in the same index, for what is reloaded. Waits for the GPU.
+    void rebind_texture(uint32_t index, ImageHandle image);
 
     // Once per command buffer, before drawing.
     void bind_globals(VkCommandBuffer commands) const;
@@ -131,16 +142,24 @@ public:
     // needs TRANSFER_DST and TRANSFER_SRC, and ends ready to be sampled, with every mip made from the first.
     Result<void> upload(BufferHandle buffer, VkDeviceSize offset, std::span<const std::byte> bytes);
     Result<void> upload(ImageHandle image, std::span<const std::byte> texels);
+    // The same with every mip given, from the largest on; TRANSFER_SRC is not needed.
+    Result<void> upload(ImageHandle image, std::span<const std::span<const std::byte>> mips);
 
     // Everything the game needs is loaded: the pipeline cache is saved, and creating another pipeline is
     // logged as an error, because it stalls the frame.
     void end_loading();
+
+    // To reload something during the game, stall included.
+    void begin_loading() { loading_ = true; }
 
     // The handle dies now; the memory is freed by collect() after the GPU finishes the next submission, so
     // the commands being recorded may still use it.
     void destroy(BufferHandle handle);
     void destroy(ImageHandle handle);
     void destroy(VkPipeline pipeline);
+
+    // Taken from the GPU's own memory.
+    uint64_t gpu_memory_bytes() const;
 
     // Destroyed but not yet freed.
     size_t pending_destruction() const { return retired_.size(); }
@@ -184,6 +203,7 @@ private:
     void destroy_pipeline_objects();
     void save_pipeline_cache();
     void retire(Retired retired);
+    void write_texture(uint32_t index, ImageHandle image);
     void release(const Retired& retired);
     void release_everything();
     static VKAPI_ATTR VkBool32 VKAPI_CALL on_message(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
@@ -205,7 +225,9 @@ private:
     VkDescriptorPool global_pool_ = VK_NULL_HANDLE;
     VkDescriptorSet global_set_ = VK_NULL_HANDLE;
     VkSampler sampler_ = VK_NULL_HANDLE;
-    uint32_t textures_ = 0;
+    VkSampler shadow_sampler_ = VK_NULL_HANDLE;
+    uint32_t textures_ = 0;               // indices given at least once
+    std::vector<uint32_t> free_textures_; // of those, the ones to give again
     std::filesystem::path pipeline_cache_path_;
     uint64_t pipeline_cache_hash_ = 0; // of what is on disk
     Pool<Buffer> buffers_;
@@ -214,6 +236,7 @@ private:
     GpuInfo gpu_;
     std::atomic<uint32_t> validation_errors_ = 0;
     uint32_t queue_family_ = 0;
+    VkSampleCountFlags sample_counts_ = VK_SAMPLE_COUNT_1_BIT;
     bool abort_on_validation_error_ = true;
     bool loading_ = true;
 };

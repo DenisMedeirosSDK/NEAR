@@ -27,35 +27,38 @@ constexpr float kHiddenBrightness = 0.3f;
 
 Result<std::unique_ptr<Lines>> Lines::create(rhi::Device& device, VkFormat color, VkFormat depth) {
     std::unique_ptr<Lines> lines(new Lines(device));
-    rhi::PipelineDesc desc{.name = "lines",
-                           .code = shaders::lines(),
-                           .color = color,
-                           .depth = depth,
-                           .topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
-                           .cull = VK_CULL_MODE_NONE,
-                           .depth_write = false};
-    const Result<VkPipeline> visible = device.create_pipeline(desc);
-    if (!visible) {
-        return std::unexpected(visible.error());
+    lines->color_ = color;
+    lines->depth_ = depth;
+    if (Result<void> set = lines->set_shader(shaders::lines()); !set) {
+        return std::unexpected(std::move(set).error());
     }
-    lines->visible_ = *visible;
-    desc.name = "lines_hidden";
-    desc.depth_compare = VK_COMPARE_OP_LESS;
-    const Result<VkPipeline> hidden = device.create_pipeline(desc);
-    if (!hidden) {
-        return std::unexpected(hidden.error());
-    }
-    lines->hidden_ = *hidden;
     return lines;
 }
 
-Lines::~Lines() {
-    for (VkPipeline pipeline : {visible_, hidden_}) {
-        if (pipeline != VK_NULL_HANDLE) {
-            device_.destroy(pipeline);
-        }
+Result<void> Lines::set_shader(std::span<const uint32_t> code) {
+    rhi::PipelineDesc desc{.name = "lines",
+                           .code = code,
+                           .color = color_,
+                           .depth = depth_,
+                           .topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
+                           .cull = VK_CULL_MODE_NONE,
+                           .depth_write = false};
+    Result<Pipelines> visible = Pipelines::create(device_, desc);
+    if (!visible) {
+        return std::unexpected(std::move(visible).error());
     }
+    desc.name = "lines_hidden";
+    desc.depth_compare = VK_COMPARE_OP_LESS;
+    Result<Pipelines> hidden = Pipelines::create(device_, desc);
+    if (!hidden) {
+        return std::unexpected(std::move(hidden).error());
+    }
+    visible_ = std::move(*visible);
+    hidden_ = std::move(*hidden);
+    return {};
 }
+
+Lines::~Lines() = default;
 
 Result<void> Lines::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent) {
     views_.clear();
@@ -83,9 +86,10 @@ Result<void> Lines::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     return {};
 }
 
-void Lines::draw(VkCommandBuffer commands) const {
+void Lines::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
     for (const bool hidden : {true, false}) {
-        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, hidden ? hidden_ : visible_);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                          (hidden ? hidden_ : visible_).get(samples));
         for (const ViewDraw& view : views_) {
             rhi::set_view_rect(commands, view.rect);
             const Constants constants{.world_to_clip = view.world_to_clip,

@@ -1,8 +1,17 @@
 #include "core/file.h"
 
+#include <atomic>
+#include <cstdint>
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <system_error>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace nr {
 namespace {
@@ -24,6 +33,14 @@ Result<Container> read_all(const std::filesystem::path& path) {
         return fail("reading file '{}' failed", path_to_utf8(path));
     }
     return data;
+}
+
+int process_id() {
+#ifdef _WIN32
+    return _getpid();
+#else
+    return getpid();
+#endif
 }
 
 } // namespace
@@ -54,8 +71,10 @@ Result<void> write_atomic(const std::filesystem::path& path, std::span<const std
             return fail("cannot create folder '{}': {}", path_to_utf8(path.parent_path()), ec.message());
         }
     }
+    // Another process or thread may be writing the same file: each has its own.
+    static std::atomic<uint32_t> count = 0;
     std::filesystem::path temp = path;
-    temp += ".tmp";
+    temp += std::format(".{}-{}.tmp", process_id(), count.fetch_add(1));
     {
         std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
         stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));

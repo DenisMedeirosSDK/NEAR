@@ -43,6 +43,7 @@ struct Options {
     std::string scene;
     std::string output;
     std::string assets = "assets";
+    std::string cooked = ".near/cooked";
     std::string cache;
     std::string camera;
     std::string load_state;
@@ -66,7 +67,8 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
   --physics       also the colliders, as lines: green awake, dark blue asleep, grey-blue static, violet kinematic,
                   orange sensors; darker where something hides them
   --size WxH      picture size (default 1280x720)
-  --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
+  --assets DIR    folder that the paths of prefabs are relative to (default assets)
+  --cooked DIR    folder where near_cooker put the models (default .near/cooked)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
 
 template <class T>
@@ -102,6 +104,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.output = value;
         } else if (arg == "--assets") {
             options.assets = value;
+        } else if (arg == "--cooked") {
+            options.cooked = value;
         } else if (arg == "--cache") {
             options.cache = value;
         } else if (arg == "--camera") {
@@ -246,11 +250,8 @@ int run(const Options& options) {
     if (!report(renderer)) {
         return 1;
     }
-    game::Extractor extractor(
-        [&](std::string_view name, const nr::assets::Model& model) {
-            return renderer->add_model(name, model);
-        },
-        assets.root());
+    game::Extractor extractor(game::loader_for(*renderer), {.assets = nr::path_from_utf8(options.assets),
+                                                            .cooked = nr::path_from_utf8(options.cooked)});
     if (!report(extractor.capture(world))) {
         return 1;
     }
@@ -260,6 +261,7 @@ int run(const Options& options) {
     }
     nr::render::Frame frame;
     frame.views = std::move(*views);
+    frame.quality = extractor.quality(frame.views.size());
     extractor.extract(1.f, frame);
     if (options.physics) {
         game::add_colliders(world, frame);

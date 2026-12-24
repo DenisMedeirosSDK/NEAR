@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cfloat>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -189,6 +190,20 @@ void draw_notice(const std::string& line, nr::platform::Extent size) {
     const Area area{.from = {0.f, 0.f},
                     .size = {static_cast<float>(size.width), static_cast<float>(size.height)}};
     write_centered(area, 0.96f, std::max(14.f, area.size.y * 0.03f), kGold, line);
+}
+
+void draw_problem(const std::string& text, nr::platform::Extent size) {
+    const float width = static_cast<float>(size.width);
+    const float letters = std::max(13.f, static_cast<float>(size.height) * 0.022f);
+    const float margin = letters;
+    ImFont* font = ImGui::GetIO().Fonts->Fonts.front();
+    const char* end = text.data() + text.size();
+    const float wrap = width - 2.f * margin;
+    const float height = font->CalcTextSizeA(letters, FLT_MAX, wrap, text.data(), end).y;
+    const float top = static_cast<float>(size.height) - height - 2.f * margin;
+    ImDrawList& list = *ImGui::GetForegroundDrawList();
+    list.AddRectFilled({0.f, top}, {width, static_cast<float>(size.height)}, IM_COL32(70, 10, 10, 230));
+    list.AddText(font, letters, {margin, top + margin}, kWhite, text.data(), end, wrap);
 }
 
 } // namespace game

@@ -52,6 +52,20 @@ bool Frustum::touches(const assets::Sphere& sphere) const {
     });
 }
 
+float pixels_per_meter(const Camera& camera, float height, const assets::Sphere& sphere) {
+    const float distance =
+        std::max(glm::distance(camera.position, sphere.center) - sphere.radius, camera.z_near);
+    return height * 0.5f / (std::tan(camera.fov_y * 0.5f) * distance);
+}
+
+size_t choose_lod(std::span<const assets::Lod> lods, float pixels_per_unit) {
+    size_t chosen = 0;
+    while (chosen + 1 < lods.size() && lods[chosen + 1].error * pixels_per_unit < 1.f) {
+        ++chosen;
+    }
+    return chosen;
+}
+
 assets::Sphere transformed(const assets::Sphere& sphere, const Mat4& transform) {
     const float scale = std::max(
         {glm::length(Vec3(transform[0])), glm::length(Vec3(transform[1])), glm::length(Vec3(transform[2]))});

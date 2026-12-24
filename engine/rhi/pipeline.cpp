@@ -77,6 +77,7 @@ void Device::destroy_pipeline_objects() {
     vkDestroyPipelineCache(device_, pipeline_cache_, nullptr);
     vkDestroyPipelineLayout(device_, pipeline_layout_, nullptr);
     vkDestroySampler(device_, sampler_, nullptr);
+    vkDestroySampler(device_, shadow_sampler_, nullptr);
     vkDestroyDescriptorPool(device_, global_pool_, nullptr);
     vkDestroyDescriptorSetLayout(device_, global_layout_, nullptr);
 }
@@ -156,7 +157,7 @@ Result<VkPipeline> Device::create_pipeline(const PipelineDesc& desc) {
         .lineWidth = 1.f};
     const VkPipelineMultisampleStateCreateInfo samples{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT};
+        .rasterizationSamples = desc.samples};
     const bool has_depth = desc.depth != VK_FORMAT_UNDEFINED;
     const VkPipelineDepthStencilStateCreateInfo depth{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,

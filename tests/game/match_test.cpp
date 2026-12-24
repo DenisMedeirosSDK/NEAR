@@ -1,5 +1,6 @@
 // The rules of docs/JOGO.md, on a small arena and on the real one.
 
+#include "core/allocation_counter.h"
 #include "core/file.h"
 #include "core/jobs.h"
 #include "game/sim/bot.h"
@@ -299,3 +300,34 @@ TEST_CASE("replay: a whole match of two players in the arena, from joining to pl
         play_replay(again.world, game::tick, replay, replay.ticks.size(), true);
     CHECK_MESSAGE(!divergence, (divergence ? divergence->describe() : ""));
 }
+
+#if NR_ALLOCATION_COUNTER
+TEST_CASE("match: in the middle of the game, a tick does not touch the heap") {
+    const Result<std::string> scene =
+        read_text(std::filesystem::path(NEAR_SOURCE_DIR) / "assets/scenes/arena.json");
+    REQUIRE(scene);
+    // Different matches, because what grows is what sees more at once than ever before, which may take long.
+    for (int match = 0; match < 6; ++match) {
+        CAPTURE(match);
+        Arena arena(*scene, 4);
+        uint64_t allocations = 0;
+        uint64_t last = 0;
+        for (int i = 0; i < 4800; ++i) {
+            for (SlotCommand& command : arena.commands) {
+                command.command = game::bot_command(arena.world, command.slot, command.slot == 0);
+            }
+            if (i > 300 && i < 300 + match * 7) {
+                arena.commands[1].command.move_x = 100; // strays, and from here on it is another match
+            }
+            const AllocationCounter counter;
+            game::tick(arena.world, arena.commands);
+            // The first seconds fill the containers that are kept between ticks.
+            if (i >= 600 && counter.count() > 0) {
+                allocations += counter.count();
+                last = arena.world.tick;
+            }
+        }
+        CHECK_MESSAGE(allocations == 0, allocations, " allocations, the last at tick ", last);
+    }
+}
+#endif

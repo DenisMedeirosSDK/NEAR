@@ -1,11 +1,14 @@
-#include "assets/model.h"
+#include "cook/gltf.h"
+
 #include "core/file.h"
 
 #include <fastgltf/core.hpp>
 #include <fastgltf/tools.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -13,7 +16,9 @@
 #include <utility>
 #include <variant>
 
-namespace nr::assets {
+namespace nr::cook {
+
+using namespace assets;
 
 namespace {
 
@@ -179,37 +184,167 @@ Result<Picture> read_image(const fastgltf::Asset& asset, const fastgltf::Image& 
     return decode_picture(bytes, name);
 }
 
-Result<Model> convert(const fastgltf::Asset& asset) {
-    if (asset.scenes.empty()) {
-        return fail("it has no scene");
+// Reads the pictures that materials use, each once.
+class PictureReader {
+public:
+    PictureReader(const fastgltf::Asset& asset, ImportedModel& model)
+        : asset_(asset)
+        , model_(model) {}
+
+    // The index in ImportedModel::pictures of the image behind a texture.
+    Result<uint32_t> add(size_t texture, TextureFormat format, std::string_view what) {
+        const Result<size_t> image = image_of(texture, what);
+        if (!image) {
+            return std::unexpected(image.error());
+        }
+        const Key key{.first = *image, .second = kNoImage, .format = format};
+        if (const auto known = std::ranges::find(keys_, key); known != keys_.end()) {
+            return static_cast<uint32_t>(known - keys_.begin());
+        }
+        Result<Picture> picture = read_image(asset_, asset_.images[*image], what);
+        if (!picture) {
+            return std::unexpected(std::move(picture).error());
+        }
+        return keep(key, std::move(*picture));
     }
-    Model model;
-    std::vector<uint32_t> picture_of_image(asset.images.size(), kNone);
-    for (const fastgltf::Material& source : asset.materials) {
-        const auto& factor = source.pbrData.baseColorFactor;
-        ModelMaterial material{.name = std::string(source.name),
-                               .base_color = {static_cast<float>(factor.x()), static_cast<float>(factor.y()),
-                                              static_cast<float>(factor.z()),
-                                              static_cast<float>(factor.w())}};
-        if (const auto& texture = source.pbrData.baseColorTexture) {
-            const auto& image = asset.textures[texture->textureIndex].imageIndex;
-            if (!image) {
-                return fail("the base color of material '{}' has no PNG or JPEG", material.name);
+
+    // glTF has occlusion and metallic-roughness apart, though often in the same image. Here they are one.
+    Result<uint32_t> add_surface(std::optional<size_t> occlusion, std::optional<size_t> metallic_roughness,
+                                 std::string_view what) {
+        Key key{.first = kNoImage, .second = kNoImage, .format = TextureFormat::Data};
+        for (const auto& [texture, image] :
+             {std::pair{occlusion, &key.first}, std::pair{metallic_roughness, &key.second}}) {
+            if (texture) {
+                const Result<size_t> found = image_of(*texture, what);
+                if (!found) {
+                    return std::unexpected(found.error());
+                }
+                *image = *found;
             }
-            uint32_t& picture = picture_of_image[*image];
-            if (picture == kNone) {
-                Result<Picture> read =
-                    read_image(asset, asset.images[*image],
-                               std::format("image {} of material '{}'", *image, material.name));
+        }
+        if (const auto known = std::ranges::find(keys_, key); known != keys_.end()) {
+            return static_cast<uint32_t>(known - keys_.begin());
+        }
+        Picture first;
+        Picture second;
+        for (const auto& [image, picture] : {std::pair{key.first, &first}, std::pair{key.second, &second}}) {
+            if (image != kNoImage) {
+                Result<Picture> read = read_image(asset_, asset_.images[image], what);
                 if (!read) {
                     return std::unexpected(std::move(read).error());
                 }
-                picture = static_cast<uint32_t>(model.pictures.size());
-                model.pictures.push_back(std::move(*read));
+                *picture = std::move(*read);
             }
-            material.picture = picture;
         }
-        model.materials.push_back(std::move(material));
+        const Picture& larger = first.width > second.width ? first : second;
+        Picture both{.width = larger.width, .height = larger.height, .rgba = {}};
+        both.rgba.reserve(size_t{both.width} * both.height * 4);
+        const auto sample = [&](const Picture& from, uint32_t x, uint32_t y) {
+            return from.width == 0 ? std::array<uint8_t, 4>{255, 255, 255, 255}
+                                   : from.at(x * from.width / both.width, y * from.height / both.height);
+        };
+        for (uint32_t y = 0; y < both.height; ++y) {
+            for (uint32_t x = 0; x < both.width; ++x) {
+                const std::array<uint8_t, 4> of_metal = sample(second, x, y);
+                both.rgba.insert(both.rgba.end(), {sample(first, x, y)[0], of_metal[1], of_metal[2], 255});
+            }
+        }
+        return keep(key, std::move(both));
+    }
+
+private:
+    static constexpr size_t kNoImage = SIZE_MAX;
+
+    struct Key {
+        size_t first = kNoImage;
+        size_t second = kNoImage;
+        TextureFormat format = TextureFormat::Color;
+
+        bool operator==(const Key&) const = default;
+    };
+
+    Result<size_t> image_of(size_t texture, std::string_view what) const {
+        const auto& image = asset_.textures[texture].imageIndex;
+        if (!image) {
+            return fail("the {} has no PNG or JPEG", what);
+        }
+        return *image;
+    }
+
+    uint32_t keep(const Key& key, Picture picture) {
+        keys_.push_back(key);
+        model_.pictures.push_back({.picture = std::move(picture), .format = key.format});
+        return static_cast<uint32_t>(keys_.size() - 1);
+    }
+
+    const fastgltf::Asset& asset_;
+    ImportedModel& model_;
+    std::vector<Key> keys_; // of ImportedModel::pictures
+};
+
+template <class Texture>
+std::optional<size_t> index_of(const Texture& texture) {
+    return texture ? std::optional(texture->textureIndex) : std::nullopt;
+}
+
+Result<ModelMaterial> read_material(const fastgltf::Material& source, PictureReader& pictures) {
+    const auto& factor = source.pbrData.baseColorFactor;
+    const auto& emission = source.emissiveFactor;
+    ModelMaterial material{.name = std::string(source.name),
+                           .base_color = {static_cast<float>(factor.x()), static_cast<float>(factor.y()),
+                                          static_cast<float>(factor.z()), static_cast<float>(factor.w())},
+                           .metallic = static_cast<float>(source.pbrData.metallicFactor),
+                           .roughness = static_cast<float>(source.pbrData.roughnessFactor),
+                           .emission = Vec3(emission.x(), emission.y(), emission.z()) *
+                                       static_cast<float>(source.emissiveStrength)};
+
+    struct Slot {
+        const char* what;
+        std::optional<size_t> texture;
+        TextureFormat format;
+        uint32_t& out;
+    };
+
+    for (const Slot& slot :
+         {Slot{"base color", index_of(source.pbrData.baseColorTexture), TextureFormat::Color,
+               material.color_texture},
+          Slot{"normal", index_of(source.normalTexture), TextureFormat::Normal, material.normal_texture},
+          Slot{"emission", index_of(source.emissiveTexture), TextureFormat::Color,
+               material.emission_texture}}) {
+        if (slot.texture) {
+            const Result<uint32_t> index = pictures.add(
+                *slot.texture, slot.format, std::format("{} of material '{}'", slot.what, material.name));
+            if (!index) {
+                return std::unexpected(index.error());
+            }
+            slot.out = *index;
+        }
+    }
+    const std::optional<size_t> occlusion = index_of(source.occlusionTexture);
+    const std::optional<size_t> metallic_roughness = index_of(source.pbrData.metallicRoughnessTexture);
+    if (occlusion || metallic_roughness) {
+        const Result<uint32_t> index = pictures.add_surface(
+            occlusion, metallic_roughness, std::format("surface of material '{}'", material.name));
+        if (!index) {
+            return std::unexpected(index.error());
+        }
+        material.surface_texture = *index;
+    }
+    return material;
+}
+
+Result<ImportedModel> convert(const fastgltf::Asset& asset) {
+    if (asset.scenes.empty()) {
+        return fail("it has no scene");
+    }
+    ImportedModel model;
+    PictureReader pictures(asset, model);
+    for (const fastgltf::Material& source : asset.materials) {
+        Result<ModelMaterial> material = read_material(source, pictures);
+        if (!material) {
+            return std::unexpected(std::move(material).error());
+        }
+        model.materials.push_back(std::move(*material));
     }
 
     std::optional<Error> failure;
@@ -233,7 +368,7 @@ Result<Model> convert(const fastgltf::Asset& asset) {
             }
             const uint32_t material =
                 primitive.materialIndex ? static_cast<uint32_t>(*primitive.materialIndex) : kNone;
-            auto part = std::ranges::find(model.parts, material, &ModelPart::material);
+            auto part = std::ranges::find(model.parts, material, &ImportedPart::material);
             if (part == model.parts.end()) {
                 part = model.parts.insert(part, {.mesh = {}, .material = material});
             }
@@ -250,9 +385,8 @@ Result<Model> convert(const fastgltf::Asset& asset) {
     return model;
 }
 
-} // namespace
-
-Result<Model> read_gltf(const std::filesystem::path& path) {
+// Checked, so that the indices between objects can be followed without looking again.
+Result<fastgltf::Asset> parse(const std::filesystem::path& path, fastgltf::Options options) {
     const Result<std::vector<std::byte>> file = read_bytes(path);
     if (!file) {
         return std::unexpected(file.error());
@@ -266,26 +400,56 @@ Result<Model> read_gltf(const std::filesystem::path& path) {
     if (data.error() != fastgltf::Error::None) {
         return fail("{}: {}", shown, fastgltf::getErrorMessage(data.error()));
     }
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_mesh_quantization |
+                            fastgltf::Extensions::KHR_materials_emissive_strength);
+    auto asset = parser.loadGltf(data.get(), path.parent_path(), options);
+    if (asset.error() != fastgltf::Error::None) {
+        return fail("{}: {}", shown, fastgltf::getErrorMessage(asset.error()));
+    }
+    if (const fastgltf::Error error = fastgltf::validate(asset.get()); error != fastgltf::Error::None) {
+        return fail("{}: {}", shown, fastgltf::getErrorMessage(error));
+    }
+    return std::move(asset.get());
+}
+
+} // namespace
+
+Result<ImportedModel> read_gltf(const std::filesystem::path& path) {
     // The library's operator| does the same, where the analyzer's complaint about flags could not be
     // silenced.
     constexpr auto kLoadExternal =
         // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
         static_cast<fastgltf::Options>(std::to_underlying(fastgltf::Options::LoadExternalBuffers) |
                                        std::to_underlying(fastgltf::Options::LoadExternalImages));
-    fastgltf::Parser parser(fastgltf::Extensions::KHR_mesh_quantization);
-    const auto asset = parser.loadGltf(data.get(), path.parent_path(), kLoadExternal);
-    if (asset.error() != fastgltf::Error::None) {
-        return fail("{}: {}", shown, fastgltf::getErrorMessage(asset.error()));
+    const Result<fastgltf::Asset> asset = parse(path, kLoadExternal);
+    if (!asset) {
+        return std::unexpected(asset.error());
     }
-    // Indices between objects, which the code above follows without checking again.
-    if (const fastgltf::Error error = fastgltf::validate(asset.get()); error != fastgltf::Error::None) {
-        return fail("{}: {}", shown, fastgltf::getErrorMessage(error));
-    }
-    Result<Model> model = convert(asset.get());
+    Result<ImportedModel> model = convert(*asset);
     if (!model) {
-        return std::unexpected(std::move(model).error().with(std::format("in {}", shown)));
+        return forward_error(std::move(model), "in {}", path_to_utf8(path));
     }
     return model;
 }
 
-} // namespace nr::assets
+Result<std::vector<std::string>> gltf_files(const std::filesystem::path& path) {
+    const Result<fastgltf::Asset> asset = parse(path, fastgltf::Options::None);
+    if (!asset) {
+        return std::unexpected(asset.error());
+    }
+    std::vector<std::string> files;
+    const auto add = [&](const fastgltf::DataSource& data) {
+        if (const auto* source = std::get_if<fastgltf::sources::URI>(&data)) {
+            files.push_back(fastgltf::decodePercents(source->uri->path()));
+        }
+    };
+    for (const fastgltf::Buffer& buffer : asset->buffers) {
+        add(buffer.data);
+    }
+    for (const fastgltf::Image& image : asset->images) {
+        add(image.data);
+    }
+    return files;
+}
+
+} // namespace nr::cook

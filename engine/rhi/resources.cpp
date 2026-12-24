@@ -76,6 +76,20 @@ Result<BufferHandle> Device::create_buffer(const BufferDesc& desc) {
     return buffers_.add(buffer);
 }
 
+uint64_t Device::gpu_memory_bytes() const {
+    const VkPhysicalDeviceMemoryProperties* properties = nullptr;
+    vmaGetMemoryProperties(allocator_, &properties);
+    std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
+    vmaGetHeapBudgets(allocator_, budgets.data());
+    uint64_t bytes = 0;
+    for (uint32_t i = 0; i < properties->memoryHeapCount; ++i) {
+        if ((properties->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) {
+            bytes += budgets[i].statistics.allocationBytes;
+        }
+    }
+    return bytes;
+}
+
 Result<ImageHandle> Device::create_image(const ImageDesc& desc) {
     const VkImageCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -97,7 +111,7 @@ Result<ImageHandle> Device::create_image(const ImageDesc& desc) {
                      ? VmaAllocationCreateFlags{VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT}
                      : VmaAllocationCreateFlags{0},
         .usage = VMA_MEMORY_USAGE_AUTO};
-    Image image{.extent = desc.extent, .format = desc.format, .mips = desc.mips};
+    Image image{.extent = desc.extent, .format = desc.format, .mips = desc.mips, .samples = desc.samples};
     if (const VkResult result =
             vmaCreateImage(allocator_, &info, &memory, &image.image, &image.allocation, nullptr);
         result != VK_SUCCESS) {
@@ -154,6 +168,9 @@ void Device::release(const Retired& retired) {
         break;
     case VK_OBJECT_TYPE_PIPELINE:
         vkDestroyPipeline(device_, handle_from<VkPipeline>(retired.object), nullptr);
+        break;
+    case VK_OBJECT_TYPE_SAMPLER: // not an object: an index in the array of textures
+        free_textures_.push_back(static_cast<uint32_t>(retired.object));
         break;
     default:
         NR_ASSERT(false, "Device::release does not know object type {}", static_cast<int>(retired.type));

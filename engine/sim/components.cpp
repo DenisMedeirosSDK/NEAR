@@ -5,6 +5,11 @@
 namespace nr {
 
 Result<void> nr_validate(const Visual& visual) {
+    if (!visual.material.path.empty() && !visual.material.path.starts_with("materials/")) {
+        return fail("material is '{}'; materials are the files in assets/materials/, as in "
+                    "\"materials/gold.json\"",
+                    visual.material.path);
+    }
     if (!visual.model.path.empty() && (visual.shape != VisualShape::Collider || visual.size != Vec3(1.f))) {
         return fail("a model has its own shape and size: remove \"shape\" and \"size\", or \"model\"");
     }
@@ -21,6 +26,52 @@ Result<void> nr_validate(const Visual& visual) {
             return fail("color goes from 0 to 1, got [{}, {}, {}]", visual.color.x, visual.color.y,
                         visual.color.z);
         }
+    }
+    return {};
+}
+
+Result<void> nr_validate(const Light& light) {
+    if (!(light.range > 0.f && light.range <= 1000.f)) {
+        return fail("a light needs range, how many meters it reaches: more than 0 and up to 1000, got {}",
+                    light.range);
+    }
+    if (!(light.intensity >= 0.f && light.intensity <= 1e6f)) {
+        return fail("intensity goes from 0 to 1000000, got {}", light.intensity);
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (!(light.color[i] >= 0.f && light.color[i] <= 1.f)) {
+            return fail("color goes from 0 to 1 in each channel; use intensity for more");
+        }
+    }
+    if (!(light.angle_deg > 0.f && light.angle_deg <= 170.f) ||
+        !(light.inner_angle_deg >= 0.f && light.inner_angle_deg <= light.angle_deg)) {
+        return fail("angle_deg goes up to 170, and inner_angle_deg up to angle_deg; got {} and {}",
+                    light.angle_deg, light.inner_angle_deg);
+    }
+    if (!(glm::length(light.direction) > 1e-3f)) {
+        return fail("direction has no length");
+    }
+    return {};
+}
+
+Result<void> nr_validate(const Environment& environment) {
+    for (const Vec3& color : {environment.sun_color, environment.ambient_color, environment.sky_color}) {
+        for (int i = 0; i < 3; ++i) {
+            if (!(color[i] >= 0.f && color[i] <= 1.f)) {
+                return fail("colors go from 0 to 1 in each channel; use the strengths for more");
+            }
+        }
+    }
+    if (!(glm::length(environment.sun_direction) > 1e-3f)) {
+        return fail("sun_direction has no length");
+    }
+    if (!(environment.sun_strength >= 0.f && environment.sun_strength <= 100.f) ||
+        !(environment.ambient_strength >= 0.f && environment.ambient_strength <= 100.f)) {
+        return fail("sun_strength and ambient_strength go from 0 to 100, got {} and {}",
+                    environment.sun_strength, environment.ambient_strength);
+    }
+    if (!(environment.exposure > 0.f && environment.exposure <= 100.f)) {
+        return fail("exposure is above 0 and up to 100, got {}", environment.exposure);
     }
     return {};
 }

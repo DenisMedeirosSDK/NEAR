@@ -1,4 +1,4 @@
-#include "assets/model.h"
+#include "cook/gltf.h"
 #include "core/file.h"
 #include "support/temp_dir.h"
 
@@ -12,6 +12,7 @@
 
 using namespace nr;
 using namespace nr::assets;
+using nr::cook::read_gltf;
 
 namespace {
 
@@ -57,25 +58,25 @@ std::string triangle_file(std::string_view nodes,
                        nodes, primitive, count, more);
 }
 
-Result<Model> read(const TempDir& dir, std::string_view text) {
+Result<cook::ImportedModel> read(const TempDir& dir, std::string_view text) {
     REQUIRE(write_text_atomic(dir / "test.gltf", text));
     return read_gltf(dir / "test.gltf");
 }
 
-std::string error_of(const Result<Model>& model) {
+std::string error_of(const Result<cook::ImportedModel>& model) {
     return model ? std::string("no error") : model.error().to_string();
 }
 
 } // namespace
 
 TEST_CASE("gltf: the axes model has the right orientation and scale") {
-    const Result<Model> model = read_gltf(kModels / "axes.glb");
+    const Result<cook::ImportedModel> model = read_gltf(kModels / "axes.glb");
     REQUIRE_MESSAGE(model, error_of(model));
     REQUIRE(model->parts.size() == 4);
     const auto part = [&](std::string_view name) -> const MeshData& {
         return std::ranges::find_if(
                    model->parts,
-                   [&](const ModelPart& p) { return model->materials[p.material].name == name; })
+                   [&](const cook::ImportedPart& p) { return model->materials[p.material].name == name; })
             ->mesh;
     };
     CHECK(bounds_of(part("x")).high.x == doctest::Approx(1.f));
@@ -83,16 +84,16 @@ TEST_CASE("gltf: the axes model has the right orientation and scale") {
     CHECK(bounds_of(part("z")).high.z == doctest::Approx(3.f));
     CHECK(bounds_of(part("front")).low.z == doctest::Approx(-0.5f));
     CHECK(model->materials[model->parts[0].material].base_color.x == doctest::Approx(0.8f));
-    CHECK(std::ranges::all_of(model->parts, [](const ModelPart& p) { return faces_out(p.mesh); }));
+    CHECK(std::ranges::all_of(model->parts, [](const cook::ImportedPart& p) { return faces_out(p.mesh); }));
 }
 
 TEST_CASE("gltf: the crate brings its picture, upright on the sides") {
-    const Result<Model> model = read_gltf(kModels / "crate.glb");
+    const Result<cook::ImportedModel> model = read_gltf(kModels / "crate.glb");
     REQUIRE_MESSAGE(model, error_of(model));
     REQUIRE(model->parts.size() == 1);
     REQUIRE(model->pictures.size() == 1);
-    CHECK(model->materials.at(0).picture == 0);
-    CHECK(model->pictures[0].width == 128);
+    CHECK(model->materials.at(0).color_texture == 0);
+    CHECK(model->pictures[0].picture.width == 128);
     const MeshData& mesh = model->parts[0].mesh;
     CHECK(faces_out(mesh));
     CHECK(bounds_of(mesh).low == Vec3(-0.5f));
@@ -107,7 +108,7 @@ TEST_CASE("gltf: the crate brings its picture, upright on the sides") {
 TEST_CASE("gltf: nodes place the mesh, and a mirrored one still faces out") {
     const TempDir dir;
     // The child is 2 m up, and the parent turns it 90 degrees around +Z: up becomes -X.
-    const Result<Model> turned = read(
+    const Result<cook::ImportedModel> turned = read(
         dir,
         triangle_file(
             R"({"children":[1],"rotation":[0,0,0.70710678,0.70710678]},{"mesh":0,"translation":[0,2,0]})"));
@@ -120,7 +121,7 @@ TEST_CASE("gltf: nodes place the mesh, and a mirrored one still faces out") {
           doctest::Approx(1.f)); // made here: the file has none
     CHECK(faces_out(turned->parts[0].mesh));
 
-    const Result<Model> mirrored = read(dir, triangle_file(R"({"mesh":0,"scale":[-1,1,1]})"));
+    const Result<cook::ImportedModel> mirrored = read(dir, triangle_file(R"({"mesh":0,"scale":[-1,1,1]})"));
     REQUIRE_MESSAGE(mirrored, error_of(mirrored));
     CHECK(bounds_of(mirrored->parts[0].mesh).low.x == -1.f);
     CHECK(mirrored->parts[0].mesh.vertices.at(0).normal.z == doctest::Approx(1.f));
@@ -144,4 +145,34 @@ TEST_CASE("gltf: errors say what is wrong and where") {
                               R"(,"extensionsUsed":["KHR_draco_mesh_compression"],
                                  "extensionsRequired":["KHR_draco_mesh_compression"])")) != "no error");
     CHECK(error_of(read_gltf(dir / "none.glb")) != "no error");
+}
+
+TEST_CASE("gltf: materials bring metal, roughness, normals, occlusion and emission") {
+    const TempDir dir;
+    // Occlusion and metallic-roughness in different pictures, of different sizes.
+    const Picture occlusion{.width = 1, .height = 1, .rgba = {40, 1, 2, 255}};
+    const Picture metal{.width = 2, .height = 1, .rgba = {9, 50, 60, 255, 9, 70, 80, 255}};
+    REQUIRE(write_png(dir / "occlusion.png", occlusion));
+    REQUIRE(write_png(dir / "metal.png", metal));
+    std::string file = triangle_file(R"({"mesh":0})", R"("attributes":{"POSITION":0},"material":0)");
+    file.insert(file.rfind('}'), R"(,"extensionsUsed":["KHR_materials_emissive_strength"],
+        "materials":[{"name":"m","emissiveFactor":[1,0.5,0],"normalTexture":{"index":1},
+            "extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":4}},
+            "pbrMetallicRoughness":{"roughnessFactor":0.5,"metallicRoughnessTexture":{"index":1}},
+            "occlusionTexture":{"index":0}}],
+        "textures":[{"source":0},{"source":1}],
+        "images":[{"uri":"occlusion.png"},{"uri":"metal.png"}])");
+    const Result<cook::ImportedModel> model = read(dir, file);
+    REQUIRE_MESSAGE(model, (model ? "" : model.error().to_string()));
+    const ModelMaterial& material = model->materials.at(0);
+    CHECK(material.metallic == 1.f); // the format's default
+    CHECK(material.roughness == 0.5f);
+    CHECK(material.emission == Vec3(4.f, 2.f, 0.f));
+    CHECK(material.color_texture == kNone);
+    const cook::ImportedPicture& surface = model->pictures.at(material.surface_texture);
+    CHECK(surface.format == TextureFormat::Data);
+    CHECK(surface.picture.at(0, 0) == std::array<uint8_t, 4>{40, 50, 60, 255});
+    CHECK(surface.picture.at(1, 0) == std::array<uint8_t, 4>{40, 70, 80, 255});
+    // The same picture with another use is another texture.
+    CHECK(model->pictures.at(material.normal_texture).format == TextureFormat::Normal);
 }

@@ -37,6 +37,7 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 
 - Plataforma de 30 × 30 m, com rampas e degraus. O perigo é cair da borda.
 - Porta que abre e fecha por um botão no chão: é o objeto com estados da etapa 3.5.
+- Entardecer: lampiões nos cantos, tochas na porta e um foco sobre a plataforma do centro. O friso amarelo marca a borda.
 - Caixas que se empurram. As que caem voltam ao lugar.
 
 ## 4. Uma partida
@@ -49,7 +50,7 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 
 ## 5. Fora do escopo da fase 3
 
-Som, menus, animação, sombras e rede local ficam para as fases 4 a 6. Sem itens, armas nem outros modos.
+Som, menus, animação e rede local ficam para as fases 5 e 6. As sombras chegaram na fase 4. Sem itens, armas nem outros modos.
 
 ## 6. Pronto quando
 

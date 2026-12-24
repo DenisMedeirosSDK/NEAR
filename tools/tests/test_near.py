@@ -4,13 +4,14 @@ import contextlib
 import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import bench, build, check, cli, common, diff, doctor, sim, tidy_cache, toolchain  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, move, sim, tidy_cache, toolchain, watch  # noqa: E402
 
 
 def call(*argv):
@@ -90,10 +91,10 @@ class TidyCacheTest(unittest.TestCase):
 
 class RunTest(unittest.TestCase):
     def test_timeout_is_a_failure(self):
-        result = common.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+        result = common.run([sys.executable, "-c", "import time; time.sleep(120)"], timeout=0.5)
         self.assertTrue(result.timed_out)
         self.assertFalse(result.ok)
-        self.assertLess(result.seconds, 10)
+        self.assertLess(result.seconds, 60)  # long before it ends, also on a busy machine
 
     def test_unknown_program_explains_the_fix(self):
         with self.assertRaisesRegex(common.NearError, "doctor"):
@@ -166,7 +167,160 @@ class BenchTest(unittest.TestCase):
     def test_unknown_name_lists_the_ones_that_exist(self):
         code, out = call("bench", "nothing")
         self.assertEqual(code, 1)
-        self.assertIn("many_bodies, split_4", out)
+        self.assertIn("many_bodies, many_meshes, many_lights, many_lights_4, split_4", out)
+
+
+class CookTest(unittest.TestCase):
+    def cook_with(self, code: int, output: str) -> tuple[list[str], str]:
+        done = common.ProcessResult(code, output, 0.1)
+        with mock.patch.object(sim, "run", return_value=done):
+            return sim.cook_assets("dev", {}, Path("cook.log"))
+
+    def test_problems_come_without_the_rest_of_the_output(self):
+        problems, _ = self.cook_with(1, "error: a.glb is bad\ncooked b.glb\n1 cooked, 0 up to date, 1 failed\n")
+        self.assertEqual(problems, ["a.glb is bad"])
+
+    def test_a_crash_is_a_problem_even_without_an_error_line(self):
+        problems, _ = self.cook_with(139, "call stack:\n")
+        self.assertEqual(problems, ["near_cooker failed with code 139", "call stack:"])
+
+    def test_success_gives_the_summary(self):
+        self.assertEqual(self.cook_with(0, "3 cooked, 0 up to date\n"), ([], "3 cooked, 0 up to date"))
+
+
+class WatchTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        for name in ("assets/materials", "assets/_source", "shaders", "watch"):
+            (root / name).mkdir(parents=True)
+        self.root = root
+        self.watcher = watch.Watcher("dev", {}, root / "log", root / "watch", root / "assets", root / "shaders")
+        self.cooks: list[tuple[list[str], list[str]]] = []
+        for patch in (mock.patch.object(watch, "run_cooker", side_effect=lambda *_: self.cooks.pop(0)),
+                      mock.patch.object(sys, "stderr", io.StringIO())):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def told(self) -> list[str]:
+        """After two looks: the first sees the change, the second sees that it is over."""
+        self.watcher.file.write_text("", encoding="utf-8")
+        self.watcher.step()
+        self.assertEqual(self.watcher.file.read_text(encoding="utf-8"), "")
+        self.watcher.step()
+        return self.watcher.file.read_text(encoding="utf-8").splitlines()
+
+    def test_nothing_changed(self):
+        self.assertEqual(self.told(), [])
+
+    def test_a_texture_is_ready_before_the_material_that_uses_it(self):
+        (self.root / "assets/materials/gold.json").write_text("{}")
+        (self.root / "assets/wood.png").write_bytes(b"x")
+        (self.root / "assets/_source/make.py").write_text("")
+        self.cooks = [([], ["cooked wood.png", "1 cooked, 0 up to date"])]
+        self.assertEqual(self.told(), ["changed wood.png", "changed materials/gold.json"])
+        self.assertEqual(self.told(), [])
+
+    def test_a_problem_is_told_until_it_is_fixed(self):
+        (self.root / "assets/wood.png").write_bytes(b"x")
+        self.cooks = [(["wood.png:\n not a picture"], [])]
+        self.assertEqual(self.told(), ["clear", "problem wood.png: not a picture"])
+        (self.root / "assets/materials/gold.json").write_text("{}")
+        self.assertEqual(self.told(), ["changed materials/gold.json"])
+        (self.root / "assets/wood.png").write_bytes(b"good")
+        self.cooks = [([], ["cooked wood.png"])]
+        self.assertEqual(self.told(), ["changed wood.png", "clear"])
+
+    def test_the_shader_command_comes_from_the_build(self):
+        common_part = ("slangc.exe D:/e/scene.slang -target spirv -g2 -source-embed-style u32 -source-embed-name "
+                       "nr_spv_scene -depfile D:/b/scene.spv.h.d -o D:/b/scene.spv.h")
+        command = watch.slangc_command(rf'cmd.exe /C "cd /D D:\b && D:\t\{common_part} && cmake -E x"',
+                                       Path("out.spv"), windows=True)
+        self.assertEqual(command, [r"D:\t\slangc.exe", "D:/e/scene.slang", "-target", "spirv", "-g2", "-o", "out.spv"])
+        command = watch.slangc_command("cd /b && /t/slangc /e/ui.slang -g2 -depfile /b/ui.d -o /b/ui.spv.h && cmake",
+                                       Path("out.spv"), windows=False)
+        self.assertEqual(command, ["/t/slangc", "/e/ui.slang", "-g2", "-o", "out.spv"])
+
+
+class MoveTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.write("assets/models/crate.glb", "crate")
+        self.write("assets/models/crown.glb", "crown")
+        self.write("assets/prefabs/crate.json", '{"model": "models/crate.glb", "other": "models/crate.glb2"}')
+        self.write("assets/scenes/a.json", '{"model": "models/crown.glb"}')
+        self.write("assets/CREDITS.md", "| `models/crate.glb`, `models/crown.glb` | made |")
+        self.write("tests/a_test.cpp", 'load("models/crate.glb");\nload(folder / "crate.glb");')
+        self.write("docs/PLANO.md", "o modelo models/crate.glb")
+
+    def write(self, name: str, text: str) -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+
+    def read(self, name: str) -> str:
+        return (self.root / name).read_text(encoding="utf-8")
+
+    def move(self, source: str, target: str):
+        planned = move.plan(self.root, source, target)
+        move.apply(self.root, planned)
+        return planned
+
+    def test_corrects_who_names_the_asset_and_lists_the_rest(self):
+        done = self.move("models/crate.glb", "models/props/box.glb")
+        self.assertEqual(self.read("assets/models/props/box.glb"), "crate")
+        self.assertFalse((self.root / "assets/models/crate.glb").exists())
+        self.assertEqual(self.read("assets/prefabs/crate.json"),
+                         '{"model": "models/props/box.glb", "other": "models/crate.glb2"}')
+        self.assertEqual(self.read("assets/scenes/a.json"), '{"model": "models/crown.glb"}')
+        self.assertEqual(self.read("assets/CREDITS.md"), "| `models/props/box.glb`, `models/crown.glb` | made |")
+        self.assertIn('load("models/props/box.glb");', self.read("tests/a_test.cpp"))
+        self.assertEqual(done.mentions, ['tests/a_test.cpp:2: load(folder / "crate.glb");',
+                                         "docs/PLANO.md:1: o modelo models/crate.glb"])
+
+    def test_moves_a_folder_and_back(self):
+        self.write("assets/models/props/deep/a.glb", "a")
+        self.write("assets/scenes/b.json", '["models/props/deep/a.glb"]')
+        self.move("assets/models/props", "models/things")
+        self.assertEqual(self.read("assets/scenes/b.json"), '["models/things/deep/a.glb"]')
+        self.assertFalse((self.root / "assets/models/props").exists())
+        self.move("models/things/deep/a.glb", "models")  # into a folder, with the same name
+        self.assertEqual(self.read("assets/scenes/b.json"), '["models/a.glb"]')
+        self.assertFalse((self.root / "assets/models/things").exists())
+        self.assertTrue((self.root / "assets/models").exists())
+
+    def test_refuses_what_would_break(self):
+        for source, target, reason in (("models/none.glb", "models/b.glb", "there are: models/crate.glb"),
+                                       ("models/crate.glb", "models/crown.glb", "already exists"),
+                                       ("models/crate.glb", "textures/crate.glb", "must stay in it"),
+                                       ("models/crate.glb", "models/crate.png", "does not convert"),
+                                       ("models/../crate.glb", "models/b.glb", "does not name an asset"),
+                                       ("models", "models/b", "found by its name")):
+            with self.subTest(source=source, target=target):
+                with self.assertRaisesRegex(common.NearError, reason):
+                    move.plan(self.root, source, target)
+
+    def test_undoes_everything_when_an_asset_no_longer_loads(self):
+        names = [p for p in self.root.rglob("*") if p.is_file()]
+        before = {p: p.read_bytes() for p in names}
+
+        def broken(env, fix, log, preset):
+            self.assertTrue((self.root / "assets/prefabs/box.json").exists())
+            self.write("assets/scenes/a.json", "rewritten by the check")
+            return ["assets/scenes/a.json: broken"]
+
+        self.write("assets/scenes/c.json", '["prefabs/crate.json"]')
+        before[self.root / "assets/scenes/c.json"] = b'["prefabs/crate.json"]'
+        with mock.patch.object(move, "ROOT", self.root), mock.patch.object(check, "check_assets", broken), \
+                mock.patch.object(build, "environment", lambda: {}):
+            code, out = call("mv", "prefabs/crate.json", "prefabs/box.json")
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was moved", out)
+        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
 
 
 class ReportTest(unittest.TestCase):

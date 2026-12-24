@@ -59,6 +59,11 @@ void draw_debug_panel(DebugPanel& panel, const nr::World& world, const nr::rende
         for (const nr::render::GpuTime& time : renderer.gpu_times()) {
             text(std::format("{:<8} {:6.3f} ms", time.pass, time.milliseconds));
         }
+        for (const nr::render::ViewStats& view : renderer.view_stats()) {
+            text(std::format("view: {} instances, {} draws, {} triangles", view.instances, view.draws,
+                             view.triangles));
+        }
+        text(std::format("memory {:.1f} MiB", static_cast<double>(renderer.gpu_memory_bytes()) / (1 << 20)));
         ImGui::Separator();
         const auto* names = world.registry.storage<nr::Name>();
         text(std::format("tick {}, {} entities, {} bodies", world.tick, names != nullptr ? names->size() : 0,

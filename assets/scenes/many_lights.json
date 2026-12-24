@@ -1,0 +1,4370 @@
+{
+  "version": 1,
+  "entities": {
+    "block_00": {
+      "transform": {
+        "position": [-27.5, 0.875, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.85, 0.875, 0.88]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_01": {
+      "transform": {
+        "position": [-22.5, 1.19, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.84, 1.19, 0.95]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_02": {
+      "transform": {
+        "position": [-17.5, 0.28, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.68, 0.28, 0.97]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_03": {
+      "transform": {
+        "position": [-12.5, 0.9, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.94, 0.9, 0.47]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_04": {
+      "transform": {
+        "position": [-7.5, 0.72, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.55, 0.72, 0.73]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_05": {
+      "transform": {
+        "position": [-2.5, 0.825, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.41, 0.825, 0.53]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_06": {
+      "transform": {
+        "position": [2.5, 0.53, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.95, 0.53, 0.86]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_07": {
+      "transform": {
+        "position": [7.5, 0.41, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.88, 0.41, 0.48]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_08": {
+      "transform": {
+        "position": [12.5, 0.865, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.48, 0.865, 0.4]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_09": {
+      "transform": {
+        "position": [17.5, 1.12, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.53, 1.12, 0.53]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_10": {
+      "transform": {
+        "position": [22.5, 1.23, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.92, 1.23, 0.57]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_11": {
+      "transform": {
+        "position": [27.5, 1.21, -17.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.72, 1.21, 0.81]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_12": {
+      "transform": {
+        "position": [-27.5, 0.455, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.96, 0.455, 0.81]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_13": {
+      "transform": {
+        "position": [-22.5, 1.215, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.94, 1.215, 0.58]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_14": {
+      "transform": {
+        "position": [-17.5, 0.61, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.5, 0.61, 0.49]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_15": {
+      "transform": {
+        "position": [-12.5, 0.315, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.58, 0.315, 0.76]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_16": {
+      "transform": {
+        "position": [-7.5, 0.255, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.81, 0.255, 0.6]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_17": {
+      "transform": {
+        "position": [-2.5, 0.56, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.89, 0.56, 0.69]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_18": {
+      "transform": {
+        "position": [2.5, 0.565, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.69, 0.565, 0.82]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_19": {
+      "transform": {
+        "position": [7.5, 0.305, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.99, 0.305, 0.41]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_20": {
+      "transform": {
+        "position": [12.5, 1, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.91, 1, 0.41]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_21": {
+      "transform": {
+        "position": [17.5, 1.04, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.62, 1.04, 0.75]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_22": {
+      "transform": {
+        "position": [22.5, 0.26, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.43, 0.26, 0.51]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_23": {
+      "transform": {
+        "position": [27.5, 1.205, -12.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.52, 1.205, 0.85]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_24": {
+      "transform": {
+        "position": [-27.5, 1.18, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.97, 1.18, 0.61]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_25": {
+      "transform": {
+        "position": [-22.5, 0.605, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.71, 0.605, 0.87]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_26": {
+      "transform": {
+        "position": [-17.5, 0.36, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.85, 0.36, 0.88]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_27": {
+      "transform": {
+        "position": [-12.5, 1.11, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.42, 1.11, 0.97]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_28": {
+      "transform": {
+        "position": [-7.5, 0.34, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.6, 0.34, 0.77]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_29": {
+      "transform": {
+        "position": [-2.5, 1.17, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.6, 1.17, 0.95]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_30": {
+      "transform": {
+        "position": [2.5, 0.795, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.59, 0.795, 0.59]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_31": {
+      "transform": {
+        "position": [7.5, 0.425, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.45, 0.425, 0.49]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_32": {
+      "transform": {
+        "position": [12.5, 0.94, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1, 0.94, 0.5]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_33": {
+      "transform": {
+        "position": [17.5, 0.3, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.99, 0.3, 0.72]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_34": {
+      "transform": {
+        "position": [22.5, 0.655, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.54, 0.655, 0.76]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_35": {
+      "transform": {
+        "position": [27.5, 1.075, -7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.67, 1.075, 0.65]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_36": {
+      "transform": {
+        "position": [-27.5, 0.305, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.95, 0.305, 0.42]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_37": {
+      "transform": {
+        "position": [-22.5, 0.745, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.9, 0.745, 0.48]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_38": {
+      "transform": {
+        "position": [-17.5, 0.98, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.97, 0.98, 0.78]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_39": {
+      "transform": {
+        "position": [-12.5, 1.04, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.46, 1.04, 0.66]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_40": {
+      "transform": {
+        "position": [-7.5, 0.4, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.91, 0.4, 0.58]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_41": {
+      "transform": {
+        "position": [-2.5, 0.705, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1, 0.705, 0.91]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_42": {
+      "transform": {
+        "position": [2.5, 1.225, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.67, 1.225, 0.69]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_43": {
+      "transform": {
+        "position": [7.5, 0.98, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.69, 0.98, 0.57]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_44": {
+      "transform": {
+        "position": [12.5, 0.655, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.49, 0.655, 0.63]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_45": {
+      "transform": {
+        "position": [17.5, 1.24, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.98, 1.24, 0.78]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_46": {
+      "transform": {
+        "position": [22.5, 0.75, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.6, 0.75, 0.45]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_47": {
+      "transform": {
+        "position": [27.5, 0.52, -2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.87, 0.52, 0.92]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_48": {
+      "transform": {
+        "position": [-27.5, 0.61, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.87, 0.61, 0.86]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_49": {
+      "transform": {
+        "position": [-22.5, 0.945, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.8, 0.945, 0.86]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_50": {
+      "transform": {
+        "position": [-17.5, 0.615, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.82, 0.615, 0.57]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_51": {
+      "transform": {
+        "position": [-12.5, 0.735, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.86, 0.735, 0.81]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_52": {
+      "transform": {
+        "position": [-7.5, 0.545, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.97, 0.545, 0.79]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_53": {
+      "transform": {
+        "position": [-2.5, 0.83, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.41, 0.83, 0.73]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_54": {
+      "transform": {
+        "position": [2.5, 0.5, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.8, 0.5, 0.68]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_55": {
+      "transform": {
+        "position": [7.5, 1.065, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.79, 1.065, 0.88]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_56": {
+      "transform": {
+        "position": [12.5, 0.6, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.79, 0.6, 0.84]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_57": {
+      "transform": {
+        "position": [17.5, 1.08, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.61, 1.08, 0.91]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_58": {
+      "transform": {
+        "position": [22.5, 1.12, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.81, 1.12, 0.99]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_59": {
+      "transform": {
+        "position": [27.5, 1.205, 2.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.71, 1.205, 0.72]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_60": {
+      "transform": {
+        "position": [-27.5, 0.415, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.9, 0.415, 0.96]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_61": {
+      "transform": {
+        "position": [-22.5, 0.725, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.81, 0.725, 0.83]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_62": {
+      "transform": {
+        "position": [-17.5, 0.98, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.5, 0.98, 0.87]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_63": {
+      "transform": {
+        "position": [-12.5, 0.83, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.8, 0.83, 0.65]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_64": {
+      "transform": {
+        "position": [-7.5, 0.875, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.86, 0.875, 0.78]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_65": {
+      "transform": {
+        "position": [-2.5, 0.97, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.42, 0.97, 0.5]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_66": {
+      "transform": {
+        "position": [2.5, 0.69, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.79, 0.69, 0.53]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_67": {
+      "transform": {
+        "position": [7.5, 0.935, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.78, 0.935, 0.43]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_68": {
+      "transform": {
+        "position": [12.5, 0.72, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.54, 0.72, 0.43]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_69": {
+      "transform": {
+        "position": [17.5, 0.385, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.59, 0.385, 0.51]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_70": {
+      "transform": {
+        "position": [22.5, 0.445, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.42, 0.445, 0.68]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "block_71": {
+      "transform": {
+        "position": [27.5, 0.63, 7.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.77, 0.63, 0.75]
+      },
+      "visual": {
+        "color": [0.8, 0.8, 0.8]
+      }
+    },
+    "camera": {
+      "transform": {
+        "position": [0, 9, 24]
+      },
+      "viewpoint": {
+        "target": [0, 0, -4]
+      }
+    },
+    "floor": {
+      "transform": {
+        "position": [0, -0.5, 0]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [30, 0.5, 20]
+      },
+      "visual": {
+        "color": [0.6, 0.6, 0.62]
+      }
+    },
+    "lamp_000": {
+      "transform": {
+        "position": [-12.85, 2.53, -14.63]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.68, 1, 0.26],
+        "intensity": 2,
+        "range": 4.62,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_001": {
+      "transform": {
+        "position": [-23.5, 2.86, -6.1]
+      },
+      "light": {
+        "color": [1, 0.58, 1],
+        "intensity": 2.22,
+        "range": 5.45
+      }
+    },
+    "lamp_002": {
+      "transform": {
+        "position": [18.15, 3.11, -4.96]
+      },
+      "light": {
+        "color": [0.23, 0.63, 1],
+        "intensity": 6.91,
+        "range": 4.68
+      }
+    },
+    "lamp_003": {
+      "transform": {
+        "position": [27.14, 3.02, -5.66]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.92, 0.44],
+        "intensity": 5.38,
+        "range": 6.83,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_004": {
+      "transform": {
+        "position": [6.68, 1.85, 4.92]
+      },
+      "light": {
+        "color": [1, 0.8, 0.93],
+        "intensity": 2.65,
+        "range": 5.26
+      }
+    },
+    "lamp_005": {
+      "transform": {
+        "position": [-12.09, 3.93, -4.57]
+      },
+      "light": {
+        "color": [1, 0.57, 0.85],
+        "intensity": 4.59,
+        "range": 3.91
+      }
+    },
+    "lamp_006": {
+      "transform": {
+        "position": [27.9, 2.74, -3.21]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.25, 0.42],
+        "intensity": 5.57,
+        "range": 4.04,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_007": {
+      "transform": {
+        "position": [-1.34, 1.8, 4.62]
+      },
+      "light": {
+        "color": [0.28, 1, 0.21],
+        "intensity": 4.95,
+        "range": 4.15
+      }
+    },
+    "lamp_008": {
+      "transform": {
+        "position": [-28.23, 2.83, -8.6]
+      },
+      "light": {
+        "color": [0.62, 1, 0.87],
+        "intensity": 6.69,
+        "range": 6.31
+      }
+    },
+    "lamp_009": {
+      "transform": {
+        "position": [-20.02, 3.97, -7.86]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.33, 0.59],
+        "intensity": 3.47,
+        "range": 4.07,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_010": {
+      "transform": {
+        "position": [14.12, 1.8, 9.9]
+      },
+      "light": {
+        "color": [0.52, 0.69, 1],
+        "intensity": 5.87,
+        "range": 5.42
+      }
+    },
+    "lamp_011": {
+      "transform": {
+        "position": [1.73, 2.66, -5.28]
+      },
+      "light": {
+        "color": [0.58, 1, 0.48],
+        "intensity": 4.02,
+        "range": 4.19
+      }
+    },
+    "lamp_012": {
+      "transform": {
+        "position": [-2.57, 3.79, 14.74]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.71, 0.45, 1],
+        "intensity": 2.22,
+        "range": 4.01,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_013": {
+      "transform": {
+        "position": [4.39, 3.27, 5.02]
+      },
+      "light": {
+        "color": [0.79, 0.94, 1],
+        "intensity": 6.67,
+        "range": 4.71
+      }
+    },
+    "lamp_014": {
+      "transform": {
+        "position": [20.41, 1.99, -7.73]
+      },
+      "light": {
+        "color": [0.25, 1, 0.92],
+        "intensity": 4.31,
+        "range": 4.57
+      }
+    },
+    "lamp_015": {
+      "transform": {
+        "position": [-3.9, 2.22, 10.67]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.76, 1],
+        "intensity": 7.02,
+        "range": 5.78,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_016": {
+      "transform": {
+        "position": [-0.13, 2.33, -13.17]
+      },
+      "light": {
+        "color": [1, 0.71, 0.87],
+        "intensity": 4.87,
+        "range": 5.2
+      }
+    },
+    "lamp_017": {
+      "transform": {
+        "position": [18.54, 3.48, 6.22]
+      },
+      "light": {
+        "color": [0.31, 0.64, 1],
+        "intensity": 2.41,
+        "range": 3.92
+      }
+    },
+    "lamp_018": {
+      "transform": {
+        "position": [11.67, 1.62, 13]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.47, 0.37],
+        "intensity": 7.87,
+        "range": 6.99,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_019": {
+      "transform": {
+        "position": [-21.19, 2.23, 15.88]
+      },
+      "light": {
+        "color": [0.81, 1, 0.41],
+        "intensity": 7.71,
+        "range": 5.85
+      }
+    },
+    "lamp_020": {
+      "transform": {
+        "position": [7.1, 1.61, -14.89]
+      },
+      "light": {
+        "color": [1, 0.94, 0.43],
+        "intensity": 4.48,
+        "range": 3.64
+      }
+    },
+    "lamp_021": {
+      "transform": {
+        "position": [14.06, 3.7, -13.9]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.76, 1, 0.83],
+        "intensity": 2.35,
+        "range": 5.3,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_022": {
+      "transform": {
+        "position": [25.44, 2.44, -16.88]
+      },
+      "light": {
+        "color": [0.61, 1, 0.84],
+        "intensity": 5.6,
+        "range": 4.96
+      }
+    },
+    "lamp_023": {
+      "transform": {
+        "position": [23.8, 2.89, 4.59]
+      },
+      "light": {
+        "color": [0.76, 0.71, 1],
+        "intensity": 5.79,
+        "range": 5.02
+      }
+    },
+    "lamp_024": {
+      "transform": {
+        "position": [0.99, 1.83, -10.09]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.69, 1, 0.47],
+        "intensity": 3.53,
+        "range": 6,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_025": {
+      "transform": {
+        "position": [8.99, 1.71, 6.38]
+      },
+      "light": {
+        "color": [0.36, 1, 0.51],
+        "intensity": 3.08,
+        "range": 5.85
+      }
+    },
+    "lamp_026": {
+      "transform": {
+        "position": [21.86, 2.7, -6.72]
+      },
+      "light": {
+        "color": [1, 0.88, 0.73],
+        "intensity": 5.56,
+        "range": 3.95
+      }
+    },
+    "lamp_027": {
+      "transform": {
+        "position": [-20.25, 3.88, 6.88]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.95, 0.78, 1],
+        "intensity": 6.35,
+        "range": 3.21,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_028": {
+      "transform": {
+        "position": [18.59, 1.85, 4.74]
+      },
+      "light": {
+        "color": [0.91, 1, 0.73],
+        "intensity": 7.84,
+        "range": 5.66
+      }
+    },
+    "lamp_029": {
+      "transform": {
+        "position": [-8.78, 2.46, -13.82]
+      },
+      "light": {
+        "color": [0.66, 1, 0.7],
+        "intensity": 4,
+        "range": 5.46
+      }
+    },
+    "lamp_030": {
+      "transform": {
+        "position": [20.39, 2.79, 3.52]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.99, 0.41, 1],
+        "intensity": 6.83,
+        "range": 4.73,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_031": {
+      "transform": {
+        "position": [-27.08, 2.01, -17.5]
+      },
+      "light": {
+        "color": [0.36, 0.72, 1],
+        "intensity": 4.37,
+        "range": 3.39
+      }
+    },
+    "lamp_032": {
+      "transform": {
+        "position": [-1.73, 3.72, 4.54]
+      },
+      "light": {
+        "color": [1, 0.51, 0.84],
+        "intensity": 6.56,
+        "range": 3
+      }
+    },
+    "lamp_033": {
+      "transform": {
+        "position": [-19.78, 2.44, -4.35]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.52, 1, 0.79],
+        "intensity": 2.6,
+        "range": 3.62,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_034": {
+      "transform": {
+        "position": [-19.63, 2.22, -10.06]
+      },
+      "light": {
+        "color": [1, 0.71, 0.92],
+        "intensity": 3.52,
+        "range": 4.11
+      }
+    },
+    "lamp_035": {
+      "transform": {
+        "position": [25.4, 3.22, 6.6]
+      },
+      "light": {
+        "color": [0.78, 1, 0.98],
+        "intensity": 7.55,
+        "range": 4.48
+      }
+    },
+    "lamp_036": {
+      "transform": {
+        "position": [-12.12, 3.19, 8.71]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.23, 1, 0.87],
+        "intensity": 2.71,
+        "range": 5.67,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_037": {
+      "transform": {
+        "position": [-24.46, 2.5, 18]
+      },
+      "light": {
+        "color": [1, 0.99, 0.68],
+        "intensity": 2.15,
+        "range": 3.92
+      }
+    },
+    "lamp_038": {
+      "transform": {
+        "position": [13.48, 3.29, -12.79]
+      },
+      "light": {
+        "color": [0.61, 1, 0.68],
+        "intensity": 4.81,
+        "range": 4.13
+      }
+    },
+    "lamp_039": {
+      "transform": {
+        "position": [-4.02, 3.94, -18.76]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.73, 1, 0.4],
+        "intensity": 7.64,
+        "range": 5.58,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_040": {
+      "transform": {
+        "position": [2.81, 3.97, 0.72]
+      },
+      "light": {
+        "color": [1, 0.57, 0.33],
+        "intensity": 4.46,
+        "range": 3.18
+      }
+    },
+    "lamp_041": {
+      "transform": {
+        "position": [-0.51, 3.84, -16.96]
+      },
+      "light": {
+        "color": [0.74, 1, 0.77],
+        "intensity": 2.43,
+        "range": 6.6
+      }
+    },
+    "lamp_042": {
+      "transform": {
+        "position": [-14.19, 2.52, -7.37]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.89, 1, 0.77],
+        "intensity": 4.38,
+        "range": 3.24,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_043": {
+      "transform": {
+        "position": [0.5, 2.51, 1.19]
+      },
+      "light": {
+        "color": [1, 0.85, 0.78],
+        "intensity": 7.83,
+        "range": 3.72
+      }
+    },
+    "lamp_044": {
+      "transform": {
+        "position": [24.44, 3, 13.56]
+      },
+      "light": {
+        "color": [1, 0.81, 0.61],
+        "intensity": 2.65,
+        "range": 5.17
+      }
+    },
+    "lamp_045": {
+      "transform": {
+        "position": [4.14, 2.44, 4.75]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.94, 1, 0.79],
+        "intensity": 5.24,
+        "range": 4.95,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_046": {
+      "transform": {
+        "position": [18.93, 2.06, -14.6]
+      },
+      "light": {
+        "color": [0.52, 0.25, 1],
+        "intensity": 3.85,
+        "range": 4.8
+      }
+    },
+    "lamp_047": {
+      "transform": {
+        "position": [-10.85, 1.82, -15.88]
+      },
+      "light": {
+        "color": [0.78, 1, 0.75],
+        "intensity": 6.63,
+        "range": 6.28
+      }
+    },
+    "lamp_048": {
+      "transform": {
+        "position": [-14.77, 1.65, 7.62]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.88, 1, 0.75],
+        "intensity": 4.57,
+        "range": 5.31,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_049": {
+      "transform": {
+        "position": [-23.29, 2.55, -7.07]
+      },
+      "light": {
+        "color": [1, 0.77, 0.68],
+        "intensity": 3.72,
+        "range": 4.5
+      }
+    },
+    "lamp_050": {
+      "transform": {
+        "position": [15.06, 2.94, -2.2]
+      },
+      "light": {
+        "color": [0.74, 0.47, 1],
+        "intensity": 7.38,
+        "range": 5.62
+      }
+    },
+    "lamp_051": {
+      "transform": {
+        "position": [11.67, 2.17, 11.86]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.94, 0.41, 1],
+        "intensity": 7.73,
+        "range": 5.91,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_052": {
+      "transform": {
+        "position": [-13.77, 3.19, -8.15]
+      },
+      "light": {
+        "color": [0.72, 1, 0.8],
+        "intensity": 2.4,
+        "range": 3.68
+      }
+    },
+    "lamp_053": {
+      "transform": {
+        "position": [-26.06, 1.83, -5.43]
+      },
+      "light": {
+        "color": [1, 0.59, 0.34],
+        "intensity": 5.34,
+        "range": 3.11
+      }
+    },
+    "lamp_054": {
+      "transform": {
+        "position": [-4.12, 2.41, -6.45]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.23, 0.88],
+        "intensity": 5.67,
+        "range": 3.92,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_055": {
+      "transform": {
+        "position": [-23.47, 2.83, -12.49]
+      },
+      "light": {
+        "color": [1, 0.49, 0.45],
+        "intensity": 6.96,
+        "range": 5.91
+      }
+    },
+    "lamp_056": {
+      "transform": {
+        "position": [-22.14, 2.29, 15.77]
+      },
+      "light": {
+        "color": [0.65, 0.53, 1],
+        "intensity": 7.63,
+        "range": 6.18
+      }
+    },
+    "lamp_057": {
+      "transform": {
+        "position": [25.31, 2.83, 17.85]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.54, 1, 0.89],
+        "intensity": 4.65,
+        "range": 6.07,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_058": {
+      "transform": {
+        "position": [-25.97, 3.95, -17.75]
+      },
+      "light": {
+        "color": [0.74, 0.85, 1],
+        "intensity": 6.89,
+        "range": 4.68
+      }
+    },
+    "lamp_059": {
+      "transform": {
+        "position": [-16.49, 2.19, -11.36]
+      },
+      "light": {
+        "color": [0.51, 0.77, 1],
+        "intensity": 7.29,
+        "range": 4.57
+      }
+    },
+    "lamp_060": {
+      "transform": {
+        "position": [-8.6, 2.12, 18.33]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.59, 0.85, 1],
+        "intensity": 6.51,
+        "range": 3.97,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_061": {
+      "transform": {
+        "position": [-20.7, 3.58, -0.38]
+      },
+      "light": {
+        "color": [1, 0.29, 0.97],
+        "intensity": 5.71,
+        "range": 4.6
+      }
+    },
+    "lamp_062": {
+      "transform": {
+        "position": [23.21, 2, 11.29]
+      },
+      "light": {
+        "color": [1, 0.77, 0.7],
+        "intensity": 2.59,
+        "range": 5.87
+      }
+    },
+    "lamp_063": {
+      "transform": {
+        "position": [17.42, 2.44, -18.62]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.42, 1, 0.39],
+        "intensity": 7.18,
+        "range": 5.49,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_064": {
+      "transform": {
+        "position": [-10.6, 1.57, -7.14]
+      },
+      "light": {
+        "color": [0.45, 0.96, 1],
+        "intensity": 3.11,
+        "range": 4.56
+      }
+    },
+    "lamp_065": {
+      "transform": {
+        "position": [27.98, 3.54, 16.11]
+      },
+      "light": {
+        "color": [0.51, 1, 0.66],
+        "intensity": 6.22,
+        "range": 4.6
+      }
+    },
+    "lamp_066": {
+      "transform": {
+        "position": [-7.96, 2.98, 6.82]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.49, 0.4, 1],
+        "intensity": 5.22,
+        "range": 6.19,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_067": {
+      "transform": {
+        "position": [-8.36, 2.95, 9.87]
+      },
+      "light": {
+        "color": [0.63, 0.95, 1],
+        "intensity": 2.47,
+        "range": 3.35
+      }
+    },
+    "lamp_068": {
+      "transform": {
+        "position": [12.53, 1.68, 9.63]
+      },
+      "light": {
+        "color": [0.73, 0.62, 1],
+        "intensity": 7.58,
+        "range": 4.1
+      }
+    },
+    "lamp_069": {
+      "transform": {
+        "position": [19.62, 3.35, 4.22]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.25, 0.23, 1],
+        "intensity": 7.38,
+        "range": 5.75,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_070": {
+      "transform": {
+        "position": [27.53, 2.86, -4.05]
+      },
+      "light": {
+        "color": [0.87, 1, 0.49],
+        "intensity": 7.38,
+        "range": 3.96
+      }
+    },
+    "lamp_071": {
+      "transform": {
+        "position": [23.17, 3.78, 4.31]
+      },
+      "light": {
+        "color": [1, 0.58, 0.57],
+        "intensity": 3.07,
+        "range": 5.61
+      }
+    },
+    "lamp_072": {
+      "transform": {
+        "position": [12.49, 2.44, 14.7]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.73, 1, 0.82],
+        "intensity": 6.13,
+        "range": 5.21,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_073": {
+      "transform": {
+        "position": [23.04, 1.92, 5.05]
+      },
+      "light": {
+        "color": [0.9, 1, 0.62],
+        "intensity": 3.61,
+        "range": 5.49
+      }
+    },
+    "lamp_074": {
+      "transform": {
+        "position": [19.16, 3.7, 8.67]
+      },
+      "light": {
+        "color": [0.87, 0.67, 1],
+        "intensity": 2.38,
+        "range": 5.26
+      }
+    },
+    "lamp_075": {
+      "transform": {
+        "position": [-11.47, 2.2, 4]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.54, 1, 0.77],
+        "intensity": 5.17,
+        "range": 6.62,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_076": {
+      "transform": {
+        "position": [3.63, 3.01, -12.01]
+      },
+      "light": {
+        "color": [1, 0.69, 0.75],
+        "intensity": 2.18,
+        "range": 3.46
+      }
+    },
+    "lamp_077": {
+      "transform": {
+        "position": [13.28, 1.65, -0.58]
+      },
+      "light": {
+        "color": [0.92, 1, 0.44],
+        "intensity": 5.88,
+        "range": 5.76
+      }
+    },
+    "lamp_078": {
+      "transform": {
+        "position": [8.42, 3.82, -10.3]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.23, 0.99],
+        "intensity": 3.91,
+        "range": 6.4,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_079": {
+      "transform": {
+        "position": [-17.78, 1.89, -15.47]
+      },
+      "light": {
+        "color": [0.43, 0.3, 1],
+        "intensity": 4.86,
+        "range": 3.4
+      }
+    },
+    "lamp_080": {
+      "transform": {
+        "position": [13.7, 3.54, 11.54]
+      },
+      "light": {
+        "color": [1, 0.95, 0.43],
+        "intensity": 2.63,
+        "range": 6.03
+      }
+    },
+    "lamp_081": {
+      "transform": {
+        "position": [26.98, 1.76, -15.09]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.46, 0.25, 1],
+        "intensity": 7.74,
+        "range": 5.5,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_082": {
+      "transform": {
+        "position": [10.47, 3.36, -15.82]
+      },
+      "light": {
+        "color": [1, 0.8, 0.68],
+        "intensity": 4.25,
+        "range": 4.83
+      }
+    },
+    "lamp_083": {
+      "transform": {
+        "position": [5.63, 2.44, 6.98]
+      },
+      "light": {
+        "color": [0.47, 1, 0.69],
+        "intensity": 4.25,
+        "range": 3.47
+      }
+    },
+    "lamp_084": {
+      "transform": {
+        "position": [15.07, 3.3, -7.75]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.22, 1, 0.98],
+        "intensity": 7.67,
+        "range": 3.29,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_085": {
+      "transform": {
+        "position": [24.27, 2.46, -7.96]
+      },
+      "light": {
+        "color": [1, 0.85, 0.51],
+        "intensity": 4.12,
+        "range": 5.95
+      }
+    },
+    "lamp_086": {
+      "transform": {
+        "position": [-11.83, 2.34, 13.22]
+      },
+      "light": {
+        "color": [0.38, 1, 1],
+        "intensity": 6.73,
+        "range": 5.3
+      }
+    },
+    "lamp_087": {
+      "transform": {
+        "position": [9.64, 1.68, -8.7]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.77, 0.97, 1],
+        "intensity": 4.52,
+        "range": 3.95,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_088": {
+      "transform": {
+        "position": [-6.6, 3.83, -15.51]
+      },
+      "light": {
+        "color": [1, 0.79, 0.51],
+        "intensity": 7.91,
+        "range": 5.17
+      }
+    },
+    "lamp_089": {
+      "transform": {
+        "position": [-8.06, 1.54, -9.47]
+      },
+      "light": {
+        "color": [0.31, 1, 0.4],
+        "intensity": 2.03,
+        "range": 6.06
+      }
+    },
+    "lamp_090": {
+      "transform": {
+        "position": [-16.32, 3.94, -2.18]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.57, 1, 0.89],
+        "intensity": 5.1,
+        "range": 3.21,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_091": {
+      "transform": {
+        "position": [10.85, 2.77, -16.99]
+      },
+      "light": {
+        "color": [0.75, 1, 0.96],
+        "intensity": 3.67,
+        "range": 6.82
+      }
+    },
+    "lamp_092": {
+      "transform": {
+        "position": [23.34, 3.11, 5.16]
+      },
+      "light": {
+        "color": [0.33, 1, 0.57],
+        "intensity": 4.61,
+        "range": 5.37
+      }
+    },
+    "lamp_093": {
+      "transform": {
+        "position": [21.7, 3.56, 15.78]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.84, 0.79],
+        "intensity": 6.62,
+        "range": 4.65,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_094": {
+      "transform": {
+        "position": [-20.4, 3.45, -2.96]
+      },
+      "light": {
+        "color": [0.2, 1, 0.42],
+        "intensity": 6.54,
+        "range": 6.57
+      }
+    },
+    "lamp_095": {
+      "transform": {
+        "position": [-13.29, 2.67, -8.11]
+      },
+      "light": {
+        "color": [1, 0.2, 0.33],
+        "intensity": 3.3,
+        "range": 4.69
+      }
+    },
+    "lamp_096": {
+      "transform": {
+        "position": [-24.71, 2.45, 15.1]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.73, 0.73, 1],
+        "intensity": 3.02,
+        "range": 4.83,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_097": {
+      "transform": {
+        "position": [26.73, 3, -13.82]
+      },
+      "light": {
+        "color": [1, 0.68, 0.9],
+        "intensity": 2.11,
+        "range": 6.31
+      }
+    },
+    "lamp_098": {
+      "transform": {
+        "position": [-18.28, 2.57, -8.87]
+      },
+      "light": {
+        "color": [0.69, 1, 0.25],
+        "intensity": 7.63,
+        "range": 3.12
+      }
+    },
+    "lamp_099": {
+      "transform": {
+        "position": [1.06, 3.94, 7.68]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.8, 0.58, 1],
+        "intensity": 6.65,
+        "range": 3.61,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_100": {
+      "transform": {
+        "position": [-7.62, 2.69, 3.1]
+      },
+      "light": {
+        "color": [1, 0.88, 0.73],
+        "intensity": 5.86,
+        "range": 4.5
+      }
+    },
+    "lamp_101": {
+      "transform": {
+        "position": [2.63, 3.33, -13.92]
+      },
+      "light": {
+        "color": [1, 0.66, 0.73],
+        "intensity": 5.41,
+        "range": 4.05
+      }
+    },
+    "lamp_102": {
+      "transform": {
+        "position": [-4.71, 2.76, 4.2]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.38, 1, 0.93],
+        "intensity": 2.05,
+        "range": 6.08,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_103": {
+      "transform": {
+        "position": [-6.64, 2.36, -18.19]
+      },
+      "light": {
+        "color": [0.94, 0.77, 1],
+        "intensity": 5,
+        "range": 3.15
+      }
+    },
+    "lamp_104": {
+      "transform": {
+        "position": [-7.51, 2.83, 8.1]
+      },
+      "light": {
+        "color": [0.63, 1, 0.53],
+        "intensity": 5.93,
+        "range": 6.7
+      }
+    },
+    "lamp_105": {
+      "transform": {
+        "position": [-19.33, 3.83, -16.06]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.23, 0.52],
+        "intensity": 7.93,
+        "range": 4.21,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_106": {
+      "transform": {
+        "position": [24.62, 2.25, 1.97]
+      },
+      "light": {
+        "color": [0.36, 1, 0.8],
+        "intensity": 5.17,
+        "range": 4.55
+      }
+    },
+    "lamp_107": {
+      "transform": {
+        "position": [3.82, 2.02, -1.75]
+      },
+      "light": {
+        "color": [0.99, 0.72, 1],
+        "intensity": 4.11,
+        "range": 4.98
+      }
+    },
+    "lamp_108": {
+      "transform": {
+        "position": [27.12, 2.16, -8.52]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.84, 0.75],
+        "intensity": 4.05,
+        "range": 3.58,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_109": {
+      "transform": {
+        "position": [7.29, 2.47, 4.89]
+      },
+      "light": {
+        "color": [0.81, 0.36, 1],
+        "intensity": 3.57,
+        "range": 6.32
+      }
+    },
+    "lamp_110": {
+      "transform": {
+        "position": [23.04, 1.94, -13.78]
+      },
+      "light": {
+        "color": [0.83, 1, 0.64],
+        "intensity": 7.26,
+        "range": 4.75
+      }
+    },
+    "lamp_111": {
+      "transform": {
+        "position": [-26.49, 3.56, -0.21]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.56, 0.36],
+        "intensity": 5.37,
+        "range": 3.04,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_112": {
+      "transform": {
+        "position": [12.83, 3.03, 4.26]
+      },
+      "light": {
+        "color": [1, 0.78, 0.95],
+        "intensity": 5.53,
+        "range": 3.47
+      }
+    },
+    "lamp_113": {
+      "transform": {
+        "position": [10.67, 1.73, -16.46]
+      },
+      "light": {
+        "color": [0.75, 1, 0.23],
+        "intensity": 2.67,
+        "range": 3.26
+      }
+    },
+    "lamp_114": {
+      "transform": {
+        "position": [-24.98, 3.11, 13.06]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.41, 1, 0.86],
+        "intensity": 7.35,
+        "range": 5.88,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_115": {
+      "transform": {
+        "position": [-28.91, 3.4, 0.6]
+      },
+      "light": {
+        "color": [1, 0.82, 0.35],
+        "intensity": 3.55,
+        "range": 4.19
+      }
+    },
+    "lamp_116": {
+      "transform": {
+        "position": [-13.73, 3.87, -11.2]
+      },
+      "light": {
+        "color": [1, 0.52, 0.8],
+        "intensity": 2.93,
+        "range": 3.87
+      }
+    },
+    "lamp_117": {
+      "transform": {
+        "position": [7.05, 3.13, -12.36]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.81, 0.59],
+        "intensity": 2.47,
+        "range": 4.7,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_118": {
+      "transform": {
+        "position": [4.25, 3.78, -13.49]
+      },
+      "light": {
+        "color": [1, 0.92, 0.51],
+        "intensity": 6.12,
+        "range": 4.79
+      }
+    },
+    "lamp_119": {
+      "transform": {
+        "position": [3.21, 3.16, -3.05]
+      },
+      "light": {
+        "color": [0.7, 1, 0.5],
+        "intensity": 5.22,
+        "range": 6.6
+      }
+    },
+    "lamp_120": {
+      "transform": {
+        "position": [-13.97, 2.39, 14.81]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.79, 0.3, 1],
+        "intensity": 3.76,
+        "range": 3.43,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_121": {
+      "transform": {
+        "position": [-22.24, 3.42, -6.22]
+      },
+      "light": {
+        "color": [0.66, 1, 0.42],
+        "intensity": 5.84,
+        "range": 6.82
+      }
+    },
+    "lamp_122": {
+      "transform": {
+        "position": [-26.11, 3.93, -4.4]
+      },
+      "light": {
+        "color": [1, 0.78, 0.42],
+        "intensity": 7.07,
+        "range": 5.33
+      }
+    },
+    "lamp_123": {
+      "transform": {
+        "position": [-9.9, 1.74, -16.55]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.37, 0.48, 1],
+        "intensity": 3.56,
+        "range": 4.63,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_124": {
+      "transform": {
+        "position": [-11.52, 1.95, 16.85]
+      },
+      "light": {
+        "color": [0.69, 0.55, 1],
+        "intensity": 7.22,
+        "range": 3.25
+      }
+    },
+    "lamp_125": {
+      "transform": {
+        "position": [-4.86, 2.07, -17.98]
+      },
+      "light": {
+        "color": [0.81, 0.26, 1],
+        "intensity": 5.04,
+        "range": 3.42
+      }
+    },
+    "lamp_126": {
+      "transform": {
+        "position": [25.12, 3.86, -1.29]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.63, 0.86, 1],
+        "intensity": 2.65,
+        "range": 5.05,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_127": {
+      "transform": {
+        "position": [-24.15, 3.97, 1.62]
+      },
+      "light": {
+        "color": [1, 0.75, 0.34],
+        "intensity": 2.69,
+        "range": 5.15
+      }
+    },
+    "lamp_128": {
+      "transform": {
+        "position": [-4.18, 2.02, 0.56]
+      },
+      "light": {
+        "color": [0.64, 1, 0.86],
+        "intensity": 5.31,
+        "range": 6.89
+      }
+    },
+    "lamp_129": {
+      "transform": {
+        "position": [-10.11, 3.53, 1.1]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.57, 0.78],
+        "intensity": 5.8,
+        "range": 6.67,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_130": {
+      "transform": {
+        "position": [-3.3, 3.79, 2.81]
+      },
+      "light": {
+        "color": [1, 0.96, 0.77],
+        "intensity": 7.63,
+        "range": 4.86
+      }
+    },
+    "lamp_131": {
+      "transform": {
+        "position": [-1.71, 3.4, 3.98]
+      },
+      "light": {
+        "color": [0.63, 1, 1],
+        "intensity": 6.46,
+        "range": 4.02
+      }
+    },
+    "lamp_132": {
+      "transform": {
+        "position": [-23.05, 3.99, -13.93]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.94, 0.68],
+        "intensity": 6.17,
+        "range": 5.92,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_133": {
+      "transform": {
+        "position": [20.72, 1.91, 7.55]
+      },
+      "light": {
+        "color": [1, 1, 0.75],
+        "intensity": 4.68,
+        "range": 5.48
+      }
+    },
+    "lamp_134": {
+      "transform": {
+        "position": [-25.96, 3.3, -14.35]
+      },
+      "light": {
+        "color": [1, 0.8, 0.45],
+        "intensity": 3.51,
+        "range": 4.43
+      }
+    },
+    "lamp_135": {
+      "transform": {
+        "position": [-0.65, 3.68, 15.94]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.83, 0.6, 1],
+        "intensity": 5.55,
+        "range": 5.56,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_136": {
+      "transform": {
+        "position": [-4.64, 2.54, 18.1]
+      },
+      "light": {
+        "color": [0.72, 1, 0.6],
+        "intensity": 7.26,
+        "range": 3.53
+      }
+    },
+    "lamp_137": {
+      "transform": {
+        "position": [-28.94, 3.86, -7.13]
+      },
+      "light": {
+        "color": [1, 0.86, 0.41],
+        "intensity": 6.54,
+        "range": 5.91
+      }
+    },
+    "lamp_138": {
+      "transform": {
+        "position": [10.2, 2.35, 8.81]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.4, 0.93],
+        "intensity": 4.52,
+        "range": 6.35,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_139": {
+      "transform": {
+        "position": [-19.76, 2.74, -18.95]
+      },
+      "light": {
+        "color": [0.37, 0.98, 1],
+        "intensity": 5.69,
+        "range": 6.18
+      }
+    },
+    "lamp_140": {
+      "transform": {
+        "position": [2.04, 2.7, -14.46]
+      },
+      "light": {
+        "color": [0.83, 0.34, 1],
+        "intensity": 7.02,
+        "range": 3.17
+      }
+    },
+    "lamp_141": {
+      "transform": {
+        "position": [19.09, 3.13, -4.37]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.83, 1, 0.22],
+        "intensity": 7.12,
+        "range": 3.95,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_142": {
+      "transform": {
+        "position": [9.09, 2.95, 9.25]
+      },
+      "light": {
+        "color": [0.66, 0.7, 1],
+        "intensity": 3.64,
+        "range": 3.04
+      }
+    },
+    "lamp_143": {
+      "transform": {
+        "position": [-7.38, 2.99, 9.79]
+      },
+      "light": {
+        "color": [0.54, 0.99, 1],
+        "intensity": 3.84,
+        "range": 5.94
+      }
+    },
+    "lamp_144": {
+      "transform": {
+        "position": [19.76, 1.87, -16.84]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.39, 1, 0.8],
+        "intensity": 2.37,
+        "range": 4.04,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_145": {
+      "transform": {
+        "position": [-3.57, 3.51, -0.89]
+      },
+      "light": {
+        "color": [1, 0.4, 0.34],
+        "intensity": 2.64,
+        "range": 4.83
+      }
+    },
+    "lamp_146": {
+      "transform": {
+        "position": [7.16, 3.59, 4.33]
+      },
+      "light": {
+        "color": [0.79, 0.97, 1],
+        "intensity": 6.77,
+        "range": 6.07
+      }
+    },
+    "lamp_147": {
+      "transform": {
+        "position": [22.3, 3.97, -11.35]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.5, 0.29, 1],
+        "intensity": 5.7,
+        "range": 3.08,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_148": {
+      "transform": {
+        "position": [-23.83, 2.05, -18.87]
+      },
+      "light": {
+        "color": [1, 0.76, 0.6],
+        "intensity": 2.6,
+        "range": 4.48
+      }
+    },
+    "lamp_149": {
+      "transform": {
+        "position": [-19.37, 3.88, 14.99]
+      },
+      "light": {
+        "color": [0.62, 1, 0.84],
+        "intensity": 6.37,
+        "range": 4.55
+      }
+    },
+    "lamp_150": {
+      "transform": {
+        "position": [-5.29, 1.57, -1.68]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.71, 0.67, 1],
+        "intensity": 4.42,
+        "range": 4.8,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_151": {
+      "transform": {
+        "position": [15.24, 3.68, 15.85]
+      },
+      "light": {
+        "color": [0.76, 0.38, 1],
+        "intensity": 7.16,
+        "range": 5.73
+      }
+    },
+    "lamp_152": {
+      "transform": {
+        "position": [22.2, 3.28, -2.15]
+      },
+      "light": {
+        "color": [0.89, 0.55, 1],
+        "intensity": 5.96,
+        "range": 5.63
+      }
+    },
+    "lamp_153": {
+      "transform": {
+        "position": [15.62, 1.98, 1.27]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.94, 1, 0.6],
+        "intensity": 3.5,
+        "range": 5.73,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_154": {
+      "transform": {
+        "position": [-7.98, 1.86, -8.06]
+      },
+      "light": {
+        "color": [1, 0.58, 0.98],
+        "intensity": 2.57,
+        "range": 5.42
+      }
+    },
+    "lamp_155": {
+      "transform": {
+        "position": [-28.65, 2.87, 17.39]
+      },
+      "light": {
+        "color": [1, 0.72, 0.71],
+        "intensity": 4.55,
+        "range": 3.42
+      }
+    },
+    "lamp_156": {
+      "transform": {
+        "position": [-20.28, 1.52, -16.78]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.6, 1],
+        "intensity": 7.55,
+        "range": 3.32,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_157": {
+      "transform": {
+        "position": [-2.83, 3.8, 4.1]
+      },
+      "light": {
+        "color": [0.35, 0.6, 1],
+        "intensity": 4.87,
+        "range": 6.21
+      }
+    },
+    "lamp_158": {
+      "transform": {
+        "position": [18.72, 2.07, -7.8]
+      },
+      "light": {
+        "color": [0.7, 0.93, 1],
+        "intensity": 4.56,
+        "range": 4.76
+      }
+    },
+    "lamp_159": {
+      "transform": {
+        "position": [9.58, 2.99, -15.42]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.98, 0.76, 1],
+        "intensity": 5.22,
+        "range": 3.88,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_160": {
+      "transform": {
+        "position": [16.17, 2.27, 6.75]
+      },
+      "light": {
+        "color": [0.73, 0.56, 1],
+        "intensity": 3.92,
+        "range": 6.43
+      }
+    },
+    "lamp_161": {
+      "transform": {
+        "position": [24.13, 3.09, -17.45]
+      },
+      "light": {
+        "color": [1, 0.87, 0.49],
+        "intensity": 2.5,
+        "range": 5.56
+      }
+    },
+    "lamp_162": {
+      "transform": {
+        "position": [-12.86, 2.62, -16.3]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.52, 0.96, 1],
+        "intensity": 4.66,
+        "range": 3.6,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_163": {
+      "transform": {
+        "position": [-11.45, 3.83, -7.91]
+      },
+      "light": {
+        "color": [0.67, 0.65, 1],
+        "intensity": 3.74,
+        "range": 3.36
+      }
+    },
+    "lamp_164": {
+      "transform": {
+        "position": [-9.14, 2.02, 6.91]
+      },
+      "light": {
+        "color": [1, 0.83, 0.59],
+        "intensity": 7.67,
+        "range": 3.35
+      }
+    },
+    "lamp_165": {
+      "transform": {
+        "position": [10.79, 2.63, 14.13]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.74, 1, 0.94],
+        "intensity": 7.17,
+        "range": 4.31,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_166": {
+      "transform": {
+        "position": [18.68, 2.76, -5.82]
+      },
+      "light": {
+        "color": [1, 0.78, 0.66],
+        "intensity": 3.71,
+        "range": 4.06
+      }
+    },
+    "lamp_167": {
+      "transform": {
+        "position": [9.1, 3.04, -3.59]
+      },
+      "light": {
+        "color": [0.29, 0.97, 1],
+        "intensity": 5.42,
+        "range": 4.81
+      }
+    },
+    "lamp_168": {
+      "transform": {
+        "position": [-11.25, 2.41, 3.93]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.72, 1, 0.88],
+        "intensity": 4.63,
+        "range": 6.52,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_169": {
+      "transform": {
+        "position": [-26.6, 1.77, 9.71]
+      },
+      "light": {
+        "color": [0.69, 0.83, 1],
+        "intensity": 4.68,
+        "range": 5.94
+      }
+    },
+    "lamp_170": {
+      "transform": {
+        "position": [-12.5, 3.14, -17.7]
+      },
+      "light": {
+        "color": [1, 0.76, 0.9],
+        "intensity": 2.49,
+        "range": 5.51
+      }
+    },
+    "lamp_171": {
+      "transform": {
+        "position": [0.58, 3.63, 12.99]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.7, 1, 0.92],
+        "intensity": 3.99,
+        "range": 5.77,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_172": {
+      "transform": {
+        "position": [-10.47, 3.06, -14.77]
+      },
+      "light": {
+        "color": [0.29, 0.49, 1],
+        "intensity": 3.06,
+        "range": 4.9
+      }
+    },
+    "lamp_173": {
+      "transform": {
+        "position": [25.53, 2.48, 13.56]
+      },
+      "light": {
+        "color": [1, 0.58, 0.87],
+        "intensity": 6.7,
+        "range": 6.77
+      }
+    },
+    "lamp_174": {
+      "transform": {
+        "position": [-2.45, 2.19, -12.41]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.72, 0.73],
+        "intensity": 6.48,
+        "range": 5.91,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_175": {
+      "transform": {
+        "position": [6.93, 2.59, 4.32]
+      },
+      "light": {
+        "color": [0.24, 1, 0.6],
+        "intensity": 4.41,
+        "range": 4.02
+      }
+    },
+    "lamp_176": {
+      "transform": {
+        "position": [9.22, 2.11, -0.03]
+      },
+      "light": {
+        "color": [0.63, 1, 0.9],
+        "intensity": 2.21,
+        "range": 6.27
+      }
+    },
+    "lamp_177": {
+      "transform": {
+        "position": [-11.23, 2.35, 4.25]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.5, 0.76, 1],
+        "intensity": 7.41,
+        "range": 6.11,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_178": {
+      "transform": {
+        "position": [-13.15, 2.82, -17.27]
+      },
+      "light": {
+        "color": [1, 0.98, 0.24],
+        "intensity": 2.27,
+        "range": 5
+      }
+    },
+    "lamp_179": {
+      "transform": {
+        "position": [-2.55, 1.58, -14.36]
+      },
+      "light": {
+        "color": [0.73, 1, 0.21],
+        "intensity": 6.73,
+        "range": 3.88
+      }
+    },
+    "lamp_180": {
+      "transform": {
+        "position": [-25.21, 1.77, 18.82]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.88, 1, 0.21],
+        "intensity": 3.87,
+        "range": 3.99,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_181": {
+      "transform": {
+        "position": [-14.21, 1.92, -8.74]
+      },
+      "light": {
+        "color": [0.58, 0.25, 1],
+        "intensity": 7.01,
+        "range": 6.13
+      }
+    },
+    "lamp_182": {
+      "transform": {
+        "position": [-28.39, 2.26, 13.28]
+      },
+      "light": {
+        "color": [1, 0.81, 0.69],
+        "intensity": 6.32,
+        "range": 4.96
+      }
+    },
+    "lamp_183": {
+      "transform": {
+        "position": [3.32, 2.46, 2.78]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.36, 0.93],
+        "intensity": 6.39,
+        "range": 6.65,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_184": {
+      "transform": {
+        "position": [-22.03, 1.7, -9.6]
+      },
+      "light": {
+        "color": [0.85, 1, 0.78],
+        "intensity": 3.56,
+        "range": 4.83
+      }
+    },
+    "lamp_185": {
+      "transform": {
+        "position": [14.17, 2.98, -6.76]
+      },
+      "light": {
+        "color": [0.23, 1, 0.39],
+        "intensity": 4.92,
+        "range": 6.35
+      }
+    },
+    "lamp_186": {
+      "transform": {
+        "position": [16.85, 2.24, -13.32]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.61, 1, 0.75],
+        "intensity": 5.81,
+        "range": 6.42,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_187": {
+      "transform": {
+        "position": [-11.48, 2.07, -11.2]
+      },
+      "light": {
+        "color": [1, 0.48, 0.45],
+        "intensity": 3.37,
+        "range": 3.02
+      }
+    },
+    "lamp_188": {
+      "transform": {
+        "position": [-17.03, 3.8, -14.48]
+      },
+      "light": {
+        "color": [0.45, 0.46, 1],
+        "intensity": 3.69,
+        "range": 5.92
+      }
+    },
+    "lamp_189": {
+      "transform": {
+        "position": [21.55, 3.07, 7.25]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.38, 0.66, 1],
+        "intensity": 6.39,
+        "range": 4.95,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_190": {
+      "transform": {
+        "position": [-23.48, 3.35, -5.83]
+      },
+      "light": {
+        "color": [1, 0.84, 0.69],
+        "intensity": 4.79,
+        "range": 5.18
+      }
+    },
+    "lamp_191": {
+      "transform": {
+        "position": [3.47, 3.01, 5.9]
+      },
+      "light": {
+        "color": [0.49, 1, 0.92],
+        "intensity": 7.03,
+        "range": 4.21
+      }
+    },
+    "lamp_192": {
+      "transform": {
+        "position": [8.39, 1.83, -2.05]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.68, 1, 0.63],
+        "intensity": 4.82,
+        "range": 5.4,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_193": {
+      "transform": {
+        "position": [-27.79, 2.75, -7.8]
+      },
+      "light": {
+        "color": [0.68, 0.88, 1],
+        "intensity": 2.61,
+        "range": 6.72
+      }
+    },
+    "lamp_194": {
+      "transform": {
+        "position": [23.77, 1.7, -5.64]
+      },
+      "light": {
+        "color": [1, 0.71, 0.64],
+        "intensity": 2.97,
+        "range": 4.6
+      }
+    },
+    "lamp_195": {
+      "transform": {
+        "position": [-12.7, 3.74, -2.2]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.53, 0.43, 1],
+        "intensity": 2.12,
+        "range": 3.92,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_196": {
+      "transform": {
+        "position": [9.69, 3.3, -0.86]
+      },
+      "light": {
+        "color": [0.73, 1, 0.51],
+        "intensity": 4.91,
+        "range": 3.6
+      }
+    },
+    "lamp_197": {
+      "transform": {
+        "position": [-26.43, 2.76, 6.17]
+      },
+      "light": {
+        "color": [0.34, 0.85, 1],
+        "intensity": 7.74,
+        "range": 5.45
+      }
+    },
+    "lamp_198": {
+      "transform": {
+        "position": [6.62, 3.18, 16.17]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.4, 1, 0.39],
+        "intensity": 4.21,
+        "range": 5.47,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_199": {
+      "transform": {
+        "position": [6.62, 3.05, -16.68]
+      },
+      "light": {
+        "color": [0.53, 0.37, 1],
+        "intensity": 6.23,
+        "range": 3.92
+      }
+    },
+    "lamp_200": {
+      "transform": {
+        "position": [12.89, 3.41, -1.21]
+      },
+      "light": {
+        "color": [0.84, 0.66, 1],
+        "intensity": 4.95,
+        "range": 5.1
+      }
+    },
+    "lamp_201": {
+      "transform": {
+        "position": [-10.22, 3.29, 17.34]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.53, 0.7],
+        "intensity": 5.4,
+        "range": 6.97,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_202": {
+      "transform": {
+        "position": [16.8, 3.65, -13.43]
+      },
+      "light": {
+        "color": [1, 0.67, 0.33],
+        "intensity": 5.91,
+        "range": 5.16
+      }
+    },
+    "lamp_203": {
+      "transform": {
+        "position": [17.57, 3.57, -16.55]
+      },
+      "light": {
+        "color": [0.43, 1, 0.95],
+        "intensity": 6.19,
+        "range": 6.83
+      }
+    },
+    "lamp_204": {
+      "transform": {
+        "position": [-9.65, 3.42, 1.2]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.25, 1, 0.67],
+        "intensity": 7.68,
+        "range": 6.02,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_205": {
+      "transform": {
+        "position": [27.29, 2.73, -0.25]
+      },
+      "light": {
+        "color": [0.42, 0.42, 1],
+        "intensity": 7.19,
+        "range": 5.86
+      }
+    },
+    "lamp_206": {
+      "transform": {
+        "position": [-10.51, 2.75, -17.39]
+      },
+      "light": {
+        "color": [0.46, 0.49, 1],
+        "intensity": 2.29,
+        "range": 6.84
+      }
+    },
+    "lamp_207": {
+      "transform": {
+        "position": [18.09, 2.1, 6.36]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.89, 1, 0.24],
+        "intensity": 3.66,
+        "range": 4.19,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_208": {
+      "transform": {
+        "position": [-13.97, 2.41, -19]
+      },
+      "light": {
+        "color": [0.26, 0.7, 1],
+        "intensity": 4.86,
+        "range": 4.31
+      }
+    },
+    "lamp_209": {
+      "transform": {
+        "position": [25.63, 2.39, -9.51]
+      },
+      "light": {
+        "color": [1, 0.92, 0.71],
+        "intensity": 3.89,
+        "range": 6.07
+      }
+    },
+    "lamp_210": {
+      "transform": {
+        "position": [1.38, 2.17, -13.53]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.56, 1, 0.42],
+        "intensity": 4.87,
+        "range": 3.47,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_211": {
+      "transform": {
+        "position": [2.48, 3.68, -6.94]
+      },
+      "light": {
+        "color": [0.92, 0.74, 1],
+        "intensity": 4.64,
+        "range": 6.06
+      }
+    },
+    "lamp_212": {
+      "transform": {
+        "position": [-28.82, 2.15, 18.57]
+      },
+      "light": {
+        "color": [1, 0.77, 0.84],
+        "intensity": 7.37,
+        "range": 4.7
+      }
+    },
+    "lamp_213": {
+      "transform": {
+        "position": [-11.2, 2.66, 15.55]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.55, 0.36, 1],
+        "intensity": 6.87,
+        "range": 3.03,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_214": {
+      "transform": {
+        "position": [-11.33, 1.71, -2.79]
+      },
+      "light": {
+        "color": [1, 0.71, 0.87],
+        "intensity": 7.92,
+        "range": 5.22
+      }
+    },
+    "lamp_215": {
+      "transform": {
+        "position": [-1.43, 2.27, 10.55]
+      },
+      "light": {
+        "color": [0.53, 0.94, 1],
+        "intensity": 3.86,
+        "range": 6.79
+      }
+    },
+    "lamp_216": {
+      "transform": {
+        "position": [28.83, 3.05, 0.9]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.79, 1, 0.55],
+        "intensity": 2.62,
+        "range": 3.95,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_217": {
+      "transform": {
+        "position": [-20.45, 1.57, -14.4]
+      },
+      "light": {
+        "color": [0.42, 0.4, 1],
+        "intensity": 5.13,
+        "range": 4.47
+      }
+    },
+    "lamp_218": {
+      "transform": {
+        "position": [-15.45, 2.28, -0.27]
+      },
+      "light": {
+        "color": [0.79, 1, 0.88],
+        "intensity": 6.05,
+        "range": 4.35
+      }
+    },
+    "lamp_219": {
+      "transform": {
+        "position": [-24.06, 3.73, 2.97]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.82, 1, 0.29],
+        "intensity": 4.9,
+        "range": 3.27,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_220": {
+      "transform": {
+        "position": [25.32, 3.16, -17.08]
+      },
+      "light": {
+        "color": [0.53, 1, 0.37],
+        "intensity": 2.28,
+        "range": 6.56
+      }
+    },
+    "lamp_221": {
+      "transform": {
+        "position": [-15.4, 1.66, 0.83]
+      },
+      "light": {
+        "color": [0.3, 1, 0.69],
+        "intensity": 5.56,
+        "range": 3.84
+      }
+    },
+    "lamp_222": {
+      "transform": {
+        "position": [-0.47, 3.46, -13.91]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.96, 1, 0.53],
+        "intensity": 7.37,
+        "range": 6.6,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_223": {
+      "transform": {
+        "position": [-11.76, 3.95, -6.73]
+      },
+      "light": {
+        "color": [1, 0.28, 0.51],
+        "intensity": 4.9,
+        "range": 6.54
+      }
+    },
+    "lamp_224": {
+      "transform": {
+        "position": [-24.75, 2.2, 5.92]
+      },
+      "light": {
+        "color": [1, 0.3, 0.62],
+        "intensity": 7.61,
+        "range": 5.91
+      }
+    },
+    "lamp_225": {
+      "transform": {
+        "position": [-8.99, 1.93, -10.45]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.39, 0.72],
+        "intensity": 2.23,
+        "range": 4.39,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_226": {
+      "transform": {
+        "position": [25.94, 2.99, 9.57]
+      },
+      "light": {
+        "color": [0.58, 0.96, 1],
+        "intensity": 3.6,
+        "range": 4.65
+      }
+    },
+    "lamp_227": {
+      "transform": {
+        "position": [-17.62, 3.35, 9.61]
+      },
+      "light": {
+        "color": [1, 0.78, 0.87],
+        "intensity": 7.28,
+        "range": 3.38
+      }
+    },
+    "lamp_228": {
+      "transform": {
+        "position": [-17.73, 2.05, -14.72]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.51, 0.66, 1],
+        "intensity": 6.33,
+        "range": 4.71,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_229": {
+      "transform": {
+        "position": [-5.08, 2.2, 10.69]
+      },
+      "light": {
+        "color": [1, 0.4, 0.23],
+        "intensity": 7.7,
+        "range": 4.39
+      }
+    },
+    "lamp_230": {
+      "transform": {
+        "position": [-26.3, 2.65, -10.6]
+      },
+      "light": {
+        "color": [0.7, 1, 0.99],
+        "intensity": 7.3,
+        "range": 6.71
+      }
+    },
+    "lamp_231": {
+      "transform": {
+        "position": [6.23, 2.76, -0.46]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.58, 0.65, 1],
+        "intensity": 3.79,
+        "range": 4.21,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_232": {
+      "transform": {
+        "position": [16.92, 3.83, 4.62]
+      },
+      "light": {
+        "color": [0.56, 0.52, 1],
+        "intensity": 7.68,
+        "range": 4.75
+      }
+    },
+    "lamp_233": {
+      "transform": {
+        "position": [-4.83, 1.89, -18.2]
+      },
+      "light": {
+        "color": [0.33, 0.64, 1],
+        "intensity": 6.27,
+        "range": 3.77
+      }
+    },
+    "lamp_234": {
+      "transform": {
+        "position": [-27.69, 3.18, -5.4]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.65, 0.6, 1],
+        "intensity": 3.53,
+        "range": 3.1,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_235": {
+      "transform": {
+        "position": [-16.28, 3.97, -12.02]
+      },
+      "light": {
+        "color": [0.39, 1, 0.77],
+        "intensity": 7.45,
+        "range": 5.8
+      }
+    },
+    "lamp_236": {
+      "transform": {
+        "position": [6.38, 3.27, -13.73]
+      },
+      "light": {
+        "color": [0.41, 0.71, 1],
+        "intensity": 3.72,
+        "range": 6.56
+      }
+    },
+    "lamp_237": {
+      "transform": {
+        "position": [-10.31, 2.16, -6.44]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.63, 1],
+        "intensity": 5.71,
+        "range": 5.95,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_238": {
+      "transform": {
+        "position": [9.03, 2.16, -16.12]
+      },
+      "light": {
+        "color": [1, 0.41, 0.49],
+        "intensity": 4.83,
+        "range": 5.25
+      }
+    },
+    "lamp_239": {
+      "transform": {
+        "position": [7.02, 3.63, 18.5]
+      },
+      "light": {
+        "color": [1, 0.81, 0.45],
+        "intensity": 5.59,
+        "range": 6.91
+      }
+    },
+    "lamp_240": {
+      "transform": {
+        "position": [15.09, 2.94, -14.34]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.55, 1, 0.99],
+        "intensity": 4.83,
+        "range": 4.49,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_241": {
+      "transform": {
+        "position": [5.13, 2.94, -14.64]
+      },
+      "light": {
+        "color": [1, 0.48, 0.62],
+        "intensity": 6.49,
+        "range": 5.19
+      }
+    },
+    "lamp_242": {
+      "transform": {
+        "position": [18.3, 3.37, 10.03]
+      },
+      "light": {
+        "color": [1, 0.86, 0.36],
+        "intensity": 4.1,
+        "range": 3.52
+      }
+    },
+    "lamp_243": {
+      "transform": {
+        "position": [9.75, 3.24, -8.61]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.72, 1, 0.81],
+        "intensity": 6.56,
+        "range": 3.86,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_244": {
+      "transform": {
+        "position": [28.09, 2.07, 8.78]
+      },
+      "light": {
+        "color": [1, 0.46, 0.45],
+        "intensity": 6.74,
+        "range": 5.35
+      }
+    },
+    "lamp_245": {
+      "transform": {
+        "position": [2.81, 3.02, 15.56]
+      },
+      "light": {
+        "color": [0.45, 1, 0.79],
+        "intensity": 3.81,
+        "range": 3.92
+      }
+    },
+    "lamp_246": {
+      "transform": {
+        "position": [-5.34, 2.17, 6.93]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.5, 0.69, 1],
+        "intensity": 5.91,
+        "range": 5.51,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_247": {
+      "transform": {
+        "position": [10.82, 3.14, -0.37]
+      },
+      "light": {
+        "color": [0.78, 1, 0.85],
+        "intensity": 3.02,
+        "range": 4.44
+      }
+    },
+    "lamp_248": {
+      "transform": {
+        "position": [10.4, 2.56, 14.8]
+      },
+      "light": {
+        "color": [0.96, 0.6, 1],
+        "intensity": 4.11,
+        "range": 6
+      }
+    },
+    "lamp_249": {
+      "transform": {
+        "position": [-17.8, 3.52, 1.26]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.56, 0.48],
+        "intensity": 7.15,
+        "range": 6.52,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_250": {
+      "transform": {
+        "position": [28.45, 2.35, -4.19]
+      },
+      "light": {
+        "color": [1, 0.6, 0.76],
+        "intensity": 5.99,
+        "range": 5.57
+      }
+    },
+    "lamp_251": {
+      "transform": {
+        "position": [-20.53, 1.98, 17.1]
+      },
+      "light": {
+        "color": [1, 0.85, 0.39],
+        "intensity": 2.42,
+        "range": 6.4
+      }
+    },
+    "lamp_252": {
+      "transform": {
+        "position": [-7.63, 3.96, -11.71]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.35, 1, 0.99],
+        "intensity": 4.07,
+        "range": 3.97,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_253": {
+      "transform": {
+        "position": [13.37, 3.76, 3.53]
+      },
+      "light": {
+        "color": [1, 0.27, 0.69],
+        "intensity": 6.08,
+        "range": 4.06
+      }
+    },
+    "lamp_254": {
+      "transform": {
+        "position": [-20.34, 2.01, 4.95]
+      },
+      "light": {
+        "color": [0.82, 1, 0.43],
+        "intensity": 7.74,
+        "range": 5.36
+      }
+    },
+    "lamp_255": {
+      "transform": {
+        "position": [-0.37, 1.68, 2.27]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.86, 0.8],
+        "intensity": 4.24,
+        "range": 4.03,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_256": {
+      "transform": {
+        "position": [16.77, 2.94, 5.25]
+      },
+      "light": {
+        "color": [0.63, 0.61, 1],
+        "intensity": 5.49,
+        "range": 5.11
+      }
+    },
+    "lamp_257": {
+      "transform": {
+        "position": [21.21, 3.59, -18.7]
+      },
+      "light": {
+        "color": [0.31, 0.74, 1],
+        "intensity": 2.58,
+        "range": 3.46
+      }
+    },
+    "lamp_258": {
+      "transform": {
+        "position": [-7.18, 1.78, 10.06]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.43, 0.79],
+        "intensity": 7.14,
+        "range": 5.8,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_259": {
+      "transform": {
+        "position": [25.29, 2.66, -11.02]
+      },
+      "light": {
+        "color": [0.64, 0.52, 1],
+        "intensity": 3.62,
+        "range": 4.46
+      }
+    },
+    "lamp_260": {
+      "transform": {
+        "position": [13.33, 2.47, -0.99]
+      },
+      "light": {
+        "color": [1, 0.21, 0.27],
+        "intensity": 3.06,
+        "range": 3.79
+      }
+    },
+    "lamp_261": {
+      "transform": {
+        "position": [-16.16, 2.86, -2.75]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.68, 0.64, 1],
+        "intensity": 5.57,
+        "range": 3.82,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_262": {
+      "transform": {
+        "position": [-9.11, 1.77, -6.99]
+      },
+      "light": {
+        "color": [1, 0.71, 0.89],
+        "intensity": 7.5,
+        "range": 4.05
+      }
+    },
+    "lamp_263": {
+      "transform": {
+        "position": [11.34, 1.96, -2.6]
+      },
+      "light": {
+        "color": [1, 0.58, 0.63],
+        "intensity": 7.02,
+        "range": 6.91
+      }
+    },
+    "lamp_264": {
+      "transform": {
+        "position": [10.43, 2.81, -7.95]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 1, 0.65],
+        "intensity": 4.01,
+        "range": 3.66,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_265": {
+      "transform": {
+        "position": [-24.65, 2.81, -9.3]
+      },
+      "light": {
+        "color": [0.85, 1, 0.71],
+        "intensity": 2.69,
+        "range": 4.75
+      }
+    },
+    "lamp_266": {
+      "transform": {
+        "position": [24.92, 2.07, 16.3]
+      },
+      "light": {
+        "color": [0.87, 0.64, 1],
+        "intensity": 7.14,
+        "range": 6.78
+      }
+    },
+    "lamp_267": {
+      "transform": {
+        "position": [-13.99, 3.39, -5.02]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.27, 1, 0.88],
+        "intensity": 4.78,
+        "range": 5.16,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_268": {
+      "transform": {
+        "position": [-13.42, 2.54, -4.93]
+      },
+      "light": {
+        "color": [1, 0.38, 0.81],
+        "intensity": 4.57,
+        "range": 3.12
+      }
+    },
+    "lamp_269": {
+      "transform": {
+        "position": [26.28, 3.22, 7.09]
+      },
+      "light": {
+        "color": [0.8, 0.9, 1],
+        "intensity": 4.81,
+        "range": 6.57
+      }
+    },
+    "lamp_270": {
+      "transform": {
+        "position": [-0.26, 3.85, 1.97]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.2, 0.51, 1],
+        "intensity": 6.74,
+        "range": 4.84,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_271": {
+      "transform": {
+        "position": [25.72, 4, 18.85]
+      },
+      "light": {
+        "color": [0.62, 0.78, 1],
+        "intensity": 5.99,
+        "range": 4.95
+      }
+    },
+    "lamp_272": {
+      "transform": {
+        "position": [18.95, 2.9, -9.24]
+      },
+      "light": {
+        "color": [1, 0.77, 0.84],
+        "intensity": 2.44,
+        "range": 4.36
+      }
+    },
+    "lamp_273": {
+      "transform": {
+        "position": [14.2, 1.98, -12.66]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [1, 0.86, 0.65],
+        "intensity": 2.76,
+        "range": 3.57,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_274": {
+      "transform": {
+        "position": [21.91, 3.31, 8.76]
+      },
+      "light": {
+        "color": [0.72, 0.8, 1],
+        "intensity": 7,
+        "range": 5.6
+      }
+    },
+    "lamp_275": {
+      "transform": {
+        "position": [23.91, 2.59, 11.37]
+      },
+      "light": {
+        "color": [0.73, 1, 0.55],
+        "intensity": 4.28,
+        "range": 4.57
+      }
+    },
+    "lamp_276": {
+      "transform": {
+        "position": [16.78, 2.08, -9.51]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.75, 0.8, 1],
+        "intensity": 3.26,
+        "range": 5.31,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_277": {
+      "transform": {
+        "position": [6.27, 2.2, -5.92]
+      },
+      "light": {
+        "color": [0.52, 1, 0.65],
+        "intensity": 4.52,
+        "range": 6.7
+      }
+    },
+    "lamp_278": {
+      "transform": {
+        "position": [9.07, 3.67, 15.15]
+      },
+      "light": {
+        "color": [0.7, 0.99, 1],
+        "intensity": 4.35,
+        "range": 3.26
+      }
+    },
+    "lamp_279": {
+      "transform": {
+        "position": [-18.76, 2.85, -0.11]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.57, 0.75, 1],
+        "intensity": 5.36,
+        "range": 5.22,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_280": {
+      "transform": {
+        "position": [-9.92, 2.1, 4.95]
+      },
+      "light": {
+        "color": [0.91, 1, 0.53],
+        "intensity": 7.02,
+        "range": 5.57
+      }
+    },
+    "lamp_281": {
+      "transform": {
+        "position": [7.38, 3.7, -4.83]
+      },
+      "light": {
+        "color": [0.62, 0.88, 1],
+        "intensity": 4.83,
+        "range": 4.63
+      }
+    },
+    "lamp_282": {
+      "transform": {
+        "position": [-14.68, 3.81, -13.48]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.46, 0.88, 1],
+        "intensity": 6,
+        "range": 3.97,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_283": {
+      "transform": {
+        "position": [-15.13, 1.94, 17.38]
+      },
+      "light": {
+        "color": [0.67, 0.64, 1],
+        "intensity": 4.95,
+        "range": 4.81
+      }
+    },
+    "lamp_284": {
+      "transform": {
+        "position": [-17.68, 3.44, 18.3]
+      },
+      "light": {
+        "color": [1, 0.78, 0.71],
+        "intensity": 6.43,
+        "range": 4.48
+      }
+    },
+    "lamp_285": {
+      "transform": {
+        "position": [5.61, 3.74, 6.2]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.85, 1, 0.38],
+        "intensity": 4.38,
+        "range": 6.99,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_286": {
+      "transform": {
+        "position": [-23.89, 3.98, 16.1]
+      },
+      "light": {
+        "color": [1, 0.9, 0.53],
+        "intensity": 6.23,
+        "range": 3.61
+      }
+    },
+    "lamp_287": {
+      "transform": {
+        "position": [16.38, 3.29, -2.29]
+      },
+      "light": {
+        "color": [0.76, 0.78, 1],
+        "intensity": 6.21,
+        "range": 6.96
+      }
+    },
+    "lamp_288": {
+      "transform": {
+        "position": [-20.58, 3.88, 7.96]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.24, 0.4, 1],
+        "intensity": 5,
+        "range": 3.3,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_289": {
+      "transform": {
+        "position": [-4.16, 2.66, -10.16]
+      },
+      "light": {
+        "color": [1, 0.71, 0.82],
+        "intensity": 2.63,
+        "range": 5.73
+      }
+    },
+    "lamp_290": {
+      "transform": {
+        "position": [-0.53, 2.49, -1.32]
+      },
+      "light": {
+        "color": [0.72, 0.33, 1],
+        "intensity": 6.36,
+        "range": 4.72
+      }
+    },
+    "lamp_291": {
+      "transform": {
+        "position": [-21.16, 3.18, 12.15]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.54, 1, 0.52],
+        "intensity": 7.77,
+        "range": 6.21,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_292": {
+      "transform": {
+        "position": [7.26, 2.45, -1.27]
+      },
+      "light": {
+        "color": [0.27, 1, 0.32],
+        "intensity": 7.64,
+        "range": 3.28
+      }
+    },
+    "lamp_293": {
+      "transform": {
+        "position": [-14.57, 3.49, -4.11]
+      },
+      "light": {
+        "color": [0.28, 0.79, 1],
+        "intensity": 5.78,
+        "range": 6.55
+      }
+    },
+    "lamp_294": {
+      "transform": {
+        "position": [22.82, 2.73, 6.61]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.94, 1, 0.32],
+        "intensity": 5.46,
+        "range": 3.9,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_295": {
+      "transform": {
+        "position": [-12.45, 2.84, 17.71]
+      },
+      "light": {
+        "color": [1, 0.6, 0.64],
+        "intensity": 5.26,
+        "range": 5.19
+      }
+    },
+    "lamp_296": {
+      "transform": {
+        "position": [-7.61, 3.18, -4.72]
+      },
+      "light": {
+        "color": [0.71, 0.64, 1],
+        "intensity": 6.1,
+        "range": 5.46
+      }
+    },
+    "lamp_297": {
+      "transform": {
+        "position": [-19.04, 2.32, -14.23]
+      },
+      "light": {
+        "shape": "spot",
+        "color": [0.87, 0.57, 1],
+        "intensity": 6.94,
+        "range": 4.19,
+        "angle_deg": 80,
+        "inner_angle_deg": 50
+      }
+    },
+    "lamp_298": {
+      "transform": {
+        "position": [22.15, 3.63, -9.72]
+      },
+      "light": {
+        "color": [1, 0.2, 0.8],
+        "intensity": 4.5,
+        "range": 3.96
+      }
+    },
+    "lamp_299": {
+      "transform": {
+        "position": [-5.95, 1.8, -13.51]
+      },
+      "light": {
+        "color": [0.58, 1, 0.5],
+        "intensity": 2.79,
+        "range": 3.84
+      }
+    },
+    "start_1": {
+      "transform": {
+        "position": [-12, 0.1, 14]
+      },
+      "player_start": {
+        "prefab": "prefabs/player.json"
+      }
+    },
+    "start_2": {
+      "transform": {
+        "position": [-4, 0.1, 14]
+      },
+      "player_start": {
+        "slot": 1,
+        "prefab": "prefabs/player.json"
+      }
+    },
+    "start_3": {
+      "transform": {
+        "position": [4, 0.1, 14]
+      },
+      "player_start": {
+        "slot": 2,
+        "prefab": "prefabs/player.json"
+      }
+    },
+    "start_4": {
+      "transform": {
+        "position": [12, 0.1, 14]
+      },
+      "player_start": {
+        "slot": 3,
+        "prefab": "prefabs/player.json"
+      }
+    }
+  }
+}

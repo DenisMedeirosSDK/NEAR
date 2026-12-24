@@ -1,15 +1,15 @@
 find_package(Stb REQUIRED)
-find_package(fastgltf CONFIG REQUIRED)
 
 near_module(assets
     SOURCES
-        gltf.cpp
+        cooked.cpp
+        material.cpp
         mesh.cpp
         picture.cpp
+        quality.cpp
         stb.cpp
     PUBLIC
         near::core
-    PRIVATE
-        fastgltf::fastgltf
+        near::data
 )
 target_include_directories(near_assets SYSTEM PRIVATE ${Stb_INCLUDE_DIR})

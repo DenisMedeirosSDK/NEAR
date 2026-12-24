@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import build
 from .common import IS_WINDOWS, NEAR_DIR, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
-from .sim import ASSETS, app_exe
+from .sim import ASSETS, app_exe, cook_assets
 
 # docs/OTIMIZACOES.md, section 2.
 WORSE = 0.10
@@ -17,6 +17,7 @@ WORSE = 0.10
 # build: p50 moved up to 2.5% and p99 up to 8%, always less than this in the short times.
 FLOOR = {"p50": 0.01, "p99": 0.05}
 # Per frame at 60 FPS, in milliseconds.
+MEMORY_MIB = 4608  # docs/OTIMIZACOES.md, section 2
 BUDGET = {"tick": 4.0, "extract": 0.5, "record": 3.0, "cpu": 9.0, "gpu frame": 14.7}
 
 
@@ -29,6 +30,11 @@ class Bench:
 BENCHES = {
     # 392 boxes and balls, and four players who walk into them.
     "many_bodies": Bench("many_bodies", ("--bots", "4", "--warmup", "60")),
+    # 400 models of 16 thousand triangles, from near to far.
+    "many_meshes": Bench("many_meshes", ("--warmup", "10")),
+    # 300 lamps that reach from 3 to 7 meters, seen by one player and by four.
+    "many_lights": Bench("many_lights", ("--warmup", "10")),
+    "many_lights_4": Bench("many_lights", ("--bots", "4", "--players", "4", "--warmup", "10")),
     # A match of four on a divided screen, from the end of the countdown.
     "split_4": Bench("arena", ("--bots", "4", "--players", "4", "--warmup", "240")),
 }
@@ -96,6 +102,9 @@ def bench(args) -> Result:
     if not built.ok:
         return built
     log = new_log("bench")
+    problems, _ = cook_assets(args.preset, env, log)
+    if problems:
+        return Result(False, "the assets could not be cooked", problems, log=log)
     runs: dict[str, list[dict]] = {name: [] for name in names}
     # One round of all, and then another, so that a busy moment of the machine does not fall on one of them.
     for _ in range(args.runs):
@@ -116,11 +125,17 @@ def bench(args) -> Result:
     details, worse, new = [], 0, []
     measured = {}
     for name in names:
-        now = {"preset": args.preset, "hash": runs[name][0]["hash"], "ms": best(runs[name])}
+        now = {"preset": args.preset, "hash": runs[name][0]["hash"],
+               "memory_mib": runs[name][0]["memory_mib"],
+               "triangles": runs[name][0]["triangles"], "ms": best(runs[name])}
         measured[name] = now
         before = kept.get(name)
         details.append(f"{name}:")
         details += table(now["ms"], before["ms"] if before else None)
+        was = f", {before['memory_mib']} before" if before and "memory_mib" in before else ""
+        details.append(f"  video memory: {now['memory_mib']} MiB of {MEMORY_MIB}{was}")
+        was = f", {before['triangles']} before" if before and "triangles" in before else ""
+        details.append(f"  triangles: {now['triangles']} in the last frame{was}")
         if before is None:
             new.append(name)
             continue

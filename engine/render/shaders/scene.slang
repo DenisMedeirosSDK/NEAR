@@ -1,25 +1,24 @@
-// Opaque meshes with one directional light. Everything is read by address or by index: no per-draw bindings.
+// Opaque meshes lit by the sun, the sky and lamps. Everything is read by address or by index: no per-draw bindings.
 // The structures mirror the ones in engine/render/scene.cpp.
 
-struct SceneVertex
-{
-    float4 position_u;
-    float4 normal_v;
-};
-
-struct SceneInstance
-{
-    float4x4 to_world;
-    float4 tint;
-    uint material;
-    uint3 unused;
-};
+#include "brdf.slang"
+#include "lights.slang"
+#include "mesh.slang"
+#include "sun.slang"
 
 struct SceneMaterial
 {
     float4 base_color;
-    uint base_texture;
-    uint3 unused;
+    float3 emission;
+    float metallic;
+    float roughness;
+    // Indices in textures; 0 is none.
+    uint color_texture;
+    uint surface_texture;
+    uint normal_texture;
+    uint emission_texture;
+    float tiles_per_meter; // 0 to lay the textures as the mesh says
+    uint2 unused;
 };
 
 struct SceneView
@@ -27,14 +26,17 @@ struct SceneView
     float4x4 world_to_clip;
     float4 to_sun;
     float4 sun_color;
-    float4 ambient;
+    float4 ambient; // from straight above; half of it from below
+    float4 eye;
+    LightList lamps;
+    SunShadow sun_shadow;
 };
 
 struct Constants
 {
     SceneView* view;
-    SceneVertex* vertices;
-    SceneInstance* instances;
+    MeshVertex* vertices;
+    MeshInstance* instances;
     uint* visible; // instances that this view draws, grouped by mesh
     SceneMaterial* materials;
 };
@@ -42,10 +44,14 @@ struct Constants
 [[vk::push_constant]] ConstantBuffer<Constants> constants;
 [[vk::binding(0, 0)]] Texture2D textures[];
 [[vk::binding(1, 0)]] SamplerState texture_sampler;
+[[vk::binding(3, 0)]] SamplerComparisonState shadow_sampler;
 
 struct Varyings
 {
-    float4 position : SV_Position;
+    // It runs twice, for the depth and for the color, and both must give the same to the last bit. Slang ignores
+    // `precise`, without a warning.
+    [[vk::invariant]] float4 position : SV_Position;
+    float3 world;
     float3 normal;
     float2 uv;
     float4 tint;
@@ -55,34 +61,122 @@ struct Varyings
 [shader("vertex")]
 Varyings vertex_main(uint vertex_index : SV_VulkanVertexID, uint instance_index : SV_VulkanInstanceID)
 {
-    SceneVertex vertex = constants.vertices[vertex_index];
-    SceneInstance instance = constants.instances[constants.visible[instance_index]];
-    float3x3 basis = float3x3(instance.to_world);
-    // The cofactors turn normals right under any scale, also a different one per axis.
-    float3 x = float3(basis[0][0], basis[1][0], basis[2][0]);
-    float3 y = float3(basis[0][1], basis[1][1], basis[2][1]);
-    float3 z = float3(basis[0][2], basis[1][2], basis[2][2]);
-    float3 n = vertex.normal_v.xyz;
+    MeshVertex vertex = constants.vertices[vertex_index];
+    MeshInstance instance = constants.instances[constants.visible[instance_index]];
 
     Varyings result;
-    float4 world = mul(instance.to_world, float4(vertex.position_u.xyz, 1.0));
-    result.position = mul(constants.view.world_to_clip, world);
-    result.normal = cross(y, z) * n.x + cross(z, x) * n.y + cross(x, y) * n.z;
-    result.uv = float2(vertex.position_u.w, vertex.normal_v.w);
+    result.world = world_position(vertex, instance);
+    result.position = mul(constants.view.world_to_clip, float4(result.world, 1.0));
+    result.normal = world_normal(vertex, instance);
+    float tiles_per_meter = constants.materials[instance.material].tiles_per_meter;
+    result.uv = tiles_per_meter > 0.0 ? meters_on_face(vertex, instance) * tiles_per_meter
+                                      : texture_position(vertex, instance);
     result.tint = instance.tint;
     result.material = instance.material;
     return result;
+}
+
+// Bends the normal by a texture that has green up. The directions in which the texture grows come from the pixels
+// around (Mikkelsen, 2010), so meshes do not carry them.
+float3 bend(float3 normal, float3 world, float2 uv, float2 texel)
+{
+    float3 world_x = ddx(world);
+    float3 world_y = ddy(world);
+    float2 uv_x = ddx(uv);
+    float2 uv_y = ddy(uv);
+    float3 across_y = cross(world_y, normal);
+    float3 across_x = cross(normal, world_x);
+    float flip = dot(world_x, across_y) < 0.0 ? -1.0 : 1.0; // the screen may run either way
+    float3 right = (across_y * uv_x.x + across_x * uv_y.x) * flip;
+    float3 down = (across_y * uv_x.y + across_x * uv_y.y) * flip;
+    float largest = max(dot(right, right), dot(down, down));
+    if (largest <= 0.0)
+    {
+        return normal; // no texture coordinates
+    }
+    float2 slope = texel * 2.0 - 1.0;
+    float z = sqrt(saturate(1.0 - dot(slope, slope)));
+    return normalize((right * slope.x - down * slope.y) * rsqrt(largest) + normal * z);
+}
+
+float3 sky(float3 direction)
+{
+    return constants.view.ambient.rgb * (0.75 + 0.25 * direction.y);
+}
+
+float4 sample(uint index, float2 uv)
+{
+    return textures[NonUniformResourceIndex(index)].Sample(texture_sampler, uv);
 }
 
 [shader("fragment")]
 float4 fragment_main(Varyings varyings) : SV_Target
 {
     SceneMaterial material = constants.materials[varyings.material];
-    float4 texel = textures[NonUniformResourceIndex(material.base_texture)].Sample(texture_sampler, varyings.uv);
-    float3 albedo = texel.rgb * material.base_color.rgb * varyings.tint.rgb;
+    float3 color = material.base_color.rgb * varyings.tint.rgb;
+    float occlusion = 1.0;
+    float roughness = material.roughness;
+    float metallic = material.metallic;
+    float3 emission = material.emission * varyings.tint.rgb;
     float3 normal = normalize(varyings.normal);
-    float sun = max(0.0, dot(normal, constants.view.to_sun.xyz));
-    float sky = 0.5 + 0.5 * normal.y; // less light from below
-    float3 light = constants.view.sun_color.rgb * sun / 3.14159265 + constants.view.ambient.rgb * lerp(0.5, 1.0, sky);
-    return float4(albedo * light, 1.0);
+    // Every pixel of a triangle has the same material, so sampling inside the branches is well defined.
+    if (material.color_texture != 0)
+    {
+        color *= sample(material.color_texture, varyings.uv).rgb;
+    }
+    if (material.surface_texture != 0)
+    {
+        float3 texel = sample(material.surface_texture, varyings.uv).rgb;
+        occlusion = texel.r;
+        roughness *= texel.g;
+        metallic *= texel.b;
+    }
+    if (material.normal_texture != 0)
+    {
+        normal = bend(normal, varyings.world, varyings.uv, sample(material.normal_texture, varyings.uv).rg);
+    }
+    if (material.emission_texture != 0)
+    {
+        emission *= sample(material.emission_texture, varyings.uv).rgb;
+    }
+
+    Surface surface = make_surface(color, metallic, roughness);
+    float3 to_eye = normalize(constants.view.eye.xyz - varyings.world);
+    float3 light = float3(0.0);
+    float3 to_sun = constants.view.to_sun.xyz;
+    float facing_sun = dot(normalize(varyings.normal), to_sun);
+    if (facing_sun > 0.0 && dot(normal, to_sun) > 0.0)
+    {
+        SunShadow sun = constants.view.sun_shadow;
+        light = reflected(surface, normal, to_eye, to_sun) * constants.view.sun_color.rgb;
+        light *= sunlit(sun, textures[sun.atlas], shadow_sampler, varyings.world, normalize(varyings.normal), facing_sun);
+    }
+
+    LightList lamps = constants.view.lamps;
+#ifdef NEAR_EVERY_LIGHT // tests/render/every_light.slang: the slow way, to compare
+    for (uint i = 0; i < lamps.count; ++i)
+    {
+        SceneLight lamp = lamps.lights[i];
+#else
+    uint2 range = lights_near(lamps, varyings.position);
+    for (uint i = 0; i < range.y; ++i)
+    {
+        SceneLight lamp = lamps.lights[lamps.indices[range.x + i]];
+#endif
+        float3 to_lamp;
+        float3 arrives = arriving(lamp, varyings.world, to_lamp);
+        // Most lamps of a cluster do not reach every pixel of it, and asking for the shadow costs the most.
+        if (any(arrives > 0.0) && dot(normal, to_lamp) > 0.0)
+        {
+            arrives *= lit(lamps, textures[lamps.atlas], shadow_sampler, lamp, varyings.world,
+                           varyings.world - lamp.position, normalize(varyings.normal));
+            light += reflected(surface, normal, to_eye, to_lamp) * arrives;
+        }
+    }
+
+    // The sky: a rough surface mirrors a wide part of it, which is close to what comes from above the surface.
+    float3 share = mirrored_share(surface, saturate(dot(normal, to_eye)));
+    float3 mirrored = sky(normalize(lerp(reflect(-to_eye, normal), normal, surface.roughness * surface.roughness)));
+    light += (share * mirrored + (1.0 - share) * surface.diffuse * sky(normal)) * occlusion;
+    return float4(light + emission, 1.0);
 }

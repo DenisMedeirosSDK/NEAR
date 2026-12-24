@@ -8,6 +8,7 @@
 #include "render/scene.h"
 
 #include <memory>
+#include <span>
 #include <vector>
 
 struct ImGuiContext;
@@ -16,12 +17,14 @@ namespace nr::render {
 
 class DebugUi {
 public:
-    static Result<std::unique_ptr<DebugUi>> create(rhi::Device& device, Scene& scene, VkFormat color,
-                                                   VkFormat depth);
+    static Result<std::unique_ptr<DebugUi>> create(rhi::Device& device, Scene& scene, VkFormat color);
 
     DebugUi(const DebugUi&) = delete;
     DebugUi& operator=(const DebugUi&) = delete;
     ~DebugUi();
+
+    // Its own when created, and another one when it is reloaded. On failure the old one stays.
+    Result<void> set_shader(std::span<const uint32_t> code);
 
     void begin(const platform::Mouse& mouse, platform::Extent size, float seconds);
 
@@ -46,6 +49,7 @@ private:
     rhi::Device& device_;
     FrameMemory memory_;
     ImGuiContext* context_ = nullptr;
+    VkFormat color_ = VK_FORMAT_UNDEFINED;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
     bool open_ = false;
     std::vector<Draw> draws_;
