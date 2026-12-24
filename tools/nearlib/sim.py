@@ -55,6 +55,7 @@ def shot(args) -> Result:
                   "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
                   *(["--camera", args.camera] if args.camera else []),
                   *(["--players", str(args.players)] if args.players else []),
+                  *(["--bots"] if args.bots else []),
                   *(["--physics"] if args.physics else [])],
                  env=env, log=log, timeout=args.timeout, cwd=ROOT)
     if result.timed_out:

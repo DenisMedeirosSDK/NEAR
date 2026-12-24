@@ -1,0 +1,17 @@
+#pragma once
+
+// What each player reads over its part of the screen: points, time and what is going on in the match.
+
+#include "platform/platform.h"
+#include "render/frame.h"
+#include "sim/world.h"
+
+#include <span>
+
+namespace game {
+
+// Between Renderer::begin_ui and Renderer::draw or capture. `views` are the players' as they are drawn, or
+// empty when nobody plays yet. Draws nothing when the scene has no match.
+void draw_hud(const nr::World& world, std::span<const nr::render::View> views, nr::platform::Extent size);
+
+} // namespace game

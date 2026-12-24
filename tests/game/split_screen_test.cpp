@@ -3,6 +3,7 @@
 #include "core/jobs.h"
 #include "game/present/camera.h"
 #include "game/present/extract.h"
+#include "game/present/hud.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
@@ -109,6 +110,44 @@ TEST_CASE("image: the screen of 1, 2, 3 and 4 players") {
         }
         check_reference(std::format("players_{}", count), picture, renderer->gpu());
     }
+}
+
+TEST_CASE("image: points, time and messages over each player's view") {
+    std::optional<render::Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    World world(game::make_schema());
+    REQUIRE(load_scene_text(world, R"({"version": 1, "entities": {
+        "crown": {"transform": {}, "crown": {"holder": "b"}},
+        "match": {"match": {"state": "playing", "ticks": 3000}},
+        "a": {"transform": {}, "player_controlled": {"slot": 0, "respawn_wait": 70}, "score": {"points": 7},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.3, 0.55, 0.9]}},
+        "b": {"transform": {}, "player_controlled": {"slot": 1}, "score": {"points": 42},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.9, 0.55, 0.3]}}}})",
+                            "hud.json"));
+    constexpr platform::Extent kSize{.width = 480, .height = 270};
+    const std::vector<render::Rect> rects = render::split_screen(2);
+    render::Frame frame;
+    frame.views = {{.camera = {}, .rect = rects[0], .slot = 0}, {.camera = {}, .rect = rects[1], .slot = 1}};
+    const auto draw = [&] {
+        renderer->begin_ui({}, kSize, kTickSeconds);
+        game::draw_hud(world, frame.views, kSize);
+        return must(renderer->capture(frame, kSize));
+    };
+    check_reference("hud_playing", draw(), renderer->gpu());
+
+    auto& match = world.registry.get<game::Match>(world.find("match"));
+    match.state = game::MatchState::Finished;
+    match.ticks = 600;
+    match.winner = world.find("b");
+    check_reference("hud_finished", draw(), renderer->gpu());
+
+    frame.views.resize(1); // nobody plays: the whole screen asks for a player
+    frame.views[0].rect = {};
+    renderer->begin_ui({}, kSize, kTickSeconds);
+    game::draw_hud(world, {}, kSize);
+    check_reference("hud_nobody", must(renderer->capture(frame, kSize)), renderer->gpu());
 }
 
 TEST_CASE("camera: the screen is divided only between who is in the scene") {

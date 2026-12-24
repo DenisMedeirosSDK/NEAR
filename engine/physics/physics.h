@@ -49,6 +49,11 @@ struct DebugLine {
 // Adds to `lines`. Bodies exist after the first step.
 void debug_lines(const World& world, std::vector<DebugLine>& lines);
 
+// Puts an entity somewhere else at once, with this velocity, whatever it was doing: its Transform, and its
+// body or character if it has one. Not in the middle of step().
+void place(World& world, Entity entity, const Vec3& position, const Quat& rotation,
+           const Vec3& velocity = Vec3(0.f));
+
 // How far a ball gets from `from` towards `to` before it touches a static body: 1 when nothing is in the way,
 // 0 when it already touches at the start.
 float free_path(const World& world, const Vec3& from, const Vec3& to, float radius);

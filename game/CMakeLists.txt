@@ -1,7 +1,10 @@
 # Game rules: what the simulation does. Knows nothing about screens or sound (docs/ARQUITETURA.md, section 2.2).
 add_library(near_game_sim STATIC
     sim/components.cpp
+    sim/bot.cpp
     sim/doors.cpp
+    sim/match.cpp
+    sim/players.cpp
     sim/schema.cpp
     sim/tick.cpp
 )
@@ -24,6 +27,7 @@ add_library(near_game_present STATIC
     present/camera.cpp
     present/debug.cpp
     present/extract.cpp
+    present/hud.cpp
 )
 add_library(near::game_present ALIAS near_game_present)
 target_include_directories(near_game_present PUBLIC "${PROJECT_SOURCE_DIR}")

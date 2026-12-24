@@ -77,6 +77,11 @@ TEST_CASE("players: each device takes a slot when a button is pressed") {
         players.update(devices, kFrame);
     }
     CHECK(players.commands()[0].command.move_y == 127); // the first one's stick
+
+    // Put somewhere else, a player looks where the start point does.
+    players.look(1, 1.f);
+    CHECK(nr::yaw_of(players.commands()[1].command) == doctest::Approx(1.f).epsilon(0.001));
+    CHECK(players.commands()[0].command.yaw == 0);
 }
 
 TEST_CASE("players: a press between two ticks counts once") {

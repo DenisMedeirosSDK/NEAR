@@ -904,6 +904,29 @@ void debug_lines(const World& world, std::vector<DebugLine>& lines) {
     }
 }
 
+void place(World& world, Entity entity, const Vec3& position, const Quat& rotation, const Vec3& velocity) {
+    auto& transform = world.registry.get<Transform>(entity);
+    transform.position = position;
+    transform.rotation = rotation;
+    if (auto* character = world.registry.try_get<Character>(entity)) {
+        character->velocity = velocity; // the next step sees that it moved
+        character->on_ground = false;
+    }
+    PhysicsWorld* physics = find_physics(world);
+    if (physics == nullptr) {
+        return;
+    }
+    const auto it = physics->bodies.find(entity);
+    if (it != physics->bodies.end()) { // otherwise it is created where the Transform is
+        JPH::BodyInterface& bodies = physics->system.GetBodyInterface();
+        bodies.SetPositionRotationAndVelocity(it->second.id, to_jolt(position), to_jolt(rotation),
+                                              to_jolt(velocity), JPH::Vec3::sZero());
+        if (it->second.body.motion == Motion::Dynamic) {
+            bodies.ActivateBody(it->second.id);
+        }
+    }
+}
+
 float free_path(const World& world, const Vec3& from, const Vec3& to, float radius) {
     const auto* context = world.registry.ctx().find<PhysicsContext>();
     if (context == nullptr || from == to) {

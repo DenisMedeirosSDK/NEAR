@@ -13,6 +13,9 @@
 #include "game/present/camera.h"
 #include "game/present/debug.h"
 #include "game/present/extract.h"
+#include "game/present/hud.h"
+#include "game/sim/events.h"
+#include "game/sim/match.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
@@ -41,7 +44,7 @@ namespace {
 constexpr int kUsageError = 2;
 
 struct Options {
-    std::string scene = "assets/scenes/sandbox.json";
+    std::string scene = "assets/scenes/arena.json";
     std::string assets = "assets";
     std::string video_driver;
     std::string cache;
@@ -56,7 +59,7 @@ struct Options {
 };
 
 constexpr std::string_view kUsage = R"(usage: near_game [options]
-  --scene FILE    scene to load (default assets/scenes/sandbox.json)
+  --scene FILE    scene to load (default assets/scenes/arena.json)
   --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
   --size WxH      window size (default 1280x720)
   --frames N      quit after N frames; for tests (default: when the window closes)
@@ -284,6 +287,9 @@ int run(const Options& options) {
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             NR_ZONE("tick");
             game::tick(world, players.commands());
+            for (const nr::Event<game::PlayerPlaced>& placed : nr::events<game::PlayerPlaced>(world)) {
+                players.look(placed.data.slot, placed.data.yaw);
+            }
             if (renderer && !report(extractor.capture(world))) {
                 return 1;
             }
@@ -301,6 +307,11 @@ int run(const Options& options) {
             looks.push_back({.slot = player.slot, .yaw = player.yaw, .pitch = player.pitch});
         }
         frame.views = game::player_views(world, extractor, looks, alpha);
+        if (panel.open || game::find_match(world) != nullptr) {
+            const nr::platform::Extent size = window->pixel_size();
+            renderer->begin_ui(events.mouse, size, static_cast<float>(frame_seconds));
+            game::draw_hud(world, frame.views, size);
+        }
         if (frame.views.empty()) {
             frame.views = scene_view;
         }
@@ -311,7 +322,6 @@ int run(const Options& options) {
         panel.frame_ms[panel.next] = static_cast<float>(frame_seconds * 1000.0);
         panel.next = (panel.next + 1) % panel.frame_ms.size();
         if (panel.open) {
-            renderer->begin_ui(events.mouse, window->pixel_size(), static_cast<float>(frame_seconds));
             game::draw_debug_panel(panel, world, *renderer);
         }
         if (!report(renderer->draw(frame))) {

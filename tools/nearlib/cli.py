@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ticks", type=int, default=600, help="60 per second (default 600)")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--dump", help="JSON with the final state (default .near/out/sim/<scene>.json)")
-    p.add_argument("--bots", type=int, default=0, help="scripted players in slots 0..K-1")
+    p.add_argument("--bots", type=int, default=0, help="players who play by themselves in slots 0..K-1")
     p.add_argument("--record", help="write a replay with the commands and hashes of every tick")
     p.add_argument("--dump-events", help="write every event of every tick as JSON lines")
     p.add_argument("--threads", type=int, help="worker threads besides the main one; the result is the same")
@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(run=sim.sim)
 
     p = commands.add_parser("run", parents=[common], help="open the game in a window")
-    p.add_argument("scene", nargs="?", default="sandbox", help="path, or name under assets/scenes/ (default sandbox)")
+    p.add_argument("scene", nargs="?", default="arena", help="path, or name under assets/scenes/ (default arena)")
     p.add_argument("--size", default="1280x720", help="window size, WIDTHxHEIGHT (default 1280x720)")
     p.add_argument("--frames", type=int, help="quit after N frames (default: when the window closes)")
     p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
@@ -75,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--camera", help="entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at; "
                                     "when it starts with a minus, write --camera=-1,2,3:0,0,0")
     p.add_argument("--players", type=int, help="the screen as K players see it, from slots 0..K-1")
+    p.add_argument("--bots", action="store_true", help="the players of --players play, and start the match")
     p.add_argument("--physics", action="store_true", help="also draw the colliders, as lines; needs --tick 1 or more")
     p.add_argument("--size", default="1280x720", help="picture size, WIDTHxHEIGHT (default 1280x720)")
     p.add_argument("--preset", default="dev", choices=presets)

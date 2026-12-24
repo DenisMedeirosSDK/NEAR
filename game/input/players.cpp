@@ -122,6 +122,14 @@ void LocalPlayers::try_join(uint32_t device, const Intent& intent, std::string_v
     nr::log::info("input", "player {} plays with {}", player->slot + 1, name);
 }
 
+void LocalPlayers::look(uint8_t slot, float yaw) {
+    const auto player = std::ranges::find(players_, slot, &LocalPlayer::slot);
+    if (player != players_.end()) {
+        player->yaw = yaw;
+        player->pitch = kStartPitch;
+    }
+}
+
 std::span<const nr::SlotCommand> LocalPlayers::commands() {
     commands_.clear();
     for (const LocalPlayer& player : players_) {

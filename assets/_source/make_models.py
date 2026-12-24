@@ -5,9 +5,11 @@
 axes.glb   Shows where a model points and how big it is: 1 m along +X in red, 2 m along +Y in green, 3 m along +Z
            in blue, from the origin, and a white block to -Z, where an entity faces.
 crate.glb  A wooden crate of 1 m, centered, with a texture that marks the upright side.
+crown.glb  A golden crown 0.6 m wide and 0.36 m high, centered.
 """
 
 import json
+import math
 import struct
 import zlib
 from pathlib import Path
@@ -118,6 +120,24 @@ def crate_pixel(x, y):
     return tuple(max(0, min(255, c + noise)) for c in color)
 
 
+def crown_nodes():
+    """A ring of eight plates; every one has a point, and every other point is taller."""
+    nodes, count, radius = [], 8, 0.27
+    for i in range(count):
+        turn = 2 * math.pi * i / count
+        x, z = radius * math.sin(turn), radius * math.cos(turn)
+        rotation = [0, math.sin(turn / 2), 0, math.cos(turn / 2)]
+        nodes.append({"name": f"plate_{i}", "mesh": 0, "translation": [x, -0.1, z], "rotation": rotation,
+                      "scale": [0.235, 0.16, 0.04]})
+        height = 0.2 if i % 2 == 0 else 0.1
+        nodes.append({"name": f"point_{i}", "mesh": 0, "translation": [x, -0.02 + height / 2, z],
+                      "rotation": rotation, "scale": [0.09, height, 0.04]})
+        if i % 2 == 0:
+            nodes.append({"name": f"gem_{i}", "mesh": 1, "translation": [x * 1.08, -0.1, z * 1.08],
+                          "rotation": rotation, "scale": [0.07, 0.07, 0.03]})
+    return nodes
+
+
 def main():
     arm = 0.1
     write_glb(MODELS / "axes.glb", box(),
@@ -130,6 +150,8 @@ def main():
     write_glb(MODELS / "crate.glb", box(),
               [{"name": "wood", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0}}],
               [{"name": "crate", "mesh": 0}], png(128, 128, crate_pixel))
+    write_glb(MODELS / "crown.glb", box(), [colored("gold", (0.95, 0.6, 0.08)), colored("gem", (0.7, 0.03, 0.08))],
+              crown_nodes())
 
 
 if __name__ == "__main__":

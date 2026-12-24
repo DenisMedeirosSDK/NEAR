@@ -262,6 +262,14 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 
 **Por que não lockstep ou rollback:** exigem determinismo perfeito e, no rollback, ressimular toda a física várias vezes por frame. Na rede local a latência é baixa e o host autoritativo resolve com menos risco. O determinismo e os snapshots deixam a porta aberta se o jogo for, por exemplo, de luta.
 
+### 6.4 Partida
+
+As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `game/sim/match.h`. A cena que tem um componente `match` tem partida; sem ele, os jogadores só andam. Os valores (pontos, tempos, alcance do empurrão) são campos dos componentes `match`, `crown` e `player_controlled`, e a cena ou o prefab os muda.
+
+A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
+
+O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o RmlUi chegar na fase 5.
+
 ---
 
 ## 7. Física

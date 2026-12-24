@@ -42,6 +42,9 @@ public:
     // Once per tick, ordered by slot. A button pressed and released between two ticks still counts, once.
     std::span<const nr::SlotCommand> commands();
 
+    // Turns the camera of a slot, such as when its player was put somewhere else.
+    void look(uint8_t slot, float yaw);
+
     // Ordered by slot.
     std::span<const LocalPlayer> players() const { return players_; }
 

@@ -11,6 +11,7 @@
 #include "core/time.h"
 #include "data/json.h"
 #include "game/input/controls.h"
+#include "game/sim/bot.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
@@ -58,7 +59,8 @@ constexpr std::string_view kUsage =
   --seed S        seed of the World's RNG (default 1, or the replay's)
   --threads N     worker threads besides the main one (default: 7, or fewer on a small CPU); the result is the same
   --dump FILE     write the final state as JSON
-  --bots K        scripted players in slots 0..K-1 (not with --replay)
+  --bots K        players who play by themselves in slots 0..K-1; slot 0 starts the match (not
+                  with --replay)
   --record FILE   write a replay: commands and state hashes of every tick
   --replay FILE   play the commands of a replay, on its scene and seed
   --verify        with --replay, compare every tick's hash and stop at the first difference
@@ -208,7 +210,7 @@ int run(const Options& options) {
         }
         for (uint64_t bot = 0; bot < options.bots; ++bot) {
             const auto slot = static_cast<uint8_t>(bot);
-            commands.push_back({slot, nr::scripted_command(slot, world.tick + 1)});
+            commands.push_back({slot, game::bot_command(world, slot, slot == 0)});
         }
         game::tick(world, commands);
         if (!options.dump_events.empty()) {

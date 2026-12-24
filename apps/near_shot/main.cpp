@@ -9,7 +9,10 @@
 #include "game/present/camera.h"
 #include "game/present/debug.h"
 #include "game/present/extract.h"
+#include "game/present/hud.h"
+#include "game/sim/bot.h"
 #include "game/sim/components.h"
+#include "game/sim/events.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
@@ -25,6 +28,7 @@
 #include <filesystem>
 #include <optional>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -42,6 +46,7 @@ struct Options {
     std::string cache;
     std::string camera;
     uint32_t players = 0;
+    bool bots = false;
     bool physics = false;
     uint64_t tick = 0;
     nr::platform::Extent size{.width = 1280, .height = 720};
@@ -55,6 +60,7 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
                   scene's first viewpoint)
   --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera;
                   they do nothing, and appear at tick 1
+  --bots          the players of --players play, and start the match
   --physics       also the colliders, as lines: green awake, dark blue asleep, grey-blue static, violet kinematic,
                   orange sensors; darker where something hides them
   --size WxH      picture size (default 1280x720)
@@ -78,8 +84,9 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); i += 2) {
         const std::string_view arg = args[i];
-        if (arg == "--physics") {
-            options.physics = true;
+        if (arg == "--physics" || arg == "--bots") {
+            (arg == "--bots" ? options.bots : options.physics) = true;
+            --i; // it has no value
             continue;
         }
         if (i + 1 >= args.size()) {
@@ -121,6 +128,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         std::println(stderr, "error: give either --camera or --players");
         return std::nullopt;
     }
+    if (options.bots && options.players == 0) {
+        std::println(stderr, "error: --bots needs --players");
+        return std::nullopt;
+    }
     if (options.scene.empty() || options.output.empty()) {
         std::println(stderr, "error: --scene and --output are required\n{}", kUsage);
         return std::nullopt;
@@ -156,15 +167,15 @@ std::optional<nr::render::Camera> parse_camera(std::string_view text) {
 }
 
 nr::Result<std::vector<nr::render::View>> choose_views(const Options& options, const nr::World& world,
-                                                       const game::Extractor& extractor) {
+                                                       const game::Extractor& extractor,
+                                                       std::span<const nr::SlotCommand> commands) {
     std::vector<nr::render::View> views;
     if (options.players > 0) {
         std::vector<game::PlayerLook> looks;
         looks.reserve(options.players);
-        for (uint32_t i = 0; i < options.players; ++i) {
-            const auto slot = static_cast<uint8_t>(i);
+        for (const nr::SlotCommand& command : commands) {
             looks.push_back(
-                {.slot = slot, .yaw = nr::yaw_of(world.players.current[slot]), .pitch = game::kStartPitch});
+                {.slot = command.slot, .yaw = nr::yaw_of(command.command), .pitch = game::kStartPitch});
         }
         views = game::player_views(world, extractor, looks, 1.f);
         if (views.size() < options.players) {
@@ -202,13 +213,21 @@ int run(const Options& options) {
     if (!report(nr::load_scene_text(world, *scene, options.scene))) {
         return 1;
     }
-    std::vector<nr::SlotCommand> commands; // of players who do nothing
+    std::vector<nr::SlotCommand> commands; // of players who only look ahead
     commands.reserve(options.players);
     for (uint32_t i = 0; i < options.players; ++i) {
         commands.push_back({static_cast<uint8_t>(i), {}});
     }
     for (uint64_t i = 0; i < options.tick; ++i) {
+        for (nr::SlotCommand& command : commands) {
+            if (options.bots) {
+                command.command = game::bot_command(world, command.slot, command.slot == 0);
+            }
+        }
         game::tick(world, commands);
+        for (const nr::Event<game::PlayerPlaced>& placed : nr::events<game::PlayerPlaced>(world)) {
+            commands[placed.data.slot].command = nr::quantize({.yaw = placed.data.yaw});
+        }
     }
 
     nr::Result<nr::render::Renderer> renderer = nr::render::Renderer::create(
@@ -225,7 +244,7 @@ int run(const Options& options) {
     if (!report(extractor.capture(world))) {
         return 1;
     }
-    nr::Result<std::vector<nr::render::View>> views = choose_views(options, world, extractor);
+    nr::Result<std::vector<nr::render::View>> views = choose_views(options, world, extractor, commands);
     if (!report(views)) {
         return 1;
     }
@@ -240,6 +259,10 @@ int run(const Options& options) {
                                          : "");
             return 1;
         }
+    }
+    if (options.players > 0) {
+        renderer->begin_ui({}, options.size, nr::kTickSeconds);
+        game::draw_hud(world, frame.views, options.size);
     }
     const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, options.size);
     if (!report(picture) || !report(nr::assets::write_png(nr::path_from_utf8(options.output), *picture))) {

@@ -37,12 +37,12 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 
 - Plataforma de 30 × 30 m, com rampas e degraus. O perigo é cair da borda.
 - Porta que abre e fecha por um botão no chão: é o objeto com estados da etapa 3.5.
-- Caixas que se empurram.
+- Caixas que se empurram. As que caem voltam ao lugar.
 
 ## 4. Uma partida
 
 1. **Entrada:** cada jogador aperta um botão para entrar.
-2. **Início:** contagem de 3 segundos, com todos nos pontos de partida.
+2. **Início:** com dois ou mais, qualquer um aperta Start (Enter no teclado). Contagem de 3 segundos, com todos nos pontos de partida.
 3. **Jogo:** as regras da seção 1.
 4. **Fim:** mostra o vencedor e o placar.
 5. **Reinício:** qualquer jogador aperta um botão, e a partida recomeça.
