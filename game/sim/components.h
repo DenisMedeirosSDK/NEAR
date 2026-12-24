@@ -52,6 +52,29 @@ struct PlayerStart {
 NR_REFLECT(PlayerStart, slot, prefab, color)
 nr::Result<void> nr_validate(const PlayerStart& start);
 
+// Slides between its place and `open_offset` from there, when a FloorButton uses it. Needs a kinematic body,
+// which pushes what is in the way.
+enum class DoorState : uint8_t { Closed, Opening, Open, Closing };
+NR_ENUM(DoorState, Closed, Opening, Open, Closing)
+
+struct Door {
+    nr::Vec3 open_offset{0.f, -2.f, 0.f};
+    int32_t travel_ticks = 45;
+    // Changes all the time.
+    DoorState state = DoorState::Closed;
+    int32_t ticks = 0;             // since the state began
+    nr::Vec3 closed_position{0.f}; // where it was when it began to open
+};
+NR_REFLECT(Door, open_offset, travel_ticks, state, ticks, closed_position)
+nr::Result<void> nr_validate(const Door& door);
+
+// Uses its door each time something steps on it while it is free. Needs a body in layer sensor.
+struct FloorButton {
+    nr::Entity door = nr::kNoEntity;
+    int32_t touching = 0; // bodies on it now
+};
+NR_REFLECT(FloorButton, door, touching)
+
 // Players start looking a little down, to see the ground ahead; radians.
 inline constexpr float kStartPitch = -0.2f;
 

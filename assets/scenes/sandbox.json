@@ -34,6 +34,21 @@
         "position": [2, 6, -4]
       }
     },
+    "door": {
+      "prefab": "prefabs/door.json",
+      "transform": {
+        "position": [5, 1.5, -6]
+      }
+    },
+    "door_button": {
+      "prefab": "prefabs/button.json",
+      "transform": {
+        "position": [5, 0.55, -1]
+      },
+      "floor_button": {
+        "door": "door"
+      }
+    },
     "floor": {
       "transform": {},
       "rigid_body": {

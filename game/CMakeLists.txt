@@ -1,6 +1,7 @@
 # Game rules: what the simulation does. Knows nothing about screens or sound (docs/ARQUITETURA.md, section 2.2).
 add_library(near_game_sim STATIC
     sim/components.cpp
+    sim/doors.cpp
     sim/schema.cpp
     sim/tick.cpp
 )

@@ -18,6 +18,7 @@ add_executable(near_tests
     data/json_test.cpp
     data/serialize_test.cpp
     game/character_test.cpp
+    game/door_test.cpp
     game/extract_test.cpp
     game/players_test.cpp
     game/split_screen_test.cpp
@@ -30,6 +31,7 @@ add_executable(near_tests
     rhi/device_test.cpp
     rhi/frames_test.cpp
     sim/events_test.cpp
+    sim/fsm_test.cpp
     sim/replay_test.cpp
     sim/scene_test.cpp
     sim/snapshot_test.cpp

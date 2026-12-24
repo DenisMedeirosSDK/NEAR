@@ -168,6 +168,8 @@ constexpr Transition<DoorState, DoorTrigger> kDoorTable[] = {
 };
 ```
 
+A tabela é lida por `advance(kDoorTable, door.state, DoorTrigger::Use)`, de `engine/sim/fsm.h`: muda o estado e devolve `true`, ou ignora o gatilho que a tabela não prevê. O exemplo completo é `game/sim/doors.cpp`.
+
 Por ser dado puro, ela entra em snapshot, replay, rede e dump sem código extra. Hierarquia, quando necessária, é um estado pai na tabela. Servem-se disso gameplay, fluxo do app (menu, jogo, pausa) e animação.
 
 ### 4.6 Guiado por dados

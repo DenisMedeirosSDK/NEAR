@@ -1,6 +1,7 @@
 #pragma once
 
 #include "data/reflect.h"
+#include "game/sim/components.h"
 #include "sim/components.h"
 
 #include <cstdint>
@@ -25,5 +26,18 @@ struct PlayerAction {
     nr::Entity player = nr::kNoEntity;
 };
 NR_REFLECT(PlayerAction, slot, player)
+
+// Something stepped on a free button.
+struct ButtonPressed {
+    nr::Entity button = nr::kNoEntity;
+};
+NR_REFLECT(ButtonPressed, button)
+
+// A door went into another state.
+struct DoorChanged {
+    nr::Entity door = nr::kNoEntity;
+    DoorState state = DoorState::Closed;
+};
+NR_REFLECT(DoorChanged, door, state)
 
 } // namespace game

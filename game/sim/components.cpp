@@ -30,4 +30,11 @@ nr::Result<void> nr_validate(const PlayerStart& start) {
     return check_slot(start.slot);
 }
 
+nr::Result<void> nr_validate(const Door& door) {
+    if (door.travel_ticks < 1) {
+        return nr::fail("travel_ticks must be 1 or more, got {}", door.travel_ticks);
+    }
+    return {};
+}
+
 } // namespace game

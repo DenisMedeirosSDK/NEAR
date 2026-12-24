@@ -3,6 +3,7 @@
 #include "data/serialize.h"
 #include "game/sim/buttons.h"
 #include "game/sim/components.h"
+#include "game/sim/doors.h"
 #include "game/sim/events.h"
 #include "physics/physics.h"
 
@@ -128,6 +129,8 @@ void tick(nr::World& world, std::span<const nr::SlotCommand> commands) {
     run_spawners(world);
     move(world);
     nr::physics::step(world);
+    press_buttons(world);
+    update_doors(world);
     expire(world);
     count_actions(world);
     world.flush();
