@@ -2,9 +2,9 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 5. **Próxima etapa:** 5.1, detalhar a fase.
+**Fase atual:** 5. **Próxima etapa:** 5.2.
 
-Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 4 estão detalhadas. As fases 5 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
+Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 5 estão detalhadas. As fases 6 e 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
 ---
 
@@ -187,11 +187,47 @@ Resultado: a arena tem materiais, luzes e sombras, tudo editável em texto, dent
 
 ---
 
+### Fase 5: Sistemas
+
+Resultado: o Coroa tem som, menus, personagens animados e partículas, e vai do menu ao fim de jogo e de volta sem reiniciar o programa.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **5.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 5` |
+| [ ] | **5.2** Módulo `audio`: cozinha de `.wav`, mixer próprio com até 64 vozes e prioridade, e miniaudio como saída. Sem placa de som, o jogo segue mudo e avisa | O mixer é função pura: testes conferem amostras, volume, vozes cheias e fim do som, sem dispositivo; mixar não aloca | `feat(audio): adiciona o mixer` |
+| [ ] | **5.3** Sons do jogo: `assets/config/sounds.json` liga evento a som, e cada som toca uma vez, pelo ouvinte mais próximo. `near listen <cena>` grava em WAV o que se ouviria e lista em texto cada som, com tick, volume e lado | Com 4 jogadores, um som não toca 4 vezes; o mesmo replay dá o mesmo WAV; evento ou arquivo errado é acusado pelo `near check` | `feat(game): adiciona sons` |
+| [ ] | **5.4** Música por streaming e volumes (geral, efeitos, música) | A música repete sem emenda; a leitura do disco fica fora da thread de áudio e da principal | `feat(audio): adiciona música` |
+| [ ] | **5.5** Módulo `ui` com RmlUi, desenhado pelo `render`, com fonte de licença livre em `assets/` | Imagem de referência de um documento; `.rml` errado diz arquivo e linha; sem mudança de dado, o layout não é refeito | `feat(ui): adiciona RmlUi` |
+| [ ] | **5.6** Placar por jogador em `.rml` e `.rcss`, com hot reload. O ImGui fica só no painel do F1 | Imagens com 1, 2 e 4 jogadores; mudar o `.rcss` muda a tela com o jogo aberto | `feat(game): refaz o placar em RmlUi` |
+| [ ] | **5.7** Fluxo do programa em tabela de estados: menu, entrada dos jogadores, partida, pausa com slot dono, opções de volume, fim e volta ao menu, por teclado ou controle | Teste percorre o fluxo inteiro só com input; o controle que cai pausa em nome do seu slot; o replay de uma partida não muda | `feat(game): adiciona menus` |
+| [ ] | **5.8** Esqueleto e animação do glTF na cozinha, com amostragem dos clipes | A pose num instante é a do arquivo, em teste; arquivo com ossos demais dá erro claro | `feat(cook): importa animações` |
+| [ ] | **5.9** Skinning em compute, uma vez por quadro, para todas as views e sombras | Imagem igual à do mesmo cálculo na CPU; custo com 1 e 4 views | `feat(render): adiciona skinning` |
+| [ ] | **5.10** Mistura e estados de animação em `game/present`, e um personagem no lugar da cápsula: parado, andar, correr, pular, empurrar, cair e vencer | A simulação tem o mesmo hash com e sem animação; imagem de cada estado; as cores dos jogadores continuam legíveis | `feat(game): anima os personagens` |
+| [ ] | **5.11** Partículas e transparência: emissores em JSON, ligados a eventos; cena `fx_heavy` no `near bench` | Imagem de referência; dentro do 1,5 ms de GPU com 1 e 4 views, seguindo o `quality.json` | `feat(render): adiciona partículas` |
+| [ ] | **5.12** Módulo `nav` (Recast/Detour): malha de navegação feita dos colisores estáticos, e bots que contornam obstáculos | Caminho conhecido em teste; `near shot --nav` mostra a malha; o replay com bots continua determinístico | `feat(nav): adiciona navegação` |
+| [ ] | **5.13** Ajuste ao orçamento, só do que o `near bench` apontar | OTIMIZACOES, seção 2, com número antes e depois | `perf(...)`, um por otimização |
+| [ ] | **5.14** **[VOCÊ]** Jogar do menu ao fim, ouvir e julgar; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 5` |
+
+**Ordem:** o som vem primeiro porque não depende de nada e muda mais o jogo. Os menus precisam da UI, e as opções de volume, do som. A animação vem antes das partículas, para que os efeitos sejam ajustados sobre o personagem final.
+
+**Som e IA:** quem desenvolve pode não ouvir. O `near listen` faz pelo som o que o `near shot` faz pela imagem.
+
+**O que não muda:** áudio, UI, animação e partículas leem eventos e estado da simulação e nunca escrevem nela. Só a navegação fica do lado da simulação, porque decide para onde o bot vai.
+
+**Fica de fora:** eco e oclusão do som, cinemática inversa, tecido e chat. O Coroa não precisa deles agora.
+
+**Riscos:**
+- Os testes não podem depender de placa de som: os runners do CI não têm nenhuma.
+- O RmlUi traz FreeType, e o tempo de compilação do CI cresce na primeira execução.
+- A saída do Detour depende da ordem dos triângulos de entrada: os colisores entram em ordem de entidade.
+- Mudar os bots muda o hash final do `split_4`. As referências do `near bench` são regravadas na própria etapa.
+- Sons e personagem são gerados por script em `assets/_source/`, como os modelos atuais. Se não agradarem na 5.14, troca-se o arquivo sem mexer no código.
+
+---
+
 ## 4. Fases em linhas gerais
 
 Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
-
-**Fase 5, Sistemas:** áudio com vários ouvintes · RmlUi e HUD por slot · skinning em compute · mistura e estados de animação · partículas · navegação · menu, partida e fim de jogo completos.
 
 **Fase 6, Rede local:** `ITransport` com `Loopback`, atraso e perda · conexão com versão de protocolo e hash de dados · snapshots em delta · interpolação · predição do próprio personagem · ENet · descoberta de partidas · host dedicado · **[VOCÊ]** teste com dois PCs.
 
