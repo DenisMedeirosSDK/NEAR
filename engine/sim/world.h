@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <span>
@@ -170,6 +171,10 @@ const std::vector<Event<T>>& events(const World& world) {
 // All events of the current tick as JSON lines: {"tick":5,"seq":0,"type":"expired","data":{...}}, in emission
 // order. What --dump-events writes.
 std::string write_events(const World& world);
+
+// The whole state in a file, for the same build to continue from: --save-state and --load-state.
+Result<void> save_state(const World& world, const std::filesystem::path& path);
+Result<void> load_state(World& world, const std::filesystem::path& path);
 
 uint64_t hash_snapshot(const Snapshot& snapshot);
 uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section);

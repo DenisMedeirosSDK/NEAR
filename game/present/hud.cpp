@@ -185,4 +185,10 @@ void draw_hud(const nr::World& world, std::span<const nr::render::View> views, n
     }
 }
 
+void draw_notice(const std::string& line, nr::platform::Extent size) {
+    const Area area{.from = {0.f, 0.f},
+                    .size = {static_cast<float>(size.width), static_cast<float>(size.height)}};
+    write_centered(area, 0.96f, std::max(14.f, area.size.y * 0.03f), kGold, line);
+}
+
 } // namespace game

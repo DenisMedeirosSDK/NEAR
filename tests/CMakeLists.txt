@@ -22,6 +22,7 @@ add_executable(near_tests
     game/extract_test.cpp
     game/match_test.cpp
     game/players_test.cpp
+    game/report_test.cpp
     game/split_screen_test.cpp
     input/devices_test.cpp
     physics/physics_test.cpp

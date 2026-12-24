@@ -28,6 +28,7 @@ add_library(near_game_present STATIC
     present/debug.cpp
     present/extract.cpp
     present/hud.cpp
+    present/report.cpp
 )
 add_library(near::game_present ALIAS near_game_present)
 target_include_directories(near_game_present PUBLIC "${PROJECT_SOURCE_DIR}")

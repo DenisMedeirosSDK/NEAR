@@ -149,10 +149,10 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
 | `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena, prefab e modelo glTF carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
-| `run [cena] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--no-render]` | Abre o jogo (padrão: a cena `arena`), com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Teclado ou controle entra no jogo ao apertar um botão de ação; **Esc** solta o mouse, e um clique o prende de novo. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
-| `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe nos slots 0..K-1 jogadores que jogam sozinhos (`game/sim/bot.h`) e começam a partida; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
-| `shot <cena> [--tick N] [--camera C] [--players K] [--bots] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1, com jogadores parados, que aparecem a partir de `--tick 1`, com o placar por cima; com `--bots`, eles jogam; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). **Existe** |
-| `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
+| `run [cena] [--bots K] [--load-state S] [--report] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--no-render]` | Abre o jogo (padrão: a cena `arena`), com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Teclado ou controle entra no jogo ao apertar um botão de ação; **Esc** solta o mouse, e um clique o prende de novo. **F8** grava um relato (adiante). `--bots K` põe jogadores que jogam sozinhos nos últimos K dos 4 slots, para treinar sem companhia. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
+| `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F] [--load-state S] [--save-state S]` | Simula sem janela e escreve estado e eventos. `--bots K` põe nos slots 0..K-1 jogadores que jogam sozinhos (`game/sim/bot.h`) e começam a partida; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
+| `shot <cena> [--load-state S] [--tick N] [--camera C] [--players K] [--bots] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1, com jogadores parados, que aparecem a partir de `--tick 1`, com o placar por cima; com `--bots`, eles jogam; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). **Existe** |
+| `replay <arquivo ou relato> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
 | `mv A B` | Move asset e corrige referências |
@@ -173,7 +173,17 @@ editar → near build → near test → near sim (dump) → near shot (olhar o P
 
 ### Relato humano para a IA
 
-Durante o jogo, **F8** grava `.near/reports/<data>/` com screenshot, estado do mundo, log, informações do sistema e o replay dos últimos 30 segundos. O humano diz "olhe o último relato" e a IA reproduz o problema com `near replay`. Crashes geram a mesma pasta, com a pilha de chamadas. É a ponte entre quem joga e quem programa, sem precisar de MCP.
+Durante o jogo, **F8** grava `.near/reports/<data>/`. O humano diz "olhe o último relato" e a IA reproduz o problema. É a ponte entre quem joga e quem programa, sem precisar de MCP. Os comandos aceitam a pasta ou `last`, o mais recente. Um assert ou crash grava a mesma pasta, com a pilha de chamadas e sem o estado, que pode estar no meio de um tick.
+
+| Arquivo | Conteúdo | Uso |
+| --- | --- | --- |
+| `input.replay` | Todos os comandos desde o início, com hash a cada 10 ticks | `near replay <pasta> --verify` refaz a partida, inclusive o tick que quebrou |
+| `now.state` | O estado naquele momento | `near run --load-state <pasta>` continua dali; `near shot arena --load-state <pasta> --players 2` mostra |
+| `state.json` | O mesmo estado, em texto | Ler ou comparar com `near diff-state` |
+| `screenshot.png`, `log.jsonl` | A tela e as últimas 2.000 mensagens, com o tick | Olhar |
+| `info.json`, `crash.txt` | Commit, preset, GPU e jogadores; o que quebrou | Olhar |
+
+O replay parte da cena, então continua servindo depois que o código muda para corrigir o bug; aí os hashes divergem, como esperado, e `--verify` sai do caminho. Já `now.state` só carrega no mesmo build. Ele guarda todos os comandos, e não os últimos 30 segundos, porque eles ocupam poucos bytes; os hashes é que custam: 1 ms por tick em `many_bodies`, e por isso só saem a cada 10.
 
 ---
 
@@ -212,7 +222,7 @@ Nomeie todo objeto e passe do Vulkan com `VK_EXT_debug_utils` (`Device::set_name
 
 As validation layers vêm do vcpkg e não são registradas no sistema: o `rhi` aponta `VK_ADD_LAYER_PATH` para elas, liga a validação de sincronização e encerra o processo no primeiro erro de validação. As camadas implícitas que outros programas instalam (overlays do RivaTuner, Steam, OBS, Epic) ficam desligadas com `VK_LOADER_LAYERS_DISABLE=~implicit~`, para não desenharem sobre o `near shot` nem mudarem tempos; quem quiser uma delas define a variável antes. Testes de GPU se pulam quando não há Vulkan utilizável, a menos que `NEAR_REQUIRE_GPU=1` esteja definido.
 
-O log é gravado também em JSONL, com tick, módulo e nível.
+As últimas mensagens do log ficam na memória em JSONL, com tick, módulo e nível, e vão para os relatos.
 
 ---
 
@@ -247,7 +257,7 @@ Jobs:
 2. Linux: GCC `dev`, Clang `clang`, Clang `asan` (com UBSan) e Clang `tsan`.
 3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
 4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
-5. Em todos os jobs de teste: `near run` com o driver `offscreen` e `--no-render` por 120 frames, para abrir e fechar o jogo sem tela nem GPU.
+5. Em todos os jobs de teste: `near run` com bots, o driver `offscreen` e `--no-render`, para abrir e fechar o jogo sem tela nem GPU; ele grava um relato, que o `near replay` confere.
 6. Em `linux-gcc` e `linux-clang`: Vulkan por software (lavapipe) com `NEAR_REQUIRE_GPU=1`. Rodam os testes de GPU e de imagem, `near shot` e `near run` com render, sem tela. Os sanitizers ficam sem ele, porque vigiariam também o driver.
 7. A partir da fase 4: cozinha dos assets.
 

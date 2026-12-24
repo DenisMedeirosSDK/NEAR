@@ -4,6 +4,7 @@
 
 #include "core/assert.h"
 #include "core/file.h"
+#include "core/hash.h"
 #include "core/jobs.h"
 #include "core/log.h"
 #include "core/profile.h"
@@ -14,14 +15,19 @@
 #include "game/present/debug.h"
 #include "game/present/extract.h"
 #include "game/present/hud.h"
+#include "game/present/report.h"
+#include "game/sim/bot.h"
+#include "game/sim/components.h"
 #include "game/sim/events.h"
 #include "game/sim/match.h"
+#include "game/sim/players.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "physics/physics.h"
 #include "platform/platform.h"
 #include "render/renderer.h"
 #include "sim/assets.h"
+#include "sim/recorder.h"
 #include "sim/scene.h"
 #include "sim/world.h"
 
@@ -29,10 +35,13 @@
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <optional>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -42,12 +51,19 @@
 namespace {
 
 constexpr int kUsageError = 2;
+constexpr uint64_t kSeed = 1;
+constexpr double kNoticeSeconds = 4.0;
+constexpr uint32_t kReportKey = 1u << 7; // F8
 
 struct Options {
     std::string scene = "assets/scenes/arena.json";
     std::string assets = "assets";
     std::string video_driver;
     std::string cache;
+    std::string reports;
+    std::string load_state;
+    uint8_t bots = 0;
+    bool report = false;
     std::optional<uint64_t> frames;
     std::optional<uint64_t> threads;
     std::optional<uint64_t> fps;
@@ -69,6 +85,10 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --threads N     worker threads besides the main one (default: 7, or fewer on a small CPU)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none)
+  --bots K        players who play by themselves, in the last K of the 4 slots (0..4)
+  --load-state FILE  continue from a saved state of this build instead of the scene as loaded
+  --reports DIR   folder where F8 and crashes write what is needed to see a problem again (default: none)
+  --report        write a report at the end, as F8 does; for tests
   --hidden        do not show the window
   --no-render     do not draw; for machines without a GPU)";
 
@@ -111,6 +131,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.profile = true;
             continue;
         }
+        if (arg == "--report") {
+            options.report = true;
+            continue;
+        }
         if (arg == "--hidden") {
             options.hidden = true;
             continue;
@@ -126,6 +150,17 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.assets = value;
         } else if (arg == "--cache") {
             options.cache = value;
+        } else if (arg == "--reports") {
+            options.reports = value;
+        } else if (arg == "--load-state") {
+            options.load_state = value;
+        } else if (arg == "--bots") {
+            const std::optional<uint64_t> number = parse_number(value);
+            if (!number || *number > game::kMaxLocalPlayers) {
+                std::println(stderr, "error: --bots expects 0..{}, got '{}'", game::kMaxLocalPlayers, value);
+                return std::nullopt;
+            }
+            options.bots = static_cast<uint8_t>(*number);
         } else if (arg == "--video-driver") {
             options.video_driver = value;
         } else if (arg == "--size") {
@@ -153,6 +188,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             return std::nullopt;
         }
     }
+    if (options.report && options.reports.empty()) {
+        std::println(stderr, "error: --report needs --reports");
+        return std::nullopt;
+    }
     return options;
 }
 
@@ -164,6 +203,55 @@ bool report(const nr::Result<T>& result) {
     return static_cast<bool>(result);
 }
 
+// From near.py, which knows what was built; empty when the game is opened directly.
+std::string environment(const char* name) {
+    const char* value = std::getenv(name); // NOLINT(concurrency-mt-unsafe): nothing here changes it
+    return value != nullptr ? value : "";
+}
+
+nr::json::Value describe(const Options& options, const game::LocalPlayers& players, std::string_view gpu) {
+    nr::json::Value info = nr::json::Value::object();
+    info.add("commit", nr::json::Value::from_string(environment("NEAR_COMMIT")));
+    info.add("preset", nr::json::Value::from_string(environment("NEAR_PRESET")));
+    info.add("gpu", nr::json::Value::from_string(std::string(gpu)));
+    info.add("window",
+             nr::json::Value::from_string(std::format("{}x{}", options.size.width, options.size.height)));
+    nr::json::Value slots = nr::json::Value::object();
+    for (const game::LocalPlayer& player : players.players()) {
+        slots.add(std::format("{}", player.slot),
+                  nr::json::Value::from_string(!player.device        ? "disconnected gamepad"
+                                               : *player.device == 0 ? "keyboard and mouse"
+                                                                     : "gamepad"));
+    }
+    for (uint32_t i = 0; i < options.bots; ++i) {
+        slots.add(std::format("{}", game::kMaxLocalPlayers - options.bots + i),
+                  nr::json::Value::from_string("bot"));
+    }
+    info.add("players", std::move(slots));
+    return info;
+}
+
+// The commands of this tick, by slot: the people first, then the bots.
+void gather_commands(const nr::World& world, uint8_t bots, std::span<const nr::SlotCommand> people,
+                     std::vector<nr::SlotCommand>& commands) {
+    commands.assign(people.begin(), people.end());
+    for (uint32_t i = 0; i < bots; ++i) {
+        const auto slot = static_cast<uint8_t>(game::kMaxLocalPlayers - bots + i);
+        commands.push_back({slot, game::bot_command(world, slot, false)});
+    }
+}
+
+// While it lives, a crash leaves a report.
+class CrashReports {
+public:
+    explicit CrashReports(std::function<void(const std::string&)> write) { nr::on_crash(std::move(write)); }
+
+    ~CrashReports() { nr::on_crash({}); }
+
+    CrashReports(const CrashReports&) = delete;
+    CrashReports& operator=(const CrashReports&) = delete;
+};
+
 int run(const Options& options) {
     nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
     if (!report(scene)) {
@@ -173,13 +261,24 @@ int run(const Options& options) {
     nr::JobSystem jobs(options.threads ? static_cast<uint32_t>(std::min<uint64_t>(*options.threads, 255))
                                        : nr::JobSystem::default_worker_count());
     nr::physics::initialize();
-    nr::World world(game::make_schema(), 1);
+    nr::World world(game::make_schema(), kSeed);
     nr::physics::attach(world, jobs);
     nr::Assets assets(nr::path_from_utf8(options.assets));
     world.assets = &assets;
     if (!report(nr::load_scene_text(world, *scene, options.scene))) {
         return 1;
     }
+
+    nr::Replay start{options.scene, nr::hash_string(*scene), kSeed, {}};
+    nr::Snapshot start_state;
+    if (!options.load_state.empty()) {
+        if (!report(nr::load_state(world, nr::path_from_utf8(options.load_state)))) {
+            return 1;
+        }
+        world.save(start_state);
+        start.state = game::kStartState;
+    }
+    nr::Recorder recorder(std::move(start));
 
     const std::filesystem::path controls_path = assets.root() / nr::path_from_utf8(game::kControlsPath);
     const nr::Result<std::string> controls_text = nr::read_text(controls_path);
@@ -191,7 +290,8 @@ int run(const Options& options) {
     if (!report(controls)) {
         return 1;
     }
-    game::LocalPlayers players(std::move(*controls));
+    game::LocalPlayers players(std::move(*controls),
+                               static_cast<uint8_t>(game::kMaxLocalPlayers - options.bots));
 
     nr::Result<nr::platform::Platform> platform =
         nr::platform::Platform::create({.video_driver = options.video_driver});
@@ -243,12 +343,34 @@ int run(const Options& options) {
     const double frame_seconds_wanted =
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
 
+    const auto write_report = [&](const nr::World* now, const nr::assets::Picture* picture,
+                                  const std::string& crash) {
+        return game::write_report(
+            nr::path_from_utf8(options.reports),
+            {.replay = &recorder.replay(),
+             .start_state = start_state.bytes,
+             .world = now,
+             .picture = picture,
+             .crash = crash,
+             .info = describe(options, players, renderer ? renderer->gpu() : std::string_view("none"))});
+    };
+    const CrashReports crash_reports([&](const std::string& what) {
+        if (!options.reports.empty()) {
+            if (const auto folder = write_report(nullptr, nullptr, what)) {
+                std::println(stderr, "report: {}", nr::path_to_utf8(*folder));
+            }
+        }
+    });
+
     game::DebugPanel panel{.open = options.debug};
     nr::FixedStep step;
     nr::Stopwatch frame_clock;
     uint64_t frames = 0;
     bool mouse_released = false; // with Esc, until the window is clicked again
     double dropped = 0.0;
+    std::vector<nr::SlotCommand> commands;
+    std::string notice;
+    nr::Stopwatch notice_clock;
     while (!options.frames || frames < *options.frames) {
         NR_FRAME_MARK();
         const nr::platform::Events events = platform->poll();
@@ -276,7 +398,15 @@ int run(const Options& options) {
         }
         mouse_released = (mouse_released || events.escape) && !events.mouse.left;
         const bool mouse_busy = panel.open || mouse_released;
+        const size_t playing = players.players().size();
         players.update(platform->devices(), static_cast<float>(frame_seconds), mouse_busy);
+        for (size_t slot = playing; slot < players.players().size(); ++slot) {
+            // Someone who was already in a loaded state goes on looking the same way.
+            if (const nr::Entity body = game::players_by_slot(world)[slot]; body != nr::kNoEntity) {
+                players.look(static_cast<uint8_t>(slot),
+                             game::yaw_of(world.registry.get<nr::Transform>(body).rotation));
+            }
+        }
         window->capture_mouse(players.uses_mouse() && !mouse_busy);
         const nr::FixedStep::Advance advance = step.advance(frame_seconds);
         if (advance.dropped_seconds > 0.0) {
@@ -286,7 +416,11 @@ int run(const Options& options) {
         }
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             NR_ZONE("tick");
-            game::tick(world, players.commands());
+            gather_commands(world, options.bots, players.commands(), commands);
+            nr::log::set_tick(world.tick + 1);
+            recorder.before_tick(world, commands);
+            game::tick(world, commands);
+            recorder.after_tick(world);
             for (const nr::Event<game::PlayerPlaced>& placed : nr::events<game::PlayerPlaced>(world)) {
                 players.look(placed.data.slot, placed.data.yaw);
             }
@@ -307,10 +441,18 @@ int run(const Options& options) {
             looks.push_back({.slot = player.slot, .yaw = player.yaw, .pitch = player.pitch});
         }
         frame.views = game::player_views(world, extractor, looks, alpha);
-        if (panel.open || game::find_match(world) != nullptr) {
-            const nr::platform::Extent size = window->pixel_size();
+        const nr::platform::Extent size = window->pixel_size();
+        const std::vector<nr::render::View> player_views = frame.views;
+        const auto begin_ui = [&] {
             renderer->begin_ui(events.mouse, size, static_cast<float>(frame_seconds));
-            game::draw_hud(world, frame.views, size);
+            game::draw_hud(world, player_views, size);
+        };
+        const bool noticing = !notice.empty() && notice_clock.seconds() < kNoticeSeconds;
+        if (panel.open || noticing || game::find_match(world) != nullptr) {
+            begin_ui();
+        }
+        if (noticing) {
+            game::draw_notice(notice, size);
         }
         if (frame.views.empty()) {
             frame.views = scene_view;
@@ -327,10 +469,36 @@ int run(const Options& options) {
         if (!report(renderer->draw(frame))) {
             return 1;
         }
+        if ((events.function_keys & kReportKey) != 0) {
+            if (options.reports.empty()) {
+                nr::log::warn("game", "F8 needs --reports, which near run gives");
+            } else {
+                begin_ui();
+                const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, size);
+                recorder.hash_last(world);
+                const auto folder = write_report(&world, picture ? &*picture : nullptr, "");
+                notice = folder ? "Relato gravado: " + nr::path_to_utf8(folder->filename())
+                                : "Falha ao gravar o relato";
+                if (report(folder)) {
+                    std::println("report: {}", nr::path_to_utf8(*folder));
+                }
+                notice_clock.restart();
+                frame_clock.restart(); // the time it took is not a slow frame
+                continue;
+            }
+        }
         // Mailbox presentation does not wait for the display, so without a limit it would spin.
         if (const double left = frame_seconds_wanted - frame_clock.seconds(); left > 0.0) {
             nr::platform::Platform::sleep(left);
         }
+    }
+    if (options.report) {
+        recorder.hash_last(world);
+        const auto folder = write_report(&world, nullptr, "");
+        if (!report(folder)) {
+            return 1;
+        }
+        std::println("report: {}", nr::path_to_utf8(*folder));
     }
     std::println("{} frames, tick {}{}", frames, world.tick,
                  dropped > 0.0 ? std::format(", {:.0f} ms skipped", dropped * 1000.0) : std::string());
@@ -340,7 +508,7 @@ int run(const Options& options) {
 } // namespace
 
 int main(int argc, char** argv) {
-    nr::disable_crash_dialogs();
+    nr::handle_crashes();
     nr::log::init({.console_level = nr::log::Level::Info, .jsonl_path = {}});
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);

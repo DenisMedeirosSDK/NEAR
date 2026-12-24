@@ -44,6 +44,9 @@ std::string write_replay(const Replay& replay) {
     header.add("scene", json::Value::from_string(replay.scene));
     header.add("scene_hash", json::Value::from_string(hex(replay.scene_hash)));
     header.add("seed", json::Value::from_int(static_cast<int64_t>(replay.seed)));
+    if (!replay.state.empty()) {
+        header.add("state", json::Value::from_string(replay.state));
+    }
     std::string text = json::write(header, json::Style::Compact) + "\n";
 
     for (const ReplayTick& tick : replay.ticks) {
@@ -62,12 +65,14 @@ std::string write_replay(const Replay& replay) {
             commands.push(std::move(item));
         }
         line.add("commands", std::move(commands));
-        line.add("hash", json::Value::from_string(hex(tick.hash)));
-        json::Value sections = json::Value::object();
-        for (const SectionHash& section : tick.sections) {
-            sections.add(section.name, json::Value::from_string(hex(section.hash)));
+        if (tick.hash) {
+            line.add("hash", json::Value::from_string(hex(*tick.hash)));
+            json::Value sections = json::Value::object();
+            for (const SectionHash& section : tick.sections) {
+                sections.add(section.name, json::Value::from_string(hex(section.hash)));
+            }
+            line.add("sections", std::move(sections));
         }
-        line.add("sections", std::move(sections));
         text += json::write(line, json::Style::Compact) + "\n";
     }
     return text;
@@ -118,6 +123,11 @@ Result<Replay> read_replay(std::string_view text, std::string_view source) {
                 return std::unexpected(std::move(hash).error());
             }
             replay.scene_hash = *hash;
+            if (const json::Value* state = need(value, "state")) {
+                if (Result<void> read = data::read(*state, replay.state, context); !read) {
+                    return std::unexpected(std::move(read).error());
+                }
+            }
             continue;
         }
 
@@ -126,15 +136,17 @@ Result<Replay> read_replay(std::string_view text, std::string_view source) {
         const json::Value* commands = need(value, "commands");
         const json::Value* hash = need(value, "hash");
         const json::Value* sections = need(value, "sections");
-        if (number == nullptr || commands == nullptr || hash == nullptr || sections == nullptr ||
-            !commands->is(json::Type::Array) || !sections->is(json::Type::Object)) {
-            return fail("{}: a tick line needs tick, commands, hash and sections", where);
+        if (number == nullptr || commands == nullptr || !commands->is(json::Type::Array) ||
+            (hash == nullptr) != (sections == nullptr) ||
+            (sections != nullptr && !sections->is(json::Type::Object))) {
+            return fail("{}: a tick line needs tick and commands, and may have hash with sections", where);
         }
         if (Result<void> read = data::read(*number, tick.tick, context); !read) {
             return std::unexpected(std::move(read).error());
         }
         const uint64_t expected_tick = replay.ticks.empty() ? 1 : replay.ticks.back().tick + 1;
-        if (tick.tick != expected_tick) {
+        const bool any = replay.ticks.empty() && !replay.state.empty();
+        if (tick.tick != expected_tick && !any) {
             return fail("{}: tick {} where {} was expected; lines must be consecutive", where, tick.tick,
                         expected_tick);
         }
@@ -158,17 +170,19 @@ Result<Replay> read_replay(std::string_view text, std::string_view source) {
             }
             tick.commands.push_back(slot);
         }
-        Result<uint64_t> total = read_hex(*hash, context);
-        if (!total) {
-            return std::unexpected(std::move(total).error());
-        }
-        tick.hash = *total;
-        for (const json::Member& member : sections->members) {
-            Result<uint64_t> section = read_hex(member.value, context);
-            if (!section) {
-                return std::unexpected(std::move(section).error());
+        if (hash != nullptr) {
+            Result<uint64_t> total = read_hex(*hash, context);
+            if (!total) {
+                return std::unexpected(std::move(total).error());
             }
-            tick.sections.push_back({member.key, *section});
+            tick.hash = *total;
+            for (const json::Member& member : sections->members) {
+                Result<uint64_t> section = read_hex(member.value, context);
+                if (!section) {
+                    return std::unexpected(std::move(section).error());
+                }
+                tick.sections.push_back({member.key, *section});
+            }
         }
         replay.ticks.push_back(std::move(tick));
     }
@@ -200,7 +214,7 @@ std::string Divergence::describe() const {
 }
 
 std::optional<Divergence> compare(const ReplayTick& expected, const ReplayTick& actual) {
-    if (expected.hash == actual.hash) {
+    if (!expected.hash || expected.hash == actual.hash) {
         return std::nullopt;
     }
     Divergence divergence{actual.tick, {}};
@@ -221,7 +235,7 @@ std::optional<Divergence> play_replay(World& world, TickFunction tick, const Rep
             break;
         }
         tick(world, recorded.commands);
-        if (verify) {
+        if (verify && recorded.hash) {
             if (auto divergence = compare(recorded, capture_tick(world, recorded.commands, scratch))) {
                 return divergence;
             }

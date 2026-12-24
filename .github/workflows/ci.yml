@@ -83,12 +83,14 @@ jobs:
         run: python tools/near.py test --preset ${{ matrix.preset }}
       - name: Simulate scenes and verify their replays, also across thread counts
         run: |
-          python tools/near.py sim sandbox --bots 2 --record .near/out/ci.replay --preset ${{ matrix.preset }}
+          python tools/near.py sim arena --bots 4 --ticks 1500 --record .near/out/ci.replay --preset ${{ matrix.preset }}
           python tools/near.py replay .near/out/ci.replay --verify --preset ${{ matrix.preset }}
           python tools/near.py sim many_bodies --ticks 300 --threads 0 --record .near/out/many.replay --preset ${{ matrix.preset }}
           python tools/near.py replay .near/out/many.replay --verify --threads 3 --preset ${{ matrix.preset }}
-      - name: Open the game without a display
-        run: python tools/near.py run sandbox --frames 120 --video-driver offscreen --no-render --preset ${{ matrix.preset }}
+      - name: Open the game without a display and replay its report
+        run: |
+          python tools/near.py run arena --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
+          python tools/near.py replay last --verify --preset ${{ matrix.preset }}
       - name: Render without a display
         if: env.NEAR_REQUIRE_GPU == '1'
         run: |

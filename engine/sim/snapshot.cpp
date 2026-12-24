@@ -1,4 +1,5 @@
 #include "core/assert.h"
+#include "core/file.h"
 #include "core/hash.h"
 #include "data/binary.h"
 #include "sim/world.h"
@@ -156,6 +157,23 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     }
     if (reader.failed() || reader.remaining() != 0) {
         return fail("snapshot is damaged: {} of {} bytes read", reader.position(), bytes.size());
+    }
+    return {};
+}
+
+Result<void> save_state(const World& world, const std::filesystem::path& path) {
+    Snapshot snapshot;
+    world.save(snapshot);
+    return write_atomic(path, snapshot.bytes);
+}
+
+Result<void> load_state(World& world, const std::filesystem::path& path) {
+    const Result<std::vector<std::byte>> bytes = read_bytes(path);
+    if (!bytes) {
+        return std::unexpected(bytes.error());
+    }
+    if (Result<void> restored = world.restore(*bytes); !restored) {
+        return std::unexpected(std::move(restored).error().with("in " + path_to_utf8(path)));
     }
     return {};
 }

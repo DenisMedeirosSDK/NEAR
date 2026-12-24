@@ -45,6 +45,7 @@ struct Options {
     std::string assets = "assets";
     std::string cache;
     std::string camera;
+    std::string load_state;
     uint32_t players = 0;
     bool bots = false;
     bool physics = false;
@@ -60,6 +61,7 @@ constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FI
                   scene's first viewpoint)
   --players K     the screen as K players see it, from slots 0..K-1 (1..4), instead of one camera;
                   they do nothing, and appear at tick 1
+  --load-state FILE  a saved state of this build instead of the scene as loaded
   --bots          the players of --players play, and start the match
   --physics       also the colliders, as lines: green awake, dark blue asleep, grey-blue static, violet kinematic,
                   orange sensors; darker where something hides them
@@ -104,6 +106,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.cache = value;
         } else if (arg == "--camera") {
             options.camera = value;
+        } else if (arg == "--load-state") {
+            options.load_state = value;
         } else if (arg == "--players") {
             if (!parse_number(value, options.players) || options.players < 1 || options.players > 4) {
                 std::println(stderr, "error: --players expects 1..4, got '{}'", value);
@@ -213,10 +217,16 @@ int run(const Options& options) {
     if (!report(nr::load_scene_text(world, *scene, options.scene))) {
         return 1;
     }
+    if (!options.load_state.empty() &&
+        !report(nr::load_state(world, nr::path_from_utf8(options.load_state)))) {
+        return 1;
+    }
     std::vector<nr::SlotCommand> commands; // of players who only look ahead
     commands.reserve(options.players);
     for (uint32_t i = 0; i < options.players; ++i) {
-        commands.push_back({static_cast<uint8_t>(i), {}});
+        const auto slot = static_cast<uint8_t>(i);
+        // Where a saved player was looking.
+        commands.push_back({slot, nr::quantize({.yaw = nr::yaw_of(world.players.current[slot])})});
     }
     for (uint64_t i = 0; i < options.tick; ++i) {
         for (nr::SlotCommand& command : commands) {
@@ -275,7 +285,7 @@ int run(const Options& options) {
 } // namespace
 
 int main(int argc, char** argv) {
-    nr::disable_crash_dialogs();
+    nr::handle_crashes();
     nr::log::init({.console_level = nr::log::Level::Warn, .jsonl_path = {}});
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);

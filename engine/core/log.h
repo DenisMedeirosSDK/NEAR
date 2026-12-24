@@ -1,9 +1,12 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <format>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nr::log {
 
@@ -21,6 +24,13 @@ void init(const Options& options = {});
 void shutdown();
 
 void write(Level level, std::string_view module, std::string_view message);
+
+// Written with every later message in the JSONL.
+void set_tick(uint64_t tick);
+
+// The last messages, oldest first, as JSONL lines: {"t":1.5,"tick":90,"level":"info","module":"game",...}.
+// Kept in memory whatever the options, for reports of bugs.
+std::vector<std::string> recent();
 
 template <class... Args>
 void debug(std::string_view module, std::format_string<Args...> format, Args&&... args) {

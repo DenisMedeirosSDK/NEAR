@@ -110,7 +110,7 @@ void LocalPlayers::try_join(uint32_t device, const Intent& intent, std::string_v
     }
     auto player = std::ranges::find(players_, std::optional<uint32_t>(), &LocalPlayer::device);
     if (player == players_.end()) {
-        if (players_.size() == kMaxLocalPlayers) {
+        if (players_.size() == max_players_) {
             return;
         }
         // Slots are never given back, so the next one is always free.

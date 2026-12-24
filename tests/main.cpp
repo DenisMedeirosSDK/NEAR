@@ -5,7 +5,7 @@
 #include <doctest/doctest.h>
 
 int main(int argc, char** argv) {
-    nr::disable_crash_dialogs();
+    nr::handle_crashes();
     if (death::handle_child(argc, argv)) {
         return 0;
     }

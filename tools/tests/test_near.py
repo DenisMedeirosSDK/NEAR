@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import build, check, cli, common, diff, doctor, tidy_cache, toolchain  # noqa: E402
+from nearlib import build, check, cli, common, diff, doctor, sim, tidy_cache, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -144,6 +144,31 @@ class DiffStateTest(unittest.TestCase):
                                  "gone: only in A"])
         self.assertEqual(components, {"transform", "mover"})
         self.assertEqual(diff.compare(a, a), ([], set()))
+
+
+class ReportTest(unittest.TestCase):
+    def test_a_report_folder_gives_its_state_and_scene(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "info.json").write_text('{"scene": "assets/scenes/sandbox.json"}', encoding="utf-8")
+            with self.assertRaisesRegex(common.NearError, "a crash leaves no state"):
+                sim.resolve_state(folder)
+            state = Path(folder) / "now.state"
+            state.write_bytes(b"x")
+            self.assertEqual(sim.resolve_state(folder), (state.resolve(), "assets/scenes/sandbox.json"))
+            self.assertEqual(sim.resolve_state(str(state)), (state.resolve(), None))
+
+    def test_last_is_the_newest_report(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sim, "NEAR_DIR", Path(folder)):
+            with self.assertRaisesRegex(common.NearError, "press F8"):
+                sim.report_or_path("last")
+            for i, name in enumerate(("b", "a")):
+                path = Path(folder) / "reports" / name
+                path.mkdir(parents=True)
+                os.utime(path, (1000 + i, 1000 + i))
+            self.assertEqual(sim.report_or_path("last").name, "a")
 
 
 class LayerTest(unittest.TestCase):

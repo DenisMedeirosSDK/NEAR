@@ -32,8 +32,10 @@ struct LocalPlayer {
 
 class LocalPlayers {
 public:
-    explicit LocalPlayers(Controls controls)
-        : controls_(std::move(controls)) {}
+    // Slots 0..max_players-1; the others are for whoever does not play on a device here.
+    explicit LocalPlayers(Controls controls, uint8_t max_players = kMaxLocalPlayers)
+        : controls_(std::move(controls))
+        , max_players_(max_players) {}
 
     // Once per frame. `mouse_busy` is when the pointer belongs to a tool window: then it neither turns nor
     // clicks.
@@ -73,6 +75,7 @@ private:
     void try_join(uint32_t device, const Intent& intent, std::string_view name);
 
     Controls controls_;
+    uint8_t max_players_;
     std::vector<LocalPlayer> players_;
     std::array<Buttons, kMaxLocalPlayers> buttons_{}; // by slot
     std::vector<nr::SlotCommand> commands_;
