@@ -2,7 +2,7 @@
 
 Orçamentos, regras e técnicas de desempenho. Estrutura em [ARQUITETURA.md](ARQUITETURA.md); ferramentas de medição em [FERRAMENTAL.md](FERRAMENTAL.md), seção 6.
 
-**Estado (2026-12-20):** os orçamentos abaixo são **metas iniciais, não medições**. Troque por números reais assim que existirem e registre em `tests/bench/`.
+**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem sombras, pré-passo, partículas e som, tudo cabe com folga.
 
 ---
 
@@ -74,7 +74,20 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 
 ### Proteção contra regressão
 
-`near bench` roda cenas fixas com replay gravado e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha. Cenas: `many_bodies`, `many_meshes`, `many_lights`, `split_4`, `fx_heavy`.
+`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. Existem `many_bodies` e `split_4`; `many_meshes`, `many_lights` e `fx_heavy` chegam com o que elas medem.
+
+Se as regras do jogo mudam, os bots fazem outra coisa. O `near bench` avisa quando o estado final não é o da referência.
+
+Medido na fase 3, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99):
+
+| | `many_bodies`, 1 câmera | `split_4`, 4 jogadores |
+| --- | --- | --- |
+| Tick | 0,85 / 1,03 | 0,10 / 0,16 |
+| Extração | 0,08 / 0,10 | 0,01 / 0,02 |
+| Placar (ImGui) | – | 0,04 / 0,05 |
+| Culling e gravação de comandos | 0,05 / 0,08 | 0,04 / 0,08 |
+| **CPU** | **0,99 / 1,17** | **0,20 / 0,28** |
+| **GPU** | **0,17 / 0,28** | **0,15 / 0,23** |
 
 ---
 

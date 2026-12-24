@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "core/assert.h"
+#include "core/time.h"
 #include "render/debug_ui.h"
 #include "render/lines.h"
 #include "render/scene.h"
@@ -41,6 +42,7 @@ struct Renderer::Impl {
     rhi::ImageHandle color;
     rhi::ImageHandle depth;
     VkExtent2D extent{};
+    double record_milliseconds = 0.0;
 
     Result<void> size_targets(VkExtent2D size);
     // Writes the frame's data where the GPU reads it.
@@ -270,6 +272,10 @@ std::vector<GpuTime> Renderer::gpu_times() const {
     return times;
 }
 
+double Renderer::record_milliseconds() const {
+    return impl_->record_milliseconds;
+}
+
 Result<bool> Renderer::draw(const Frame& frame) {
     NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window; use capture()");
     rhi::Frames& frames = *impl_->frames;
@@ -281,11 +287,13 @@ Result<bool> Renderer::draw(const Frame& frame) {
     if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
         return std::unexpected(std::move(sized).error());
     }
+    const Stopwatch recording;
     if (Result<void> ready = impl_->prepare(frame, target->extent); !ready) {
         return std::unexpected(std::move(ready).error());
     }
     frames.timer().begin(commands, "frame");
     impl_->draw_scene(commands);
+    impl_->record_milliseconds = recording.milliseconds();
 
     frames.timer().begin(commands, "copy");
     rhi::barrier(commands, target->image, kAcquiredForCopy, rhi::use::kCopyTarget);
@@ -325,11 +333,13 @@ Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent s
         return std::unexpected(readback.error());
     }
     VkCommandBuffer commands = impl_->frames->begin();
+    const Stopwatch recording;
     if (Result<void> ready = impl_->prepare(frame, extent); !ready) {
         return std::unexpected(std::move(ready).error());
     }
     impl_->frames->timer().begin(commands, "frame");
     impl_->draw_scene(commands);
+    impl_->record_milliseconds = recording.milliseconds();
     impl_->frames->timer().end(commands);
     const VkBufferImageCopy region{.imageSubresource = color_layer(),
                                    .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};

@@ -62,6 +62,9 @@ public:
     // that.
     std::vector<GpuTime> gpu_times() const;
 
+    // What the CPU took to cull and record the last frame, without waiting for the GPU or the window.
+    double record_milliseconds() const;
+
     // Draws to the window. False when there was nothing to draw to, such as in a minimized window.
     Result<bool> draw(const Frame& frame);
 

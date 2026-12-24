@@ -6,3 +6,6 @@ target_link_libraries(near_game PRIVATE near_options near::game_input near::game
 
 add_executable(near_shot near_shot/main.cpp)
 target_link_libraries(near_shot PRIVATE near_options near::game_present)
+
+add_executable(near_bench near_bench/main.cpp)
+target_link_libraries(near_bench PRIVATE near_options near::game_present)

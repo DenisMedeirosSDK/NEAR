@@ -56,7 +56,13 @@ void check_reference(std::string_view name, const nr::assets::Picture& picture, 
         return;
     }
     const nr::Result<nr::assets::Picture> expected = nr::assets::read_png(folder / file);
-    REQUIRE_MESSAGE(expected, (expected ? "" : expected.error().to_string()));
+    if (!expected) {
+        CHECK(nr::assets::write_png(out / file, picture));
+        FAIL_CHECK(name << ": no reference (" << expected.error().to_string()
+                        << "); look at .near/out/images/" << file << " and, if it is right, keep it in "
+                        << nr::path_to_utf8(folder));
+        return;
+    }
     const nr::assets::Comparison comparison = nr::assets::compare(picture, *expected);
     if (!comparison.same) {
         CHECK(nr::assets::write_png(out / file, picture));

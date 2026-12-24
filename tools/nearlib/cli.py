@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import build, check, diff, sim
+from . import bench, build, check, diff, sim
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -97,6 +97,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=sim.replay)
+
+    p = commands.add_parser("bench", parents=[common], help="measure fixed scenes and compare with this machine's times")
+    p.add_argument("names", nargs="*", help=f"which: {', '.join(bench.BENCHES)} (default: all)")
+    p.add_argument("--runs", type=int, default=5, help="times to run each; the fastest counts (default 5)")
+    p.add_argument("--update", action="store_true", help="keep the times in tests/bench/, to compare with from now on")
+    p.add_argument("--slow-us", type=int, default=0, help="waste N microseconds per tick, to prove that it is noticed")
+    p.add_argument("--preset", default="ship", choices=presets, help="default ship: no asserts, no validation layers")
+    p.add_argument("--timeout", type=float, default=120, help="of each run")
+    p.set_defaults(run=bench.bench)
 
     p = commands.add_parser("diff-state", parents=[common], help="show what differs between two state dumps")
     p.add_argument("a")
