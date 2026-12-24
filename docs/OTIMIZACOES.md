@@ -94,7 +94,7 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 - **[BASE]** Job escreve só na própria faixa. Resultado que depende de ordem vai para buffer por bloco, juntado em ordem de índice.
 - **[BASE]** Blocos de pelo menos 50-100 µs; abaixo disso, o agendamento custa mais que o ganho.
 - **[BASE]** Nunca bloquear thread do pool com E/S.
-- **[MEDIR]** Limitar o número de threads da física. Mais threads nem sempre ajudam: 28 são lógicas, e só 14 são núcleos reais.
+- **[BASE]** O pool tem no máximo 8 threads por padrão (`JobSystem::default_worker_count`; `--threads` muda). Acordar threads custa mais que o trabalho que elas fazem. Medido na máquina de referência, com 4 bots, em ms por tick: `many_bodies` leva 1,80 com 1 thread, 0,82 com 8, 1,07 com 14 e 3,53 com 28; `sandbox`, com cinco corpos acordados, vai de 2,85 com 28 para 0,10 com 8. Refaça a medição quando outro sistema passar a usar o pool.
 - **[MEDIR]** Simular o próximo tick enquanto se renderiza o anterior. Ganha vazão e custa latência.
 
 ### Lógica de jogo

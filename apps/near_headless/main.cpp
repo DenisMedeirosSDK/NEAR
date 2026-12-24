@@ -56,7 +56,7 @@ constexpr std::string_view kUsage =
   --scene FILE    scene to load (JSON)
   --ticks N       ticks to simulate, 60 per second (default 600, or the whole replay)
   --seed S        seed of the World's RNG (default 1, or the replay's)
-  --threads N     worker threads besides the main one (default: one per hardware thread); the result is the same
+  --threads N     worker threads besides the main one (default: 7, or fewer on a small CPU); the result is the same
   --dump FILE     write the final state as JSON
   --bots K        scripted players in slots 0..K-1 (not with --replay)
   --record FILE   write a replay: commands and state hashes of every tick

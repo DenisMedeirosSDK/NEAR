@@ -78,8 +78,9 @@ uint32_t JobSystem::thread_count() const {
 }
 
 uint32_t JobSystem::default_worker_count() {
-    // The calling thread also works, so one fewer than the hardware offers.
-    return std::max(1u, std::thread::hardware_concurrency()) - 1;
+    // The calling thread also works, so one fewer. More than 8 make a tick slower: waking them costs more
+    // than they do. many_bodies on 14 cores: 1.80 ms with 1 thread, 0.82 with 8, 1.07 with 14, 3.53 with 28.
+    return std::clamp(std::thread::hardware_concurrency(), 1u, 8u) - 1;
 }
 
 void JobSystem::submit(void (*fn)(void* data), void* data) {
