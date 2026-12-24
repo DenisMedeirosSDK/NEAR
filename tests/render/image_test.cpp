@@ -11,6 +11,7 @@
 #include <doctest/doctest.h>
 #include <imgui.h>
 
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <ostream>
@@ -229,4 +230,35 @@ TEST_CASE("image: lamps and spots") {
                      .cos_outer = 0.94f}};
     frame.views = {{.camera = look_from({0.f, 3.f, 5.f}, {0.f, 0.3f, 0.f})}};
     check_reference("lamps", must(renderer->capture(frame, {.width = 320, .height = 180})), renderer->gpu());
+}
+
+TEST_CASE("image: shadows of a lamp and of a spot") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const MeshId box = must(renderer->add_mesh("box", pack(make_box(Vec3(0.5f)))));
+    const MeshId sphere = must(renderer->add_mesh("sphere", pack(make_sphere(0.5f))));
+    Frame frame{.sun = {.color = Vec3(0.f), .ambient = Vec3(0.06f)}};
+    frame.instances.push_back(place(box, {}, {0.f, -0.05f, 0.f}));
+    frame.instances.back().transform = glm::scale(frame.instances.back().transform, Vec3(12.f, 0.1f, 9.f));
+    for (int i = 0; i < 8; ++i) {
+        const float turn = static_cast<float>(i) * 0.785398f + 0.3f;
+        frame.instances.push_back(
+            place(i % 2 == 0 ? box : sphere, {}, {std::cos(turn) * 2.f - 1.2f, 0.5f, std::sin(turn) * 2.f}));
+        frame.instances.back().transform =
+            glm::scale(frame.instances.back().transform, Vec3(0.5f, 1.f, 0.5f));
+    }
+    frame.instances.push_back(place(sphere, {}, {3.2f, 0.8f, 0.6f}));
+    frame.lights = {{.position = {-1.2f, 0.9f, 0.f}, .range = 7.f, .color = {6.f, 4.f, 2.f}, .shadow = true},
+                    {.position = {4.6f, 3.4f, 2.f},
+                     .range = 8.f,
+                     .color = {10.f, 16.f, 24.f},
+                     .direction = glm::normalize(Vec3(-1.4f, -3.f, -1.4f)),
+                     .cos_inner = 0.9f,
+                     .cos_outer = 0.86f,
+                     .shadow = true}};
+    frame.views = {{.camera = look_from({0.f, 5.f, 6.f}, {0.f, 0.f, 0.3f})}};
+    check_reference("shadows", must(renderer->capture(frame, {.width = 480, .height = 270})),
+                    renderer->gpu());
 }

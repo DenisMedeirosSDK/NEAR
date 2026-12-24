@@ -10,6 +10,7 @@
 #include "render/frame_data.h"
 #include "render/pipelines.h"
 #include "render/ranges.h"
+#include "render/shadows.h"
 #include "rhi/device.h"
 
 #include <memory>
@@ -45,6 +46,15 @@ public:
     // draws.
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
 
+    // The index of the image where draw_shadows() draws, for the shader.
+    void use_shadow_atlas(uint32_t texture) { atlas_ = texture; }
+
+    // Whether the last prepare() found shadows to redraw, and how many tiles.
+    size_t shadow_tiles_to_draw() const { return shadow_views_.size(); }
+
+    // Inside vkCmdBeginRendering on the atlas, without clearing it.
+    void draw_shadows(VkCommandBuffer commands) const;
+
     // What the target must be cleared to: with several views, the black line between them.
     VkClearColorValue background() const;
     // Inside vkCmdBeginRendering: every view, each on its own rectangle.
@@ -79,7 +89,11 @@ private:
 
     explicit Scene(rhi::Device& device);
 
-    void draw_views(VkCommandBuffer commands, VkPipeline pipeline) const;
+    // Writes one view at `offset` of the frame's buffer, after its constants: what it shows and the commands.
+    // With `reach`, it is the shadow of a light, and shows only what stops the light within it.
+    ViewDraw write_view(const Frame& frame, const Camera& camera, const Mat4& to_clip, const VkRect2D& rect,
+                        const assets::Sphere* reach, const rhi::Buffer& buffer, VkDeviceSize offset);
+    void draw_views(VkCommandBuffer commands, VkPipeline pipeline, std::span<const ViewDraw> views) const;
 
     Result<void> write_material(uint32_t index, const Material& material);
     Result<rhi::ImageHandle> make_image(std::string_view name, const assets::Texture& texture);
@@ -108,6 +122,10 @@ private:
     FrameMemory memory_;
     // What prepare() left for draw().
     std::vector<ViewDraw> views_;
+    std::vector<ViewDraw> shadow_views_; // only the ones to redraw
+    ShadowCache shadows_;
+    uint32_t atlas_ = 0;
+    uint64_t geometry_ = 0; // changes with the meshes and the shader
     VkBuffer frame_buffer_ = VK_NULL_HANDLE;
     VkDeviceAddress instances_ = 0;
     // Reused between frames.

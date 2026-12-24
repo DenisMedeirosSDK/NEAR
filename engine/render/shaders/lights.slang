@@ -1,5 +1,5 @@
-// Lamps, and which of them reach a pixel. Included, never compiled alone. The structures mirror the ones in
-// engine/render/scene.cpp, and the clusters engine/render/clusters.h.
+// Lamps, which of them reach a pixel, and what is in the way. Included, never compiled alone. The structures mirror
+// the ones in engine/render/scene.cpp, the clusters engine/render/clusters.h and the tiles engine/render/shadows.h.
 
 struct SceneLight
 {
@@ -9,6 +9,18 @@ struct SceneLight
     float cos_outer;
     float3 direction;
     float cos_inner;
+    uint first_tile; // of its shadow
+    uint tiles; // 0 without one, 1 for a cone and 6 for the faces of a cube
+    uint2 unused;
+};
+
+// The scene as the light sees it, in a part of the atlas.
+struct ShadowTile
+{
+    float4x4 world_to_clip;
+    float2 corner; // in fractions of the atlas
+    float size;
+    float texel; // the width of one, one meter away
 };
 
 static const uint3 kClusters = uint3(16, 9, 24); // columns, rows, slices
@@ -20,10 +32,13 @@ struct LightList
     SceneLight* lights;
     uint* clusters;
     uint* indices;
+    ShadowTile* tiles;
     float2 corner; // of the view, in pixels
     float2 cells_per_pixel;
     float z_near;
     uint count;
+    uint atlas; // index in textures
+    uint unused;
 };
 
 // The first index and how many. `position` is SV_Position.
@@ -53,4 +68,51 @@ float3 arriving(SceneLight light, float3 world, out float3 to_light)
     float window = saturate(1.0 - share * share);
     float cone = saturate((dot(-to_light, light.direction) - light.cos_outer) / (light.cos_inner - light.cos_outer));
     return light.color * (window * window / max(squared, 0.01) * cone * cone);
+}
+
+// How much of the light gets to a point: 0 in the shadow of something, 1 in the open. `offset` goes from the light to
+// the point.
+float lit(LightList list, Texture2D atlas, SamplerComparisonState shadows, SceneLight light, float3 world, float3 offset,
+          float3 normal)
+{
+    if (light.tiles == 0)
+    {
+        return 1.0;
+    }
+    uint tile_index = light.first_tile;
+    float3 sizes = abs(offset);
+    float away = max(sizes.x, max(sizes.y, sizes.z));
+    if (light.tiles == 6)
+    {
+        if (away == sizes.x)
+        {
+            tile_index += offset.x > 0.0 ? 0 : 1;
+        }
+        else if (away == sizes.y)
+        {
+            tile_index += offset.y > 0.0 ? 2 : 3;
+        }
+        else
+        {
+            tile_index += offset.z > 0.0 ? 4 : 5;
+        }
+    }
+    ShadowTile tile = list.tiles[tile_index];
+    // A texel of the atlas covers a piece of the surface, so the surface would shade itself in stripes. Moving the
+    // point out of it, more where the light comes from the side, avoids that.
+    float distance = length(offset);
+    float cosine = saturate(-dot(offset, normal) / distance);
+    world += normal * (tile.texel * distance * (0.5 + 2.0 * sqrt(1.0 - cosine * cosine)));
+    float4 clip = mul(tile.world_to_clip, float4(world, 1.0));
+    float2 at = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
+    float depth = clip.z / clip.w * 1.001;
+    // Four places, each a mix of four texels: a soft edge of three.
+    const float step = 0.75 / 4096.0;
+    float2 middle = tile.corner + at * tile.size;
+    float sum = 0.0;
+    sum += atlas.SampleCmpLevelZero(shadows, middle + float2(-step, -step), depth);
+    sum += atlas.SampleCmpLevelZero(shadows, middle + float2(step, -step), depth);
+    sum += atlas.SampleCmpLevelZero(shadows, middle + float2(-step, step), depth);
+    sum += atlas.SampleCmpLevelZero(shadows, middle + float2(step, step), depth);
+    return sum * 0.25;
 }

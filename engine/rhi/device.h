@@ -225,6 +225,7 @@ private:
     VkDescriptorPool global_pool_ = VK_NULL_HANDLE;
     VkDescriptorSet global_set_ = VK_NULL_HANDLE;
     VkSampler sampler_ = VK_NULL_HANDLE;
+    VkSampler shadow_sampler_ = VK_NULL_HANDLE;
     uint32_t textures_ = 0;               // indices given at least once
     std::vector<uint32_t> free_textures_; // of those, the ones to give again
     std::filesystem::path pipeline_cache_path_;

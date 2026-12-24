@@ -80,6 +80,8 @@ public:
 
     // Video memory taken by the engine: textures, meshes, targets and buffers.
     uint64_t gpu_memory_bytes() const;
+    // Of lamps, in the last frame. None when nothing moved near them.
+    size_t shadow_tiles_drawn() const;
 
     // What the CPU took to cull and record the last frame, without waiting for the GPU or the window.
     double record_milliseconds() const;

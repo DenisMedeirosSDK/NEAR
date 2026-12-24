@@ -41,6 +41,7 @@ struct Constants
 [[vk::push_constant]] ConstantBuffer<Constants> constants;
 [[vk::binding(0, 0)]] Texture2D textures[];
 [[vk::binding(1, 0)]] SamplerState texture_sampler;
+[[vk::binding(3, 0)]] SamplerComparisonState shadow_sampler;
 
 struct Varyings
 {
@@ -151,7 +152,13 @@ float4 fragment_main(Varyings varyings) : SV_Target
 #endif
         float3 to_lamp;
         float3 arrives = arriving(lamp, varyings.world, to_lamp);
-        light += reflected(surface, normal, to_eye, to_lamp) * arrives;
+        // Most lamps of a cluster do not reach every pixel of it, and asking for the shadow costs the most.
+        if (any(arrives > 0.0) && dot(normal, to_lamp) > 0.0)
+        {
+            arrives *= lit(lamps, textures[lamps.atlas], shadow_sampler, lamp, varyings.world,
+                           varyings.world - lamp.position, normalize(varyings.normal));
+            light += reflected(surface, normal, to_eye, to_lamp) * arrives;
+        }
     }
 
     // The sky: a rough surface mirrors a wide part of it, which is close to what comes from above the surface.

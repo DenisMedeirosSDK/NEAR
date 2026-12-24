@@ -34,7 +34,8 @@ nr::Mat4 matrix(const nr::Transform& transform, const nr::Vec3& size) {
 nr::render::Light lamp(const nr::Light& light, const nr::Transform& transform) {
     nr::render::Light lamp{.position = transform.position,
                            .range = light.range,
-                           .color = nr::Vec3(linear(light.color)) * light.intensity};
+                           .color = nr::Vec3(linear(light.color)) * light.intensity,
+                           .shadow = light.shadow};
     if (light.shape == nr::LightShape::Spot) {
         lamp.direction = glm::normalize(transform.rotation * light.direction);
         lamp.cos_inner = std::cos(nr::deg_to_rad(light.inner_angle_deg * 0.5f));
@@ -46,6 +47,10 @@ nr::render::Light lamp(const nr::Light& light, const nr::Transform& transform) {
 } // namespace
 
 nr::Transform interpolate(const nr::Transform& from, const nr::Transform& to, float alpha) {
+    // The rounding of the mix would move what is still a little each time, and shadows are redrawn for it.
+    if (from.position == to.position && from.rotation == to.rotation && from.scale == to.scale) {
+        return to;
+    }
     return {.position = glm::mix(from.position, to.position, alpha),
             .rotation = glm::slerp(from.rotation, to.rotation, alpha),
             .scale = glm::mix(from.scale, to.scale, alpha)};
@@ -292,7 +297,10 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
     current_.lamps.clear();
     current_.players.clear();
     for (const auto [entity, visual, transform] : world.registry.view<nr::Visual, nr::Transform>().each()) {
-        Drawn drawn{.entity = entity, .transform = transform, .tint = linear(visual.color)};
+        Drawn drawn{.entity = entity,
+                    .transform = transform,
+                    .tint = linear(visual.color),
+                    .lamp = world.registry.all_of<nr::Light>(entity)};
         const auto* collider = world.registry.try_get<nr::physics::Collider>(entity);
         if (nr::Result<void> chosen = choose(drawn, visual, collider); !chosen) {
             return std::unexpected(
@@ -350,7 +358,8 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
             frame.instances.push_back({.transform = to_world,
                                        .tint = now.tint,
                                        .mesh = part.mesh,
-                                       .material = now.material.value_or(part.material)});
+                                       .material = now.material.value_or(part.material),
+                                       .shadow = !now.lamp});
         }
     }
     frame.lights.clear();

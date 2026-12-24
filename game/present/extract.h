@@ -83,6 +83,7 @@ private:
         nr::Vec4 tint{1.f};
         uint32_t model = kNoModel;
         std::optional<nr::render::MaterialId> material; // instead of the model's
+        bool lamp = false;                              // it does not hide its own light
     };
 
     struct Lamp {

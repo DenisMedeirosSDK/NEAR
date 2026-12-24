@@ -49,13 +49,16 @@ struct GpuView {
     VkDeviceAddress lights;
     VkDeviceAddress clusters;
     VkDeviceAddress light_indices;
+    VkDeviceAddress shadow_tiles;
     Vec2 corner;
     Vec2 cells_per_pixel;
     float z_near;
     uint32_t light_count;
+    uint32_t atlas;
+    uint32_t unused;
 };
 
-static_assert(sizeof(GpuView) == 176);
+static_assert(sizeof(GpuView) == 192);
 
 struct GpuLight {
     Vec3 position;
@@ -64,9 +67,21 @@ struct GpuLight {
     float cos_outer;
     Vec3 direction;
     float cos_inner;
+    uint32_t first_tile;
+    uint32_t tiles;
+    std::array<uint32_t, 2> unused;
 };
 
-static_assert(sizeof(GpuLight) == 48);
+static_assert(sizeof(GpuLight) == 64);
+
+struct GpuShadowTile {
+    Mat4 world_to_clip;
+    Vec2 corner;
+    float size;
+    float texel;
+};
+
+static_assert(sizeof(GpuShadowTile) == 80);
 
 struct Constants {
     VkDeviceAddress view;
@@ -84,6 +99,14 @@ constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
 constexpr uint32_t kMaxLods = 16'384; // of all meshes together
 constexpr uint32_t kNotVisible = UINT32_MAX;
+
+VkRect2D place_of(const ShadowTile& tile) {
+    constexpr uint32_t kPerRow = kShadowAtlasSize / kShadowTileSize;
+    return {.offset = {.x = static_cast<int32_t>(tile.place % kPerRow * kShadowTileSize),
+                       .y = static_cast<int32_t>(tile.place / kPerRow * kShadowTileSize)},
+            .extent = {.width = kShadowTileSize, .height = kShadowTileSize}};
+}
+
 // Before tone mapping, which darkens it.
 constexpr VkClearColorValue kSky{.float32 = {0.0566f, 0.0666f, 0.0866f, 1.f}};
 
@@ -127,6 +150,7 @@ Result<void> Scene::set_shader(std::span<const uint32_t> code) {
     }
     depth_only_ = std::move(*depth_only);
     opaque_ = std::move(*opaque);
+    ++geometry_;
     return {};
 }
 
@@ -182,6 +206,7 @@ Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color
 Scene::~Scene() = default;
 
 Result<MeshId> Scene::add_mesh(std::string_view name, const assets::Mesh& mesh) {
+    ++geometry_;
     if (mesh.vertices.empty() || mesh.indices.empty() || mesh.lods.empty() || mesh.indices.size() % 3 != 0) {
         return fail("the mesh '{}' has {} vertices and {} indices; it needs whole triangles", name,
                     mesh.vertices.size(), mesh.indices.size());
@@ -358,6 +383,7 @@ Result<void> Scene::replace_material(MaterialId id, const Material& material) {
 }
 
 void Scene::remove(std::span<const Part> parts) {
+    ++geometry_;
     device_.wait_idle();
     // Parts may share a material, and materials a texture. 0 is everybody's.
     std::vector<uint32_t> materials;
@@ -398,6 +424,19 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
         return fail("the scene has {} lights, and the engine takes {} (engine/render/clusters.h)",
                     frame.lights.size(), kMaxLights);
     }
+    bounds_.clear();
+    for (size_t i = 0; i < instance_count; ++i) {
+        const Instance& instance = frame.instances[i];
+        NR_ASSERT(instance.mesh.index < meshes_.size() && meshes_[instance.mesh.index].lod_count > 0,
+                  "instance {} uses mesh {}, which does not exist", i, instance.mesh.index);
+        bounds_.push_back(transformed(meshes_[instance.mesh.index].bounds, instance.transform));
+    }
+    if (Result<void> planned = shadows_.plan(frame, bounds_, geometry_); !planned) {
+        return planned;
+    }
+    const std::span<const ShadowTile> tiles = shadows_.tiles();
+    const auto redrawn = static_cast<size_t>(std::ranges::count_if(tiles, &ShadowTile::redraw));
+
     // First, because their size is only known when they are done. Without lights, the shader does not read
     // them.
     clusters_.resize(std::max(clusters_.size(), frame.views.size()));
@@ -411,12 +450,14 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
         }
     }
     const VkDeviceSize light_bytes = aligned(frame.lights.size() * sizeof(GpuLight));
+    const VkDeviceSize tile_bytes = aligned(tiles.size() * sizeof(GpuShadowTile));
     const VkDeviceSize instance_bytes = aligned(instance_count * sizeof(GpuInstance));
     const VkDeviceSize visible_bytes = aligned(instance_count * sizeof(uint32_t));
     const VkDeviceSize command_bytes = aligned(lods_.size() * sizeof(VkDrawIndexedIndirectCommand));
     const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) + visible_bytes + command_bytes;
+    const VkDeviceSize all_views = view_bytes * (frame.views.size() + redrawn);
     const Result<rhi::Buffer> buffer =
-        memory_.reserve(slot, instance_bytes + view_bytes * frame.views.size() + light_bytes + cluster_bytes);
+        memory_.reserve(slot, instance_bytes + all_views + light_bytes + tile_bytes + cluster_bytes);
     if (!buffer) {
         return std::unexpected(buffer.error());
     }
@@ -425,12 +466,9 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     instances_ = buffer->address;
 
     // The memory may be slow to read back, so it is only written, in order.
-    bounds_.clear();
     auto* instances = reinterpret_cast<GpuInstance*>(memory);
     for (size_t i = 0; i < instance_count; ++i) {
         const Instance& instance = frame.instances[i];
-        NR_ASSERT(instance.mesh.index < meshes_.size() && meshes_[instance.mesh.index].lod_count > 0,
-                  "instance {} uses mesh {}, which does not exist", i, instance.mesh.index);
         NR_ASSERT(instance.material.index < material_list_.size(), "instance {} uses material {} of {}", i,
                   instance.material.index, material_list_.size());
         const Mesh& mesh = meshes_[instance.mesh.index];
@@ -440,11 +478,10 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
                         .uv_range = mesh.uv_range,
                         .material = instance.material.index,
                         .unused = {}};
-        bounds_.push_back(transformed(mesh.bounds, instance.transform));
     }
 
     // After the views, which are written below.
-    VkDeviceSize extra = instance_bytes + view_bytes * frame.views.size();
+    VkDeviceSize extra = instance_bytes + all_views;
     const auto append = [&](const void* data, size_t bytes) {
         const VkDeviceAddress address = buffer->address + extra;
         std::memcpy(memory + extra, data, bytes);
@@ -459,10 +496,27 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
                            .color = light.color,
                            .cos_outer = light.cos_outer,
                            .direction = light.direction,
-                           .cos_inner = std::max(light.cos_inner, light.cos_outer + 1e-4f)};
+                           .cos_inner = std::max(light.cos_inner, light.cos_outer + 1e-4f),
+                           .first_tile = shadows_.of_lights()[i].first,
+                           .tiles = shadows_.of_lights()[i].count,
+                           .unused = {}};
         std::memcpy(memory + extra + i * sizeof(gpu), &gpu, sizeof(gpu));
     }
     extra += light_bytes;
+    const VkDeviceAddress shadow_tiles = buffer->address + extra;
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        const ShadowTile& tile = tiles[i];
+        constexpr float kTile = static_cast<float>(kShadowTileSize) / static_cast<float>(kShadowAtlasSize);
+        const VkRect2D place = place_of(tile);
+        const GpuShadowTile gpu{
+            .world_to_clip = world_to_clip(tile.camera, 1.f),
+            .corner = Vec2(static_cast<float>(place.offset.x), static_cast<float>(place.offset.y)) /
+                      static_cast<float>(kShadowAtlasSize),
+            .size = kTile,
+            .texel = 2.f * std::tan(tile.camera.fov_y * 0.5f) / static_cast<float>(kShadowTileSize)};
+        std::memcpy(memory + extra + i * sizeof(gpu), &gpu, sizeof(gpu));
+    }
+    extra += tile_bytes;
 
     views_.clear();
     VkDeviceSize offset = instance_bytes;
@@ -488,67 +542,98 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
             .lights = lights,
             .clusters = clusters,
             .light_indices = light_indices,
+            .shadow_tiles = shadow_tiles,
             .corner = {static_cast<float>(rect.offset.x), static_cast<float>(rect.offset.y)},
             .cells_per_pixel = {static_cast<float>(kClusterColumns) / static_cast<float>(rect.extent.width),
                                 static_cast<float>(kClusterRows) / static_cast<float>(rect.extent.height)},
             .z_near = view.camera.z_near,
-            .light_count = static_cast<uint32_t>(frame.lights.size())};
+            .light_count = static_cast<uint32_t>(frame.lights.size()),
+            .atlas = atlas_,
+            .unused = 0};
         std::memcpy(memory + offset, &gpu, sizeof(gpu));
-        ViewDraw draw{.rect = rect,
-                      .view = buffer->address + offset,
-                      .visible = buffer->address + offset + aligned(sizeof(GpuView)),
-                      .commands = offset + aligned(sizeof(GpuView)) + visible_bytes};
-        auto* visible = reinterpret_cast<uint32_t*>(memory + offset + aligned(sizeof(GpuView)));
-        auto* commands = reinterpret_cast<VkDrawIndexedIndirectCommand*>(memory + draw.commands);
+        views_.push_back(write_view(frame, view.camera, gpu.world_to_clip, rect, nullptr, *buffer, offset));
         offset += view_bytes;
+    }
 
-        // Choose the detail of what this view shows and count each, then give each its part of the list: one
-        // command per detail in use.
-        const Frustum frustum(gpu.world_to_clip);
-        lod_of_instance_.assign(instance_count, kNotVisible);
-        visible_per_lod_.assign(lods_.size(), 0);
-        for (size_t i = 0; i < instance_count; ++i) {
-            if (!frustum.touches(bounds_[i])) {
-                continue;
-            }
-            const Mesh& mesh = meshes_[frame.instances[i].mesh.index];
-            uint32_t lod = mesh.first_lod;
-            if (mesh.lod_count > 1) {
-                const float scale = bounds_[i].radius / mesh.bounds.radius;
-                const float pixels =
-                    pixels_per_meter(view.camera, static_cast<float>(rect.extent.height), bounds_[i]) * scale;
-                lod += static_cast<uint32_t>(
-                    choose_lod(std::span(lods_).subspan(mesh.first_lod, mesh.lod_count), pixels));
-            }
-            lod_of_instance_[i] = lod;
-            ++visible_per_lod_[lod];
+    shadow_views_.clear();
+    for (const ShadowTile& tile : tiles) {
+        if (tile.redraw) {
+            const Mat4 to_clip = world_to_clip(tile.camera, 1.f);
+            const GpuView gpu{.world_to_clip = to_clip};
+            std::memcpy(memory + offset, &gpu, sizeof(gpu));
+            shadow_views_.push_back(
+                write_view(frame, tile.camera, to_clip, place_of(tile), &tile.reach, *buffer, offset));
+            offset += view_bytes;
         }
-        uint32_t first = 0;
-        for (const Mesh& mesh : meshes_) {
-            for (uint32_t lod = mesh.first_lod; lod < mesh.first_lod + mesh.lod_count; ++lod) {
-                const uint32_t count = visible_per_lod_[lod];
-                visible_per_lod_[lod] = first; // from here on, where its next instance goes
-                if (count > 0) {
-                    commands[draw.command_count++] = {.indexCount = lods_[lod].index_count,
-                                                      .instanceCount = count,
-                                                      .firstIndex = lods_[lod].first_index,
-                                                      .vertexOffset = mesh.first_vertex,
-                                                      .firstInstance = first};
-                    draw.stats.triangles += uint64_t{lods_[lod].index_count / 3} * count;
-                }
-                first += count;
-            }
-        }
-        draw.stats.instances = first;
-        draw.stats.draws = draw.command_count;
-        for (size_t i = 0; i < instance_count; ++i) {
-            if (lod_of_instance_[i] != kNotVisible) {
-                visible[visible_per_lod_[lod_of_instance_[i]]++] = static_cast<uint32_t>(i);
-            }
-        }
-        views_.push_back(draw);
     }
     return {};
+}
+
+Scene::ViewDraw Scene::write_view(const Frame& frame, const Camera& camera, const Mat4& to_clip,
+                                  const VkRect2D& rect, const assets::Sphere* reach,
+                                  const rhi::Buffer& buffer, VkDeviceSize offset) {
+    const size_t instance_count = frame.instances.size();
+    auto* memory = static_cast<std::byte*>(buffer.mapped);
+    const VkDeviceSize visible_at = offset + aligned(sizeof(GpuView));
+    ViewDraw draw{.rect = rect,
+                  .view = buffer.address + offset,
+                  .visible = buffer.address + visible_at,
+                  .commands = visible_at + aligned(instance_count * sizeof(uint32_t))};
+    auto* visible = reinterpret_cast<uint32_t*>(memory + visible_at);
+    auto* commands = reinterpret_cast<VkDrawIndexedIndirectCommand*>(memory + draw.commands);
+
+    // Choose the detail of what this view shows and count each, then give each its part of the list: one
+    // command per detail in use.
+    const Frustum frustum(to_clip);
+    lod_of_instance_.assign(instance_count, kNotVisible);
+    visible_per_lod_.assign(lods_.size(), 0);
+    for (size_t i = 0; i < instance_count; ++i) {
+        if (!frustum.touches(bounds_[i])) {
+            continue;
+        }
+        if (reach != nullptr) { // drawing a shadow
+            const float touching = reach->radius + bounds_[i].radius;
+            const Vec3 apart = bounds_[i].center - reach->center;
+            if (!frame.instances[i].shadow || glm::dot(apart, apart) >= touching * touching) {
+                continue;
+            }
+        }
+        const Mesh& mesh = meshes_[frame.instances[i].mesh.index];
+        uint32_t lod = mesh.first_lod;
+        if (mesh.lod_count > 1) {
+            const float scale = bounds_[i].radius / mesh.bounds.radius;
+            const float pixels =
+                pixels_per_meter(camera, static_cast<float>(rect.extent.height), bounds_[i]) * scale;
+            lod += static_cast<uint32_t>(
+                choose_lod(std::span(lods_).subspan(mesh.first_lod, mesh.lod_count), pixels));
+        }
+        lod_of_instance_[i] = lod;
+        ++visible_per_lod_[lod];
+    }
+    uint32_t first = 0;
+    for (const Mesh& mesh : meshes_) {
+        for (uint32_t lod = mesh.first_lod; lod < mesh.first_lod + mesh.lod_count; ++lod) {
+            const uint32_t count = visible_per_lod_[lod];
+            visible_per_lod_[lod] = first; // from here on, where its next instance goes
+            if (count > 0) {
+                commands[draw.command_count++] = {.indexCount = lods_[lod].index_count,
+                                                  .instanceCount = count,
+                                                  .firstIndex = lods_[lod].first_index,
+                                                  .vertexOffset = mesh.first_vertex,
+                                                  .firstInstance = first};
+                draw.stats.triangles += uint64_t{lods_[lod].index_count / 3} * count;
+            }
+            first += count;
+        }
+    }
+    draw.stats.instances = first;
+    draw.stats.draws = draw.command_count;
+    for (size_t i = 0; i < instance_count; ++i) {
+        if (lod_of_instance_[i] != kNotVisible) {
+            visible[visible_per_lod_[lod_of_instance_[i]]++] = static_cast<uint32_t>(i);
+        }
+    }
+    return draw;
 }
 
 std::vector<ViewStats> Scene::stats() const {
@@ -564,8 +649,18 @@ VkClearColorValue Scene::background() const {
     return views_.size() > 1 ? VkClearColorValue{.float32 = {0.f, 0.f, 0.f, 1.f}} : kSky;
 }
 
+void Scene::draw_shadows(VkCommandBuffer commands) const {
+    const VkClearAttachment nothing{.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT,
+                                    .clearValue = {.depthStencil = {.depth = 0.f}}};
+    for (const ViewDraw& view : shadow_views_) {
+        const VkClearRect area{.rect = view.rect, .layerCount = 1};
+        vkCmdClearAttachments(commands, 1, &nothing, 1, &area);
+    }
+    draw_views(commands, depth_only_.get(VK_SAMPLE_COUNT_1_BIT), shadow_views_);
+}
+
 void Scene::draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
-    draw_views(commands, depth_only_.get(samples));
+    draw_views(commands, depth_only_.get(samples), views_);
 }
 
 void Scene::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
@@ -576,14 +671,14 @@ void Scene::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const 
             vkCmdClearAttachments(commands, 1, &sky, 1, &area);
         }
     }
-    draw_views(commands, opaque_.get(samples));
+    draw_views(commands, opaque_.get(samples), views_);
 }
 
-void Scene::draw_views(VkCommandBuffer commands, VkPipeline pipeline) const {
+void Scene::draw_views(VkCommandBuffer commands, VkPipeline pipeline, std::span<const ViewDraw> views) const {
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     device_.bind_globals(commands);
     vkCmdBindIndexBuffer(commands, device_.get(indices_).buffer, 0, VK_INDEX_TYPE_UINT32);
-    for (const ViewDraw& view : views_) {
+    for (const ViewDraw& view : views) {
         if (view.command_count == 0) {
             continue;
         }

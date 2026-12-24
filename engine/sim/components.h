@@ -81,8 +81,11 @@ struct Light {
     Vec3 direction{0.f, -1.f, 0.f};
     float angle_deg = 60.f;
     float inner_angle_deg = 40.f;
+    // What is in the way of the light stops it. Costs more, and few lights may have it (render/shadows.h).
+    // The entity's own visual never does, so a lamp does not hide its light.
+    bool shadow = false;
 };
-NR_REFLECT(Light, shape, color, intensity, range, direction, angle_deg, inner_angle_deg)
+NR_REFLECT(Light, shape, color, intensity, range, direction, angle_deg, inner_angle_deg, shadow)
 Result<void> nr_validate(const Light& light);
 
 // A camera of the scene: at the entity's position, looking at `target`. `near shot --camera <entity>` uses

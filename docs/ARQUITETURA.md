@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, faltam sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, falta a sombra do sol (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -293,6 +293,7 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
 - **Forward+ em clusters**: cada view é cortada em 16×9 colunas e linhas da tela e 24 fatias de profundidade, e a CPU monta a lista das luzes que alcançam cada pedaço (`engine/render/clusters.h`). O pixel soma só as do pedaço dele. Um teste compara com o quadro em que todo pixel soma todas as luzes: são iguais. Até 1023 luzes por quadro.
+- **Sombras de lâmpada** só com `"shadow": true`. A cena é vista da luz num atlas de 4096², em pedaços de 512²: um para spot de até 120°, seis para as outras (`engine/render/shadows.h`). Como não dependem da câmera, servem a todas as views, e um pedaço só é refeito quando muda o hash da luz e de tudo o que ela alcança. Cabem 64; passar disso é erro. O `visual` da própria lâmpada não faz sombra.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. A ordem do quadro está em `Renderer::Impl::record` (`engine/render/renderer.cpp`), e a declaração, em `engine/render/passes.h`. Um render graph completo só se a lista de passes justificar.
 - O pré-passo grava só a profundidade, e o passe da cena desenha apenas o que é igual a ela: cada pixel é iluminado uma vez. Os dois usam o mesmo vertex shader, com posição `[[vk::invariant]]`.
 - **MSAA** de 4 amostras com 1 ou 2 views e de 2 com mais (`render::quality_for`); se a GPU não tem, vale a mais próxima acima. As amostras viram um pixel dentro do `tonemap`, já em cor de tela: misturadas ainda em luz, uma lâmpada apagaria as vizinhas e a borda continuaria serrilhada.

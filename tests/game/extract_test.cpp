@@ -236,6 +236,23 @@ TEST_CASE("extract: lights follow the entity, and a spot turns with it") {
     CHECK(light.cos_outer == doctest::Approx(0.5f));
     CHECK(light.cos_inner == doctest::Approx(0.8660254f));
 
+    // What is still gives the same bits at any moment between ticks, or its shadow would be drawn again.
+    f.world.registry.get<Light>(lamp).shadow = true;
+    f.world.registry.emplace<Visual>(lamp, Visual{.color = {0.f, 1.f, 1.f}});
+    REQUIRE(f.extractor.capture(f.world));
+    REQUIRE(f.extractor.capture(f.world));
+    f.extractor.extract(0.1f, f.frame);
+    const render::Light early = f.frame.lights[0];
+    const Mat4 early_place = f.frame.instances.back().transform;
+    f.extractor.extract(0.7f, f.frame);
+    CHECK(f.frame.lights[0].direction == early.direction);
+    CHECK(f.frame.instances.back().transform == early_place);
+    CHECK(early.shadow);
+    // The lamp does not hide its own light, and everything else does.
+    for (const render::Instance& instance : f.frame.instances) {
+        CHECK(instance.shadow == (instance.tint != Vec4(0.f, 1.f, 1.f, 1.f)));
+    }
+
     f.world.registry.get<Light>(lamp).shape = LightShape::Point;
     REQUIRE(f.extractor.capture(f.world));
     f.extractor.extract(1.f, f.frame);

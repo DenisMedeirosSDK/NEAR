@@ -54,6 +54,7 @@ struct Instance {
     Vec4 tint{1.f};      // linear; multiplies the material's color
     MeshId mesh;
     MaterialId material;
+    bool shadow = true; // whether it stops the light
 };
 
 struct Camera {
@@ -101,6 +102,7 @@ struct Light {
     Vec3 direction{0.f, -1.f, 0.f}; // unit
     float cos_inner = -2.f;
     float cos_outer = -3.f;
+    bool shadow = false;
 };
 
 // For debugging: one pixel wide, darker where something is in front of it.

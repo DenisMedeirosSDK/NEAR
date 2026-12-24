@@ -53,6 +53,7 @@ struct Renderer::Impl {
     Owned light; // every view, before tone mapping
     Owned depth;
     Owned color;                           // what the screen shows
+    Owned shadows;                         // the atlas, always of the same size (render/shadows.h)
     std::optional<uint32_t> light_texture; // its index for shaders
     VkExtent2D extent{};
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; // of light and depth
@@ -149,6 +150,14 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
 }
 
 void Renderer::Impl::record(Passes& passes, const Frame& frame) {
+    if (scene->shadow_tiles_to_draw() > 0) {
+        passes.run({.name = "shadows",
+                    .extent = {.width = kShadowAtlasSize, .height = kShadowAtlasSize},
+                    .color = {},
+                    .depth = {.target = &shadows.target},
+                    .uses = {}},
+                   [&](VkCommandBuffer commands) { scene->draw_shadows(commands); });
+    }
     // Reverse-Z: the far plane is 0.
     passes.run({.name = "prepass",
                 .extent = extent,
@@ -160,7 +169,7 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
                 .extent = extent,
                 .color = {.target = &light.target, .clear = VkClearValue{.color = scene->background()}},
                 .depth = {.target = &depth.target, .clear = {}, .keep = false},
-                .uses = {}},
+                .uses = {{.target = shadows.target, .use = rhi::use::kSampled}}},
                [&](VkCommandBuffer commands) {
                    scene->draw(commands, samples);
                    if (!lines->empty()) {
@@ -229,6 +238,18 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(scene).error());
     }
     impl->scene = std::move(*scene);
+    Result<Impl::Owned> shadows = impl->create_target(
+        "shadow_atlas", {.width = kShadowAtlasSize, .height = kShadowAtlasSize}, kDepthFormat,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_SAMPLE_COUNT_1_BIT);
+    if (!shadows) {
+        return std::unexpected(std::move(shadows).error());
+    }
+    impl->shadows = *shadows;
+    const Result<uint32_t> atlas = impl->device->bind_texture(impl->shadows.handle);
+    if (!atlas) {
+        return std::unexpected(atlas.error());
+    }
+    impl->scene->use_shadow_atlas(*atlas);
     Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kLightFormat, kDepthFormat);
     if (!lines) {
         return std::unexpected(std::move(lines).error());
@@ -370,6 +391,10 @@ std::vector<GpuTime> Renderer::gpu_times() const {
 
 std::vector<ViewStats> Renderer::view_stats() const {
     return impl_->scene->stats();
+}
+
+size_t Renderer::shadow_tiles_drawn() const {
+    return impl_->scene->shadow_tiles_to_draw();
 }
 
 uint64_t Renderer::gpu_memory_bytes() const {

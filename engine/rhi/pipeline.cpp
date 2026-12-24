@@ -77,6 +77,7 @@ void Device::destroy_pipeline_objects() {
     vkDestroyPipelineCache(device_, pipeline_cache_, nullptr);
     vkDestroyPipelineLayout(device_, pipeline_layout_, nullptr);
     vkDestroySampler(device_, sampler_, nullptr);
+    vkDestroySampler(device_, shadow_sampler_, nullptr);
     vkDestroyDescriptorPool(device_, global_pool_, nullptr);
     vkDestroyDescriptorSetLayout(device_, global_layout_, nullptr);
 }
