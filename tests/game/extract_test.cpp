@@ -4,6 +4,7 @@
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "sim/scene.h"
+#include "support/cooked.h"
 
 #include <doctest/doctest.h>
 
@@ -54,7 +55,7 @@ struct Fixture {
                                   }
                                   return Result<std::vector<render::Part>>(std::move(parts));
                               },
-                              std::filesystem::path(NEAR_SOURCE_DIR) / "assets"};
+                              cooked_assets()};
     render::Frame frame;
 
     Fixture() {
@@ -193,6 +194,7 @@ TEST_CASE("extract: a model is loaded once and drawn part by part") {
     const Result<void> missing = f.extractor.capture(f.world);
     REQUIRE_FALSE(missing);
     CHECK(missing.error().to_string().find("drawing entity 'broken'") != std::string::npos);
+    CHECK(missing.error().to_string().contains("near.py cook"));
 }
 
 TEST_CASE("extract: visuals and viewpoints are validated") {

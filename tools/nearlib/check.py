@@ -134,8 +134,8 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
 
 
 def check_assets(env: dict, fix: bool, log: Path, preset: str) -> list[str]:
-    """Scenes and prefabs load, and every JSON file in assets/ is canonical. Runs the engine's own loader."""
-    from .sim import ASSETS, app_exe  # sim imports build; imported here to keep module loading simple
+    """Scenes and prefabs load, every JSON file in assets/ is canonical, and the rest can be cooked. Runs the engine's own loader."""
+    from .sim import ASSETS, app_exe, cook_assets  # sim imports build; imported here to keep module loading simple
 
     if not ASSETS.is_dir():
         return []
@@ -148,7 +148,7 @@ def check_assets(env: dict, fix: bool, log: Path, preset: str) -> list[str]:
                 if line.strip() and not line.startswith("rewrote ") and "asset files checked" not in line]
     if not result.ok and not problems:
         problems = [f"asset check failed with code {result.code}: {result.output.strip()[-300:]}"]
-    return problems
+    return problems + cook_assets(preset, env, log)[0]
 
 
 def check(args) -> Result:

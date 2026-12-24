@@ -4,8 +4,9 @@ find_package(imgui CONFIG REQUIRED)
 add_executable(near_tests
     main.cpp
     toolchain_test.cpp
-    assets/gltf_test.cpp
     assets/picture_test.cpp
+    cook/cook_test.cpp
+    cook/gltf_test.cpp
     core/error_test.cpp
     core/file_test.cpp
     core/id_hash_test.cpp
@@ -38,6 +39,7 @@ add_executable(near_tests
     sim/scene_test.cpp
     sim/snapshot_test.cpp
     sim/world_test.cpp
+    support/cooked.cpp
     support/death.cpp
     support/gpu.cpp
     support/reference.cpp
@@ -45,6 +47,6 @@ add_executable(near_tests
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_tests PRIVATE near_options near::assets near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
+target_link_libraries(near_tests PRIVATE near_options near::assets near::cook near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
 
 add_test(NAME near_tests COMMAND near_tests)

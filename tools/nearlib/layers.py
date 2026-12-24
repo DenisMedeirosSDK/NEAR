@@ -9,6 +9,7 @@ ENGINE = {
     "rhi": {"core", "platform"},
     "sim": {"core", "data"},
     "assets": {"core", "data"},
+    "cook": {"core", "data", "assets"},
     "physics": {"core", "data", "sim"},
     "net": {"core", "data", "sim"},
     "render": {"core", "data", "assets", "rhi", "platform"},
@@ -22,7 +23,7 @@ SIMULATION_SIDE = {"core", "data", "sim", "physics", "net", "assets"}
 OTHER = {
     "game/sim": SIMULATION_SIDE,
     "game/input": {"core", "data", "sim", "input"},
-    "game/present": set(ENGINE),
+    "game/present": set(ENGINE) - {"cook"},  # the game reads what is already cooked
     "apps": set(ENGINE),
     "tests": set(ENGINE),
 }
@@ -44,7 +45,7 @@ THIRD_PARTY = {
     "volk.h": {"engine/rhi"},
     "vk_mem_alloc.h": {"engine/rhi"},
     "stb_": {"engine/assets"},
-    "fastgltf/": {"engine/assets"},
+    "fastgltf/": {"engine/cook"},
     "imgui": {"engine/render", "game/present", "tests"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},

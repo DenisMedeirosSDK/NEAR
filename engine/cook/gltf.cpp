@@ -1,4 +1,5 @@
-#include "assets/model.h"
+#include "cook/gltf.h"
+
 #include "core/file.h"
 
 #include <fastgltf/core.hpp>
@@ -13,7 +14,9 @@
 #include <utility>
 #include <variant>
 
-namespace nr::assets {
+namespace nr::cook {
+
+using namespace assets;
 
 namespace {
 
@@ -250,9 +253,8 @@ Result<Model> convert(const fastgltf::Asset& asset) {
     return model;
 }
 
-} // namespace
-
-Result<Model> read_gltf(const std::filesystem::path& path) {
+// Checked, so that the indices between objects can be followed without looking again.
+Result<fastgltf::Asset> parse(const std::filesystem::path& path, fastgltf::Options options) {
     const Result<std::vector<std::byte>> file = read_bytes(path);
     if (!file) {
         return std::unexpected(file.error());
@@ -266,26 +268,55 @@ Result<Model> read_gltf(const std::filesystem::path& path) {
     if (data.error() != fastgltf::Error::None) {
         return fail("{}: {}", shown, fastgltf::getErrorMessage(data.error()));
     }
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_mesh_quantization);
+    auto asset = parser.loadGltf(data.get(), path.parent_path(), options);
+    if (asset.error() != fastgltf::Error::None) {
+        return fail("{}: {}", shown, fastgltf::getErrorMessage(asset.error()));
+    }
+    if (const fastgltf::Error error = fastgltf::validate(asset.get()); error != fastgltf::Error::None) {
+        return fail("{}: {}", shown, fastgltf::getErrorMessage(error));
+    }
+    return std::move(asset.get());
+}
+
+} // namespace
+
+Result<Model> read_gltf(const std::filesystem::path& path) {
     // The library's operator| does the same, where the analyzer's complaint about flags could not be
     // silenced.
     constexpr auto kLoadExternal =
         // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
         static_cast<fastgltf::Options>(std::to_underlying(fastgltf::Options::LoadExternalBuffers) |
                                        std::to_underlying(fastgltf::Options::LoadExternalImages));
-    fastgltf::Parser parser(fastgltf::Extensions::KHR_mesh_quantization);
-    const auto asset = parser.loadGltf(data.get(), path.parent_path(), kLoadExternal);
-    if (asset.error() != fastgltf::Error::None) {
-        return fail("{}: {}", shown, fastgltf::getErrorMessage(asset.error()));
+    const Result<fastgltf::Asset> asset = parse(path, kLoadExternal);
+    if (!asset) {
+        return std::unexpected(asset.error());
     }
-    // Indices between objects, which the code above follows without checking again.
-    if (const fastgltf::Error error = fastgltf::validate(asset.get()); error != fastgltf::Error::None) {
-        return fail("{}: {}", shown, fastgltf::getErrorMessage(error));
-    }
-    Result<Model> model = convert(asset.get());
+    Result<Model> model = convert(*asset);
     if (!model) {
-        return std::unexpected(std::move(model).error().with(std::format("in {}", shown)));
+        return forward_error(std::move(model), "in {}", path_to_utf8(path));
     }
     return model;
 }
 
-} // namespace nr::assets
+Result<std::vector<std::string>> gltf_files(const std::filesystem::path& path) {
+    const Result<fastgltf::Asset> asset = parse(path, fastgltf::Options::None);
+    if (!asset) {
+        return std::unexpected(asset.error());
+    }
+    std::vector<std::string> files;
+    const auto add = [&](const fastgltf::DataSource& data) {
+        if (const auto* source = std::get_if<fastgltf::sources::URI>(&data)) {
+            files.push_back(fastgltf::decodePercents(source->uri->path()));
+        }
+    };
+    for (const fastgltf::Buffer& buffer : asset->buffers) {
+        add(buffer.data);
+    }
+    for (const fastgltf::Image& image : asset->images) {
+        add(image.data);
+    }
+    return files;
+}
+
+} // namespace nr::cook

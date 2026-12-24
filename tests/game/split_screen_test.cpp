@@ -12,6 +12,7 @@
 #include "sim/assets.h"
 #include "sim/scene.h"
 #include "sim/world.h"
+#include "support/cooked.h"
 #include "support/gpu.h"
 #include "support/reference.h"
 
@@ -97,7 +98,7 @@ TEST_CASE("image: the screen of 1, 2, 3 and 4 players") {
             [&](std::string_view name, const assets::Model& model) {
                 return renderer->add_model(name, model);
             },
-            assets.root());
+            cooked_assets());
         REQUIRE(extractor.capture(world));
         render::Frame frame;
         extractor.extract(1.f, frame);

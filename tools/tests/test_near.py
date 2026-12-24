@@ -169,6 +169,24 @@ class BenchTest(unittest.TestCase):
         self.assertIn("many_bodies, split_4", out)
 
 
+class CookTest(unittest.TestCase):
+    def cook_with(self, code: int, output: str) -> tuple[list[str], str]:
+        done = common.ProcessResult(code, output, 0.1)
+        with mock.patch.object(sim, "run", return_value=done):
+            return sim.cook_assets("dev", {}, Path("cook.log"))
+
+    def test_problems_come_without_the_rest_of_the_output(self):
+        problems, _ = self.cook_with(1, "error: a.glb is bad\ncooked b.glb\n1 cooked, 0 up to date, 1 failed\n")
+        self.assertEqual(problems, ["a.glb is bad"])
+
+    def test_a_crash_is_a_problem_even_without_an_error_line(self):
+        problems, _ = self.cook_with(139, "call stack:\n")
+        self.assertEqual(problems, ["near_cooker failed with code 139", "call stack:"])
+
+    def test_success_gives_the_summary(self):
+        self.assertEqual(self.cook_with(0, "3 cooked, 0 up to date\n"), ([], "3 cooked, 0 up to date"))
+
+
 class ReportTest(unittest.TestCase):
     def test_a_report_folder_gives_its_state_and_scene(self):
         import tempfile

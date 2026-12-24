@@ -2,7 +2,6 @@
 // Contract (docs/FERRAMENTAL.md, section 4): summary on stdout, errors on stderr, exit code 0 only on
 // success.
 
-#include "assets/model.h"
 #include "core/assert.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -71,7 +70,7 @@ constexpr std::string_view kUsage =
   --verify        with --replay, compare the hashes and stop at the first difference
   --dump-events FILE  write every event of every tick as JSON lines
   --assets DIR    folder that prefab paths are relative to (default assets)
-  --check-assets DIR  load every scene, prefab and model under DIR and compare each JSON file with its canonical form
+  --check-assets DIR  load every scene and prefab under DIR and compare each JSON file with its canonical form
   --fix           with --check-assets, rewrite files that load but are not canonical)";
 
 std::optional<uint64_t> parse_number(std::string_view text) {
@@ -297,19 +296,15 @@ std::string one_line(const nr::Error& error) {
 }
 
 // Every JSON file under the folder: scenes and prefabs must load, and every file must be in canonical form.
-// Models must be readable. One problem per line on stdout, as "path:line:column: message" when the position
-// is known.
+// Models are the business of near_cooker. One problem per line on stdout, as "path:line:column: message" when
+// the position is known.
 int check_assets(const Options& options) {
     const std::filesystem::path root = nr::path_from_utf8(options.check_assets);
     std::vector<std::filesystem::path> files;
-    std::vector<std::filesystem::path> models;
     std::error_code error;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(root, error)) {
-        const std::filesystem::path extension = entry.path().extension();
-        if (entry.is_regular_file() && extension == ".json") {
+        if (entry.is_regular_file() && entry.path().extension() == ".json") {
             files.push_back(entry.path());
-        } else if (entry.is_regular_file() && (extension == ".glb" || extension == ".gltf")) {
-            models.push_back(entry.path());
         }
     }
     if (error) {
@@ -317,7 +312,6 @@ int check_assets(const Options& options) {
         return 1;
     }
     std::ranges::sort(files);
-    std::ranges::sort(models);
     const nr::Schema schema = game::make_schema();
     nr::Assets assets(root);
     int problems = 0;
@@ -354,13 +348,7 @@ int check_assets(const Options& options) {
             }
         }
     }
-    for (const std::filesystem::path& file : models) {
-        if (const nr::Result<nr::assets::Model> model = nr::assets::read_gltf(file); !model) {
-            std::println("{}", one_line(model.error()));
-            ++problems;
-        }
-    }
-    std::println(stderr, "{} asset files checked, {} problem(s)", files.size() + models.size(), problems);
+    std::println(stderr, "{} asset files checked, {} problem(s)", files.size(), problems);
     return problems == 0 ? 0 : 1;
 }
 

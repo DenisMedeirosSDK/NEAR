@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import build
 from .common import IS_WINDOWS, NEAR_DIR, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
-from .sim import ASSETS, app_exe
+from .sim import ASSETS, app_exe, cook_assets
 
 # docs/OTIMIZACOES.md, section 2.
 WORSE = 0.10
@@ -96,6 +96,9 @@ def bench(args) -> Result:
     if not built.ok:
         return built
     log = new_log("bench")
+    problems, _ = cook_assets(args.preset, env, log)
+    if problems:
+        return Result(False, "the assets could not be cooked", problems, log=log)
     runs: dict[str, list[dict]] = {name: [] for name in names}
     # One round of all, and then another, so that a busy moment of the machine does not fall on one of them.
     for _ in range(args.runs):

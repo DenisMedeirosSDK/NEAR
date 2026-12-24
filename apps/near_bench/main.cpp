@@ -43,6 +43,7 @@ struct Options {
     std::string scene;
     std::string output;
     std::string assets = "assets";
+    std::string cooked = ".near/cooked";
     std::string cache;
     uint32_t players = 0;
     uint32_t bots = 0;
@@ -60,7 +61,8 @@ constexpr std::string_view kUsage = R"(usage: near_bench --scene FILE --output F
   --warmup N      ticks before measuring (default 60)
   --frames N      frames to measure, of one tick each (default 600)
   --slow-us N     waste N microseconds in every tick, to prove that a comparison notices
-  --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
+  --assets DIR    folder that the paths of prefabs are relative to (default assets)
+  --cooked DIR    folder where near_cooker put the models (default .near/cooked)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
 
 bool parse_number(std::string_view text, uint32_t& value) {
@@ -94,6 +96,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.output = value;
         } else if (arg == "--assets") {
             options.assets = value;
+        } else if (arg == "--cooked") {
+            options.cooked = value;
         } else if (arg == "--cache") {
             options.cache = value;
         } else {
@@ -190,7 +194,7 @@ int run(const Options& options) {
         [&](std::string_view name, const nr::assets::Model& model) {
             return renderer->add_model(name, model);
         },
-        assets.root());
+        nr::path_from_utf8(options.cooked));
 
     Times times;
     std::vector<nr::SlotCommand> commands;

@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa e relatos reproduzíveis. Áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, faltam pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -40,6 +40,7 @@ NEAR/
     rhi/                        Vulkan: device, memória, comandos, pipelines
     sim/                        World, tick, comandos, eventos, FSM, cenas
     assets/                     formato cozido, carregamento, hot reload
+    cook/                       importa as fontes e grava o cozido; o jogo não a inclui
     physics/                    Jolt
     net/                        transporte, replicação
     render/                     cena de render, passes, shaders .slang
@@ -51,8 +52,9 @@ NEAR/
   apps/
     near_game/                  executável com janela
     near_headless/              simulação sem GPU: testes e host dedicado
+    near_cooker/                cozinha os assets que mudaram
     editor/                     ferramenta humana (fase 7)
-  tools/                        near.py (CLI) e cooker
+  tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
   tests/                        unitários, cenários, replays, imagens de referência
   docs/
@@ -70,6 +72,7 @@ apresentação        render · audio · ui             │
 simulação           physics · net · sim ◄───────────┘
 base                assets · data · input · platform · rhi
                     core
+só ferramentas      cook (importa as fontes; usa assets, data e core)
 ```
 
 **Regra central:** `sim`, `physics`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
@@ -215,7 +218,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 - **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e textura próprios. `color` (sRGB) multiplica a cor de qualquer um deles. `viewpoint` faz da entidade uma câmera que olha para `target`. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
 - **Jogador entra na cena por `player_start`.** Quando um slot começa a mandar comandos e ainda não tem entidade, o ponto de partida dele cria `player_<slot>` a partir do prefab citado, no fim do tick. Quem joga está em `World::players.active`, que também vai no snapshot.
 - **Caminho de asset em componente é `AssetRef`.** Carregar a cena falha, com linha e coluna, quando o arquivo não existe.
-- **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
+- **Assets são referenciados por caminho lógico** (`models/crate.glb`). O arquivo cozido tem o mesmo nome, com `.cooked` no fim, e o jogo guarda o hash do caminho para não comparar texto a cada tick. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
 - Só se grava o que difere do padrão ou do prefab. Entidades em ordem alfabética, componentes na ordem do schema, campos na ordem da declaração.
 - A escrita é **canônica** (campos na ordem da declaração, indentação de 2 espaços, números na forma exata mais curta: `0.1`, nunca `0.10000000149011612`) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
 - `version` permite migração automática.
@@ -298,8 +301,10 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 
 ## 9. Assets
 
-- Fonte em `assets/`, resultado cozido em `.near/cooked/`. O runtime carrega só o cozido.
-- Cozinha incremental por hash de conteúdo mais versão do cozinheiro; funciona como biblioteca e como CLI.
+- Fonte em `assets/`, resultado cozido em `.near/cooked/`. O runtime carrega só o cozido, e os importadores (glTF) ficam em `engine/cook`, que o jogo não inclui.
+- Cozinha incremental, como biblioteca (`cook::cook`) e como CLI (`near cook`). Cada arquivo cozido guarda o hash da fonte, dos arquivos que ela usa e da versão da cozinha (`kCookVersion`, `kCookedFormat`); não há um índice à parte. Um teste acusa mudança no resultado sem versão nova.
+- O arquivo cozido leva o hash do próprio conteúdo. Danificado ou de outra versão, o jogo diz qual é e manda rodar `near cook`, que o refaz.
+- `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
 - Hot reload de shaders, texturas, materiais, malhas e JSON enquanto o jogo roda.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
 - Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.

@@ -1,4 +1,4 @@
-#include "assets/model.h"
+#include "cook/gltf.h"
 #include "core/file.h"
 #include "support/temp_dir.h"
 
@@ -12,6 +12,7 @@
 
 using namespace nr;
 using namespace nr::assets;
+using nr::cook::read_gltf;
 
 namespace {
 

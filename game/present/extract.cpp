@@ -1,6 +1,6 @@
 #include "game/present/extract.h"
 
-#include "core/file.h"
+#include "assets/cooked.h"
 #include "core/hash.h"
 #include "game/sim/components.h"
 
@@ -94,8 +94,7 @@ nr::Result<uint32_t> Extractor::file(const nr::AssetRef& asset) {
     if (const auto known = files_.find(key); known != files_.end()) {
         return known->second;
     }
-    const nr::Result<nr::assets::Model> model =
-        nr::assets::read_gltf(assets_ / nr::path_from_utf8(asset.path));
+    const nr::Result<nr::assets::Model> model = nr::assets::load_model(cooked_, asset.path);
     if (!model) {
         return std::unexpected(model.error());
     }

@@ -25,10 +25,10 @@ using ModelLoader =
 
 class Extractor {
 public:
-    // `assets` is the folder the paths of models are relative to.
-    Extractor(ModelLoader load_model, std::filesystem::path assets)
+    // `cooked` is the folder where near cook puts the models.
+    Extractor(ModelLoader load_model, std::filesystem::path cooked)
         : load_model_(std::move(load_model))
-        , assets_(std::move(assets)) {}
+        , cooked_(std::move(cooked)) {}
 
     // After loading and after every tick. The state before it becomes the start of the interpolation. Loads
     // models seen for the first time, and fails when one cannot be loaded.
@@ -89,7 +89,7 @@ private:
     nr::Result<void> choose_capsule(Drawn& drawn, float radius, float half_height);
 
     ModelLoader load_model_;
-    std::filesystem::path assets_;
+    std::filesystem::path cooked_;
     std::vector<std::vector<nr::render::Part>> models_;
     // By the hash of the path, so no string is compared in a tick. Only looked up, never iterated.
     std::unordered_map<uint64_t, uint32_t> files_;

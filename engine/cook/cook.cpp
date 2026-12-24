@@ -1,0 +1,135 @@
+#include "cook/cook.h"
+
+#include "assets/cooked.h"
+#include "cook/gltf.h"
+#include "core/file.h"
+#include "core/hash.h"
+
+#include <algorithm>
+#include <array>
+#include <span>
+#include <string_view>
+#include <system_error>
+#include <utility>
+
+namespace nr::cook {
+namespace {
+
+// Change it when the same source has to give another result. tests/cook/cook_test.cpp notices when it was
+// forgotten.
+constexpr uint32_t kCookVersion = 1;
+
+bool is_model(const std::filesystem::path& path) {
+    return path.extension() == ".glb" || path.extension() == ".gltf";
+}
+
+// Hash of everything the cooked file depends on.
+Result<uint64_t> key_of(const std::filesystem::path& source, const std::vector<std::string>& files) {
+    const std::array versions{kCookVersion, assets::kCookedFormat};
+    uint64_t key = hash_bytes(std::as_bytes(std::span(versions)));
+    std::vector<std::filesystem::path> paths{source};
+    for (const std::string& file : files) {
+        key = hash_string(file, key);
+        paths.push_back(source.parent_path() / path_from_utf8(file));
+    }
+    for (const std::filesystem::path& path : paths) {
+        const Result<std::vector<std::byte>> bytes = read_bytes(path);
+        if (!bytes) {
+            return std::unexpected(bytes.error());
+        }
+        key = hash_bytes(*bytes, key);
+    }
+    return key;
+}
+
+bool is_current(const std::filesystem::path& source, const std::filesystem::path& target) {
+    const Result<std::vector<std::byte>> file = read_bytes(target);
+    if (!file) {
+        return false;
+    }
+    const Result<assets::CookedSource> made_from = assets::cooked_source(*file);
+    if (!made_from) {
+        return false;
+    }
+    const Result<uint64_t> key = key_of(source, made_from->files);
+    return key && *key == made_from->key;
+}
+
+Result<void> cook_model(const std::filesystem::path& source, const std::filesystem::path& target) {
+    Result<std::vector<std::string>> files = gltf_files(source);
+    if (!files) {
+        return std::unexpected(std::move(files).error());
+    }
+    // Before reading the model: if a file changes meanwhile, the key is the old one and it is cooked again.
+    Result<uint64_t> key = key_of(source, *files);
+    if (!key) {
+        return forward_error(std::move(key), "used by {}", path_to_utf8(source));
+    }
+    const Result<assets::Model> model = read_gltf(source);
+    if (!model) {
+        return std::unexpected(model.error());
+    }
+    Result<void> written =
+        write_atomic(target, assets::write_cooked(*model, {.key = *key, .files = std::move(*files)}));
+    // On Windows a file cannot be replaced while another process reads it, such as a second cook that has
+    // just written the same.
+    if (!written && is_current(source, target)) {
+        return {};
+    }
+    return written;
+}
+
+} // namespace
+
+Result<Report> cook(const std::filesystem::path& assets, const std::filesystem::path& output, bool force) {
+    std::vector<std::filesystem::path> sources;
+    std::error_code error;
+    for (std::filesystem::recursive_directory_iterator it(assets, error), end; !error && it != end;
+         it.increment(error)) {
+        if (it->is_directory() && path_to_utf8(it->path().filename()).starts_with('_')) {
+            it.disable_recursion_pending();
+        } else if (it->is_regular_file() && is_model(it->path())) {
+            sources.push_back(it->path());
+        }
+    }
+    if (error) {
+        return fail("cannot list the assets in {}: {}", path_to_utf8(assets), error.message());
+    }
+    std::ranges::sort(sources);
+
+    Report report;
+    std::vector<std::filesystem::path> targets;
+    targets.reserve(sources.size());
+    for (const std::filesystem::path& source : sources) {
+        const std::string name = path_to_utf8(source.lexically_relative(assets));
+        const std::filesystem::path& target = targets.emplace_back(assets::cooked_path(output, name));
+        if (!force && is_current(source, target)) {
+            ++report.current;
+        } else if (Result<void> cooked = cook_model(source, target); cooked) {
+            report.cooked.push_back(name);
+        } else {
+            report.errors.push_back(std::move(cooked).error());
+        }
+    }
+
+    // What is left of assets that were deleted or renamed. Listed first: the folder changes while deleting.
+    std::vector<std::filesystem::path> old;
+    if (std::filesystem::is_directory(output, error)) {
+        for (std::filesystem::recursive_directory_iterator it(output, error), end; !error && it != end;
+             it.increment(error)) {
+            if (it->path().extension() == ".cooked" &&
+                std::ranges::find(targets, it->path()) == targets.end()) {
+                old.push_back(it->path());
+            }
+        }
+    }
+    std::ranges::sort(old);
+    for (const std::filesystem::path& path : old) {
+        if (std::filesystem::remove(path, error)) {
+            report.removed.push_back(path_to_utf8(path.lexically_relative(output).replace_extension()));
+        }
+    }
+    return report;
+}
+
+} // namespace nr::cook

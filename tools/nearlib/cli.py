@@ -42,6 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-assets", action="store_true", help="skip loading the scenes and prefabs in assets/")
     p.set_defaults(run=check.check)
 
+    p = commands.add_parser("cook", parents=[common], help="turn the assets that changed into what the game reads")
+    p.add_argument("--force", action="store_true", help="also what did not change")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.set_defaults(run=sim.cook)
+
     p = commands.add_parser("sim", parents=[common], help="simulate a scene without window and dump the state")
     p.add_argument("scene", help="path, or name under assets/scenes/")
     p.add_argument("--ticks", type=int, default=600, help="60 per second (default 600)")

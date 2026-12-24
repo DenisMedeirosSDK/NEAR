@@ -58,6 +58,7 @@ constexpr uint32_t kReportKey = 1u << 7; // F8
 struct Options {
     std::string scene = "assets/scenes/arena.json";
     std::string assets = "assets";
+    std::string cooked = ".near/cooked";
     std::string video_driver;
     std::string cache;
     std::string reports;
@@ -76,7 +77,8 @@ struct Options {
 
 constexpr std::string_view kUsage = R"(usage: near_game [options]
   --scene FILE    scene to load (default assets/scenes/arena.json)
-  --assets DIR    folder that the paths of prefabs and models are relative to (default assets)
+  --assets DIR    folder that the paths of prefabs are relative to (default assets)
+  --cooked DIR    folder where near_cooker put the models (default .near/cooked)
   --size WxH      window size (default 1280x720)
   --frames N      quit after N frames; for tests (default: when the window closes)
   --fps N         frames per second at most (default: the display's refresh rate)
@@ -148,6 +150,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.scene = value;
         } else if (arg == "--assets") {
             options.assets = value;
+        } else if (arg == "--cooked") {
+            options.cooked = value;
         } else if (arg == "--cache") {
             options.cache = value;
         } else if (arg == "--reports") {
@@ -326,7 +330,7 @@ int run(const Options& options) {
         [&](std::string_view name, const nr::assets::Model& model) {
             return renderer->add_model(name, model);
         },
-        assets.root());
+        nr::path_from_utf8(options.cooked));
     nr::render::Frame frame;
     std::vector<game::PlayerLook> looks;
     std::vector<nr::render::View> scene_view; // until somebody plays
