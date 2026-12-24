@@ -115,6 +115,12 @@ struct SubPair {
 // Contact callbacks come from several threads in any order: they only record, and step() sorts.
 class ContactRecorder final : public JPH::ContactListener {
 public:
+    ContactRecorder() {
+        constexpr size_t kUsualChanges = 1024;
+        changes_.reserve(kUsualChanges);
+        taken_.reserve(kUsualChanges);
+    }
+
     struct Change {
         SubPair pair;
         bool added;
@@ -285,7 +291,8 @@ struct PhysicsWorld { // NOLINT(clang-analyzer-optin.performance.Padding)
     std::vector<JPH::uint32> free_indices;
     std::vector<JPH::uint8> sequences;
     // Contacts come and go every step: their nodes are reused instead of going back to the heap.
-    std::pmr::unsynchronized_pool_resource contact_nodes;
+    std::pmr::monotonic_buffer_resource contact_memory{size_t{64} * 1024};
+    std::pmr::unsynchronized_pool_resource contact_nodes{&contact_memory};
     // Touching sub-shape pairs, and how many per body pair: a body pair begins at 1 and ends at 0. Jolt
     // reports contacts of bodies that fall asleep as removed; those stay in `touching` and also go to
     // `dormant` until the body wakes up (the contact comes back) or is removed.

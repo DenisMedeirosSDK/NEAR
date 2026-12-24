@@ -306,22 +306,28 @@ TEST_CASE("match: in the middle of the game, a tick does not touch the heap") {
     const Result<std::string> scene =
         read_text(std::filesystem::path(NEAR_SOURCE_DIR) / "assets/scenes/arena.json");
     REQUIRE(scene);
-    Arena arena(*scene, 4);
-    uint64_t allocations = 0;
-    int ticks = 0;
-    uint64_t first = 0;
-    // The first minute fills the containers that are kept between ticks.
-    for (int i = 0; i < 7200; ++i) {
-        for (SlotCommand& command : arena.commands) {
-            command.command = game::bot_command(arena.world, command.slot, command.slot == 0);
+    // Different matches, because what grows is what sees more at once than ever before, which may take long.
+    for (int match = 0; match < 6; ++match) {
+        CAPTURE(match);
+        Arena arena(*scene, 4);
+        uint64_t allocations = 0;
+        uint64_t last = 0;
+        for (int i = 0; i < 4800; ++i) {
+            for (SlotCommand& command : arena.commands) {
+                command.command = game::bot_command(arena.world, command.slot, command.slot == 0);
+            }
+            if (i > 300 && i < 300 + match * 7) {
+                arena.commands[1].command.move_x = 100; // strays, and from here on it is another match
+            }
+            const AllocationCounter counter;
+            game::tick(arena.world, arena.commands);
+            // The first seconds fill the containers that are kept between ticks.
+            if (i >= 600 && counter.count() > 0) {
+                allocations += counter.count();
+                last = arena.world.tick;
+            }
         }
-        const AllocationCounter counter;
-        game::tick(arena.world, arena.commands);
-        if (i >= 3600 && counter.count() > 0) {
-            first = ticks++ == 0 ? arena.world.tick : first;
-            allocations += counter.count();
-        }
+        CHECK_MESSAGE(allocations == 0, allocations, " allocations, the last at tick ", last);
     }
-    CHECK_MESSAGE(allocations == 0, allocations, " allocations in ", ticks, " ticks, the first at ", first);
 }
 #endif

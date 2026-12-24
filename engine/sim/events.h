@@ -10,6 +10,7 @@
 
 #include <entt/entity/registry.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -22,6 +23,8 @@ struct Event {
     uint32_t sequence = 0; // order of emission within the tick, across all event types
     T data;
 };
+
+inline constexpr size_t kUsualEvents = 64; // of one type in a tick
 
 template <class T>
 struct EventQueue {
@@ -49,7 +52,10 @@ public:
     void add() {
         EventType type;
         type.name = reflect::snake_case(reflect::info<T>().name);
-        type.create = [](entt::registry& registry) { registry.ctx().emplace<EventQueue<T>>(); };
+        type.create = [](entt::registry& registry) {
+            // Room for more than a tick usually has, so that a busy one does not touch the heap.
+            registry.ctx().emplace<EventQueue<T>>().items.reserve(kUsualEvents);
+        };
         type.clear = [](entt::registry& registry) { registry.ctx().get<EventQueue<T>>().items.clear(); };
         type.collect = [](const entt::registry& registry, const data::WriteContext& context,
                           std::string_view name, std::vector<EventLine>& out) {
