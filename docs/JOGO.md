@@ -50,7 +50,7 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 
 ## 5. Fora do escopo da fase 3
 
-Som, menus, animação, sombras e rede local ficam para as fases 4 a 6. Sem itens, armas nem outros modos.
+Som, menus, animação e rede local ficam para as fases 5 e 6. As sombras chegaram na fase 4. Sem itens, armas nem outros modos.
 
 ## 6. Pronto quando
 

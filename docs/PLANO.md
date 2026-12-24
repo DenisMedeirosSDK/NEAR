@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 4. **Próxima etapa:** 4.15.
+**Fase atual:** 5. **Próxima etapa:** 5.1, detalhar a fase.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 4 estão detalhadas. As fases 5 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -172,7 +172,7 @@ Resultado: a arena tem materiais, luzes e sombras, tudo editável em texto, dent
 | [x] | **4.12** `near mv` | Mover um modelo, uma textura ou um material corrige as referências, e `near check` passa | `feat(tools): adiciona near mv` |
 | [x] | **4.13** Arena com materiais, luzes e sombras: a cena de referência, medida pelo `split_4` | `near shot` com 1 e 4 jogadores; os bots ainda terminam a partida | `feat(game): veste a arena` |
 | [x] | **4.14** Ajuste ao orçamento, só do que o `near bench` apontar | Todos os passes dentro de OTIMIZACOES, seção 2, com número antes e depois | `perf(...)`, um por otimização |
-| [ ] | **4.15** **[VOCÊ]** Jogar e julgar o visual; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 4` |
+| [x] | **4.15** **[VOCÊ]** Jogar e julgar o visual; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 4` |
 
 **Ordem:** a cozinha vem primeiro porque textura, malha e material passam por ela. O HDR vem antes do PBR, senão os materiais seriam ajustados duas vezes.
 
