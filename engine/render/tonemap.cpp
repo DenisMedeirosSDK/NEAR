@@ -18,13 +18,24 @@ struct Constants {
 
 Result<std::unique_ptr<Tonemap>> Tonemap::create(rhi::Device& device, VkFormat color) {
     std::unique_ptr<Tonemap> tonemap(new Tonemap(device));
-    const Result<VkPipeline> pipeline = device.create_pipeline(
-        {.name = "tonemap", .code = shaders::tonemap(), .color = color, .cull = VK_CULL_MODE_NONE});
+    tonemap->color_ = color;
+    if (Result<void> set = tonemap->set_shader(shaders::tonemap()); !set) {
+        return std::unexpected(std::move(set).error());
+    }
+    return tonemap;
+}
+
+Result<void> Tonemap::set_shader(std::span<const uint32_t> code) {
+    const Result<VkPipeline> pipeline = device_.create_pipeline(
+        {.name = "tonemap", .code = code, .color = color_, .cull = VK_CULL_MODE_NONE});
     if (!pipeline) {
         return std::unexpected(pipeline.error());
     }
-    tonemap->pipeline_ = *pipeline;
-    return tonemap;
+    if (pipeline_ != VK_NULL_HANDLE) {
+        device_.destroy(pipeline_);
+    }
+    pipeline_ = *pipeline;
+    return {};
 }
 
 Tonemap::~Tonemap() {

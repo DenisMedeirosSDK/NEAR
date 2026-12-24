@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import bench, build, check, cli, common, diff, doctor, sim, tidy_cache, toolchain  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, sim, tidy_cache, toolchain, watch  # noqa: E402
 
 
 def call(*argv):
@@ -185,6 +185,62 @@ class CookTest(unittest.TestCase):
 
     def test_success_gives_the_summary(self):
         self.assertEqual(self.cook_with(0, "3 cooked, 0 up to date\n"), ([], "3 cooked, 0 up to date"))
+
+
+class WatchTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        for name in ("assets/materials", "assets/_source", "shaders", "watch"):
+            (root / name).mkdir(parents=True)
+        self.root = root
+        self.watcher = watch.Watcher("dev", {}, root / "log", root / "watch", root / "assets", root / "shaders")
+        self.cooks: list[tuple[list[str], list[str]]] = []
+        for patch in (mock.patch.object(watch, "run_cooker", side_effect=lambda *_: self.cooks.pop(0)),
+                      mock.patch.object(sys, "stderr", io.StringIO())):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def told(self) -> list[str]:
+        """After two looks: the first sees the change, the second sees that it is over."""
+        self.watcher.file.write_text("", encoding="utf-8")
+        self.watcher.step()
+        self.assertEqual(self.watcher.file.read_text(encoding="utf-8"), "")
+        self.watcher.step()
+        return self.watcher.file.read_text(encoding="utf-8").splitlines()
+
+    def test_nothing_changed(self):
+        self.assertEqual(self.told(), [])
+
+    def test_a_texture_is_ready_before_the_material_that_uses_it(self):
+        (self.root / "assets/materials/gold.json").write_text("{}")
+        (self.root / "assets/wood.png").write_bytes(b"x")
+        (self.root / "assets/_source/make.py").write_text("")
+        self.cooks = [([], ["cooked wood.png", "1 cooked, 0 up to date"])]
+        self.assertEqual(self.told(), ["changed wood.png", "changed materials/gold.json"])
+        self.assertEqual(self.told(), [])
+
+    def test_a_problem_is_told_until_it_is_fixed(self):
+        (self.root / "assets/wood.png").write_bytes(b"x")
+        self.cooks = [(["wood.png:\n not a picture"], [])]
+        self.assertEqual(self.told(), ["clear", "problem wood.png: not a picture"])
+        (self.root / "assets/materials/gold.json").write_text("{}")
+        self.assertEqual(self.told(), ["changed materials/gold.json"])
+        (self.root / "assets/wood.png").write_bytes(b"good")
+        self.cooks = [([], ["cooked wood.png"])]
+        self.assertEqual(self.told(), ["changed wood.png", "clear"])
+
+    def test_the_shader_command_comes_from_the_build(self):
+        common_part = ("slangc.exe D:/e/scene.slang -target spirv -g2 -source-embed-style u32 -source-embed-name "
+                       "nr_spv_scene -depfile D:/b/scene.spv.h.d -o D:/b/scene.spv.h")
+        command = watch.slangc_command(rf'cmd.exe /C "cd /D D:\b && D:\t\{common_part} && cmake -E x"',
+                                       Path("out.spv"), windows=True)
+        self.assertEqual(command, [r"D:\t\slangc.exe", "D:/e/scene.slang", "-target", "spirv", "-g2", "-o", "out.spv"])
+        command = watch.slangc_command("cd /b && /t/slangc /e/ui.slang -g2 -depfile /b/ui.d -o /b/ui.spv.h && cmake",
+                                       Path("out.spv"), windows=False)
+        self.assertEqual(command, ["/t/slangc", "/e/ui.slang", "-g2", "-o", "out.spv"])
 
 
 class ReportTest(unittest.TestCase):

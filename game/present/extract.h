@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -28,6 +29,11 @@ struct Loader {
         model;
     std::function<nr::Result<nr::render::TextureId>(std::string_view, const nr::assets::Texture&)> texture;
     std::function<nr::Result<nr::render::MaterialId>(const nr::render::Material&)> material;
+    // Only for Extractor::reload.
+    std::function<nr::Result<void>(nr::render::TextureId, std::string_view, const nr::assets::Texture&)>
+        replace_texture;
+    std::function<nr::Result<void>(nr::render::MaterialId, const nr::render::Material&)> replace_material;
+    std::function<void(std::span<const nr::render::Part>)> remove_model;
 };
 
 // The renderer must stay where it is, and outlive the loader.
@@ -48,6 +54,13 @@ public:
     // After loading and after every tick. The state before it becomes the start of the interpolation. Loads
     // models and materials seen for the first time, and fails when one cannot be loaded.
     nr::Result<void> capture(const nr::World& world);
+
+    // The file of an asset changed: reads it again and draws with it from the next extract() on. False when
+    // nothing drawn so far uses it. When the new one is not valid, the old one stays.
+    nr::Result<bool> reload(const std::string& path);
+
+    // The next capture() is of another World.
+    void restart();
 
     // The last two captures mixed: alpha 0 is the one before, 1 the last. What did not exist before appears
     // where it is. Replaces frame.instances.
@@ -101,6 +114,7 @@ private:
     nr::Result<uint32_t> capsule(float radius, float half_height);
     nr::Result<uint32_t> file(const nr::AssetRef& asset);
     nr::Result<nr::render::TextureId> texture(const std::string& path);
+    nr::Result<nr::render::Material> read_material(const std::string& path);
     nr::Result<nr::render::MaterialId> material(const nr::AssetRef& asset);
     // Decides the model and the size.
     nr::Result<void> choose(Drawn& drawn, const nr::Visual& visual, const nr::physics::Collider* collider);

@@ -20,6 +20,7 @@ add_executable(near_tests
     core/time_test.cpp
     data/json_test.cpp
     data/serialize_test.cpp
+    game/changes_test.cpp
     game/character_test.cpp
     game/door_test.cpp
     game/extract_test.cpp
@@ -34,6 +35,8 @@ add_executable(near_tests
     render/furnace_test.cpp
     render/image_test.cpp
     render/passes_test.cpp
+    render/ranges_test.cpp
+    render/reload_test.cpp
     render/renderer_test.cpp
     rhi/device_test.cpp
     rhi/frames_test.cpp

@@ -7,6 +7,7 @@
 #include "assets/texture.h"
 #include "render/frame.h"
 #include "render/frame_data.h"
+#include "render/ranges.h"
 #include "rhi/device.h"
 
 #include <memory>
@@ -30,6 +31,14 @@ public:
     Result<TextureId> add_texture(std::string_view name, const assets::Texture& texture);
     Result<MaterialId> add_material(const Material& material);
 
+    // Reloading. The ids stay, and on failure what they name too. All of these wait for the GPU.
+    Result<void> set_shader(std::span<const uint32_t> code);
+    Result<void> replace_texture(TextureId id, std::string_view name, const assets::Texture& texture);
+    Result<void> replace_material(MaterialId id, const Material& material);
+    // The meshes, their materials and the textures of those. Nothing else may use them, and no frame may name
+    // them again.
+    void remove(std::span<const Part> parts);
+
     // Writes the frame's data to the copy that belongs to `slot` (Frames::slot), and decides what each view
     // draws.
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
@@ -45,7 +54,10 @@ public:
 private:
     struct Mesh {
         uint32_t first_lod = 0; // in lods_
-        uint32_t lod_count = 0;
+        uint32_t lod_count = 0; // 0 when it was removed
+        uint32_t first_index = 0;
+        uint32_t index_count = 0;
+        uint32_t vertex_count = 0;
         int32_t first_vertex = 0;
         assets::Sphere bounds;
         Mat4 from_cube{1.f}; // undoes the packing of positions
@@ -61,20 +73,29 @@ private:
         ViewStats stats;
     };
 
-    explicit Scene(rhi::Device& device)
-        : device_(device)
-        , memory_(device, "scene_frame_data") {}
+    explicit Scene(rhi::Device& device);
+
+    Result<void> write_material(uint32_t index, const Material& material);
+    Result<rhi::ImageHandle> make_image(std::string_view name, const assets::Texture& texture);
+    // Keeps the image until its texture is replaced or removed.
+    Result<TextureId> bind(rhi::ImageHandle image);
 
     rhi::Device& device_;
+    VkFormat color_ = VK_FORMAT_UNDEFINED;
+    VkFormat depth_ = VK_FORMAT_UNDEFINED;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
     rhi::BufferHandle vertices_;
     rhi::BufferHandle indices_;
     rhi::BufferHandle materials_;
-    uint32_t vertex_count_ = 0;
-    uint32_t index_count_ = 0;
-    uint32_t material_count_ = 0;
+    Ranges vertex_ranges_;
+    Ranges index_ranges_;
+    Ranges material_ranges_;
+    Ranges lod_ranges_;
     std::vector<Mesh> meshes_;
-    std::vector<assets::Lod> lods_; // of every mesh; the ranges are in indices_
+    std::vector<uint32_t> free_meshes_;
+    std::vector<assets::Lod> lods_;        // of every mesh; the ranges are in indices_
+    std::vector<Material> material_list_;  // as given, by id
+    std::vector<rhi::ImageHandle> images_; // by the index of the texture
 
     // Instances, and per view its constants, visible list and commands.
     FrameMemory memory_;

@@ -22,9 +22,6 @@ using namespace assets;
 
 namespace {
 
-constexpr fastgltf::Extensions kExtensions =
-    fastgltf::Extensions::KHR_mesh_quantization | fastgltf::Extensions::KHR_materials_emissive_strength;
-
 // The accessor, when it can be read as `type` without leaving its buffer.
 Result<const fastgltf::Accessor*> checked_accessor(const fastgltf::Asset& asset, size_t index,
                                                    fastgltf::AccessorType type, std::string_view what) {
@@ -403,7 +400,8 @@ Result<fastgltf::Asset> parse(const std::filesystem::path& path, fastgltf::Optio
     if (data.error() != fastgltf::Error::None) {
         return fail("{}: {}", shown, fastgltf::getErrorMessage(data.error()));
     }
-    fastgltf::Parser parser(kExtensions);
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_mesh_quantization |
+                            fastgltf::Extensions::KHR_materials_emissive_strength);
     auto asset = parser.loadGltf(data.get(), path.parent_path(), options);
     if (asset.error() != fastgltf::Error::None) {
         return fail("{}: {}", shown, fastgltf::getErrorMessage(asset.error()));

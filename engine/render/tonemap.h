@@ -5,6 +5,7 @@
 #include "rhi/device.h"
 
 #include <memory>
+#include <span>
 
 namespace nr::render {
 
@@ -16,6 +17,9 @@ public:
     Tonemap& operator=(const Tonemap&) = delete;
     ~Tonemap();
 
+    // Its own when created, and another one when it is reloaded. On failure the old one stays.
+    Result<void> set_shader(std::span<const uint32_t> code);
+
     // `light` is the index of the image in the array of textures.
     void draw(VkCommandBuffer commands, VkExtent2D extent, uint32_t light, float exposure) const;
 
@@ -24,6 +28,7 @@ private:
         : device_(device) {}
 
     rhi::Device& device_;
+    VkFormat color_ = VK_FORMAT_UNDEFINED;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
 };
 

@@ -23,6 +23,9 @@ public:
     // The "components" object of a prefab file: {"version": 1, "components": {...}}.
     Result<const json::Value*> prefab_components(std::string_view path);
 
+    // Whether this prefab was read, so a change in its file matters.
+    bool uses_prefab(std::string_view path) const { return prefabs_.contains(path); }
+
     // Error when there is no such file. Files found once are not looked for again.
     Result<void> check_file(std::string_view path);
 

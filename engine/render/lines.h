@@ -6,6 +6,7 @@
 #include "render/frame_data.h"
 
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace nr::render {
@@ -17,6 +18,9 @@ public:
     Lines(const Lines&) = delete;
     Lines& operator=(const Lines&) = delete;
     ~Lines();
+
+    // Its own when created, and another one when it is reloaded. On failure the old one stays.
+    Result<void> set_shader(std::span<const uint32_t> code);
 
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
     void draw(VkCommandBuffer commands) const;
@@ -35,6 +39,8 @@ private:
 
     rhi::Device& device_;
     FrameMemory memory_;
+    VkFormat color_ = VK_FORMAT_UNDEFINED;
+    VkFormat depth_ = VK_FORMAT_UNDEFINED;
     VkPipeline visible_ = VK_NULL_HANDLE;
     VkPipeline hidden_ = VK_NULL_HANDLE;
     std::vector<ViewDraw> views_;

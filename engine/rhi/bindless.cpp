@@ -103,6 +103,17 @@ Result<uint32_t> Device::bind_texture(ImageHandle image) {
         index = free_textures_.back();
         free_textures_.pop_back();
     }
+    write_texture(index, image);
+    return index;
+}
+
+void Device::rebind_texture(uint32_t index, ImageHandle image) {
+    NR_ASSERT(index < textures_, "texture {} of {} was never bound", index, textures_);
+    wait_idle();
+    write_texture(index, image);
+}
+
+void Device::write_texture(uint32_t index, ImageHandle image) {
     const VkDescriptorImageInfo info{.imageView = get(image).view, .imageLayout = use::kSampled.layout};
     const VkWriteDescriptorSet write{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                                      .dstSet = global_set_,
@@ -112,7 +123,6 @@ Result<uint32_t> Device::bind_texture(ImageHandle image) {
                                      .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                                      .pImageInfo = &info};
     vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
-    return index;
 }
 
 void Device::unbind_texture(uint32_t index) {

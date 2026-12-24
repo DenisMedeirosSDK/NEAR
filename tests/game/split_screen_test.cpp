@@ -145,6 +145,14 @@ TEST_CASE("image: points, time and messages over each player's view") {
     renderer->begin_ui({}, kSize, kTickSeconds);
     game::draw_hud(world, {}, kSize);
     check_reference("hud_nobody", must(renderer->capture(frame, kSize)), renderer->gpu());
+
+    // A mistake in a file that was changed with the game open.
+    renderer->begin_ui({}, kSize, 1.f / 60.f);
+    game::draw_problem(
+        "materials/gold.json:3:3: unknown field 'metalic' in MaterialFile; accepted: version, color, "
+        "color_texture, metallic, roughness\nscene.slang:141: undefined identifier 'lihgt'",
+        kSize);
+    check_reference("problem", must(renderer->capture(frame, kSize)), renderer->gpu());
 }
 
 TEST_CASE("camera: the screen is divided only between who is in the scene") {

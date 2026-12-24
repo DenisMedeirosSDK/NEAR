@@ -48,7 +48,17 @@ Loader loader_for(nr::render::Renderer& renderer) {
                 return renderer.add_texture(name, texture);
             },
         .material =
-            [&renderer](const nr::render::Material& material) { return renderer.add_material(material); }};
+            [&renderer](const nr::render::Material& material) { return renderer.add_material(material); },
+        .replace_texture =
+            [&renderer](nr::render::TextureId id, std::string_view name, const nr::assets::Texture& texture) {
+                return renderer.replace_texture(id, name, texture);
+            },
+        .replace_material =
+            [&renderer](nr::render::MaterialId id, const nr::render::Material& material) {
+                return renderer.replace_material(id, material);
+            },
+        .remove_model =
+            [&renderer](std::span<const nr::render::Part> parts) { renderer.remove_model(parts); }};
 }
 
 nr::Result<uint32_t> Extractor::load(std::string_view name, const nr::assets::Model& model) {
@@ -138,12 +148,8 @@ nr::Result<nr::render::TextureId> Extractor::texture(const std::string& path) {
     return loaded;
 }
 
-nr::Result<nr::render::MaterialId> Extractor::material(const nr::AssetRef& asset) {
-    const uint64_t key = nr::hash_string(asset.path);
-    if (const auto known = materials_.find(key); known != materials_.end()) {
-        return known->second;
-    }
-    const nr::Result<nr::assets::MaterialFile> file = nr::assets::load_material(folders_.assets, asset.path);
+nr::Result<nr::render::Material> Extractor::read_material(const std::string& path) {
+    const nr::Result<nr::assets::MaterialFile> file = nr::assets::load_material(folders_.assets, path);
     if (!file) {
         return std::unexpected(file.error());
     }
@@ -163,16 +169,66 @@ nr::Result<nr::render::MaterialId> Extractor::material(const nr::AssetRef& asset
                              Slot{file->emission_texture, material.emission_texture}}) {
         const nr::Result<nr::render::TextureId> id = texture(slot.path);
         if (!id) {
-            return nr::forward_error(nr::Result<nr::render::MaterialId>(std::unexpected(id.error())),
-                                     "in material '{}'", asset.path);
+            return std::unexpected(nr::Error(id.error()).with(std::format("in material '{}'", path)));
         }
         slot.id = *id;
     }
-    const nr::Result<nr::render::MaterialId> loaded = loader_.material(material);
+    return material;
+}
+
+nr::Result<nr::render::MaterialId> Extractor::material(const nr::AssetRef& asset) {
+    const uint64_t key = nr::hash_string(asset.path);
+    if (const auto known = materials_.find(key); known != materials_.end()) {
+        return known->second;
+    }
+    const nr::Result<nr::render::Material> material = read_material(asset.path);
+    if (!material) {
+        return std::unexpected(material.error());
+    }
+    const nr::Result<nr::render::MaterialId> loaded = loader_.material(*material);
     if (loaded) {
         materials_.emplace(key, *loaded);
     }
     return loaded;
+}
+
+nr::Result<bool> Extractor::reload(const std::string& path) {
+    const uint64_t key = nr::hash_string(path);
+    if (const auto known = textures_.find(key); known != textures_.end()) {
+        const nr::Result<nr::assets::Texture> texture = nr::assets::load_texture(folders_.cooked, path);
+        if (!texture) {
+            return std::unexpected(texture.error());
+        }
+        return loader_.replace_texture(known->second, path, *texture).transform([] { return true; });
+    }
+    if (const auto known = materials_.find(key); known != materials_.end()) {
+        const nr::Result<nr::render::Material> material = read_material(path);
+        if (!material) {
+            return std::unexpected(material.error());
+        }
+        return loader_.replace_material(known->second, *material).transform([] { return true; });
+    }
+    if (const auto known = files_.find(key); known != files_.end()) {
+        const nr::Result<nr::assets::Model> model = nr::assets::load_model(folders_.cooked, path);
+        if (!model) {
+            return std::unexpected(model.error());
+        }
+        // The new one may have other parts, so it has other ids.
+        nr::Result<std::vector<nr::render::Part>> parts = loader_.model(path, *model);
+        if (!parts) {
+            return std::unexpected(std::move(parts).error());
+        }
+        std::vector<nr::render::Part>& drawn = models_[known->second];
+        loader_.remove_model(drawn);
+        drawn = std::move(*parts);
+        return true;
+    }
+    return false;
+}
+
+void Extractor::restart() {
+    previous_ = {};
+    current_ = {};
 }
 
 nr::Result<void> Extractor::choose_capsule(Drawn& drawn, float radius, float half_height) {

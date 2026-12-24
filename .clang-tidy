@@ -1,10 +1,12 @@
 # Only checks that find real defects or enforce a project rule. Style belongs to clang-format.
+# EnumCastOutOfRange is off: it takes the flags that std and fastgltf combine with | for mistakes.
 Checks: >
   -*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-exception-escape,
   clang-analyzer-*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   concurrency-*,
   -concurrency-mt-unsafe,
   misc-definitions-in-headers,

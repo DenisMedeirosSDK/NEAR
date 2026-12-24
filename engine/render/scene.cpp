@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
+#include <optional>
+#include <tuple>
 
 namespace nr::render {
 
@@ -62,6 +64,7 @@ static_assert(sizeof(Constants) <= rhi::kPushConstantBytes);
 constexpr uint32_t kMaxVertices = 1'000'000;
 constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
+constexpr uint32_t kMaxLods = 16'384; // of all meshes together
 constexpr uint32_t kNotVisible = UINT32_MAX;
 // Before tone mapping, which darkens it.
 constexpr VkClearColorValue kSky{.float32 = {0.0566f, 0.0666f, 0.0866f, 1.f}};
@@ -80,14 +83,34 @@ VkFormat format_of(assets::TextureFormat format) {
 
 } // namespace
 
-Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color, VkFormat depth) {
-    std::unique_ptr<Scene> scene(new Scene(device));
+Scene::Scene(rhi::Device& device)
+    : device_(device)
+    , vertex_ranges_(kMaxVertices)
+    , index_ranges_(kMaxIndices)
+    , material_ranges_(kMaxMaterials)
+    , lod_ranges_(kMaxLods)
+    , memory_(device, "scene_frame_data") {}
+
+Result<void> Scene::set_shader(std::span<const uint32_t> code) {
     const Result<VkPipeline> pipeline =
-        device.create_pipeline({.name = "scene", .code = shaders::scene(), .color = color, .depth = depth});
+        device_.create_pipeline({.name = "scene", .code = code, .color = color_, .depth = depth_});
     if (!pipeline) {
         return std::unexpected(pipeline.error());
     }
-    scene->pipeline_ = *pipeline;
+    if (pipeline_ != VK_NULL_HANDLE) {
+        device_.destroy(pipeline_);
+    }
+    pipeline_ = *pipeline;
+    return {};
+}
+
+Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color, VkFormat depth) {
+    std::unique_ptr<Scene> scene(new Scene(device));
+    scene->color_ = color;
+    scene->depth_ = depth;
+    if (Result<void> set = scene->set_shader(shaders::scene()); !set) {
+        return std::unexpected(std::move(set).error());
+    }
 
     struct Wanted {
         rhi::BufferHandle& handle;
@@ -151,39 +174,62 @@ Result<MeshId> Scene::add_mesh(std::string_view name, const assets::Mesh& mesh) 
                         uint64_t{lod.first_index} + lod.index_count, mesh.indices.size());
         }
     }
-    if (mesh.vertices.size() > kMaxVertices - vertex_count_ ||
-        mesh.indices.size() > kMaxIndices - index_count_) {
+    const auto vertex_count = static_cast<uint32_t>(mesh.vertices.size());
+    const auto index_count = static_cast<uint32_t>(mesh.indices.size());
+    const auto lod_count = static_cast<uint32_t>(mesh.lods.size());
+    const std::optional<uint32_t> first_vertex = vertex_ranges_.take(vertex_count);
+    const std::optional<uint32_t> first_index = index_ranges_.take(index_count);
+    const std::optional<uint32_t> first_lod = lod_ranges_.take(lod_count);
+    const auto give_back = [&] {
+        for (const auto& [ranges, first, count] : {std::tuple(&vertex_ranges_, first_vertex, vertex_count),
+                                                   std::tuple(&index_ranges_, first_index, index_count),
+                                                   std::tuple(&lod_ranges_, first_lod, lod_count)}) {
+            if (first) {
+                ranges->give_back(*first, count);
+            }
+        }
+    };
+    if (!first_vertex || !first_index || !first_lod) {
+        give_back();
         return fail(
             "no room for the mesh '{}' ({} vertices, {} indices): {} of {} vertices and {} of {} indices "
             "are taken (engine/render/scene.cpp)",
-            name, mesh.vertices.size(), mesh.indices.size(), vertex_count_, kMaxVertices, index_count_,
+            name, vertex_count, index_count, vertex_ranges_.taken(), kMaxVertices, index_ranges_.taken(),
             kMaxIndices);
     }
-    if (Result<void> sent =
-            device_.upload(vertices_, VkDeviceSize{vertex_count_} * sizeof(assets::PackedVertex),
-                           std::as_bytes(std::span(mesh.vertices)));
-        !sent) {
+    Result<void> sent = device_.upload(vertices_, VkDeviceSize{*first_vertex} * sizeof(assets::PackedVertex),
+                                       std::as_bytes(std::span(mesh.vertices)));
+    if (sent) {
+        sent = device_.upload(indices_, VkDeviceSize{*first_index} * sizeof(uint32_t),
+                              std::as_bytes(std::span(mesh.indices)));
+    }
+    if (!sent) {
+        give_back();
         return std::unexpected(std::move(sent).error());
     }
-    if (Result<void> sent = device_.upload(indices_, VkDeviceSize{index_count_} * sizeof(uint32_t),
-                                           std::as_bytes(std::span(mesh.indices)));
-        !sent) {
-        return std::unexpected(std::move(sent).error());
+    lods_.resize(std::max<size_t>(lods_.size(), size_t{*first_lod} + lod_count));
+    for (uint32_t i = 0; i < lod_count; ++i) {
+        lods_[*first_lod + i] = mesh.lods[i];
+        lods_[*first_lod + i].first_index += *first_index;
     }
-    meshes_.push_back(
-        {.first_lod = static_cast<uint32_t>(lods_.size()),
-         .lod_count = static_cast<uint32_t>(mesh.lods.size()),
-         .first_vertex = static_cast<int32_t>(vertex_count_),
-         .bounds = mesh.bounds,
-         .from_cube = glm::scale(glm::translate(Mat4(1.f), mesh.cube.origin), Vec3(mesh.cube.size)),
-         .uv_range = Vec4(mesh.uv_low, mesh.uv_high - mesh.uv_low)});
-    for (assets::Lod lod : mesh.lods) {
-        lod.first_index += index_count_;
-        lods_.push_back(lod);
+    const Mesh added{.first_lod = *first_lod,
+                     .lod_count = lod_count,
+                     .first_index = *first_index,
+                     .index_count = index_count,
+                     .vertex_count = vertex_count,
+                     .first_vertex = static_cast<int32_t>(*first_vertex),
+                     .bounds = mesh.bounds,
+                     .from_cube =
+                         glm::scale(glm::translate(Mat4(1.f), mesh.cube.origin), Vec3(mesh.cube.size)),
+                     .uv_range = Vec4(mesh.uv_low, mesh.uv_high - mesh.uv_low)};
+    if (free_meshes_.empty()) {
+        meshes_.push_back(added);
+        return MeshId{static_cast<uint32_t>(meshes_.size() - 1)};
     }
-    vertex_count_ += static_cast<uint32_t>(mesh.vertices.size());
-    index_count_ += static_cast<uint32_t>(mesh.indices.size());
-    return MeshId{static_cast<uint32_t>(meshes_.size() - 1)};
+    const MeshId id{free_meshes_.back()};
+    free_meshes_.pop_back();
+    meshes_[id.index] = added;
+    return id;
 }
 
 Result<TextureId> Scene::add_texture(std::string_view name, const assets::Picture& picture) {
@@ -200,14 +246,10 @@ Result<TextureId> Scene::add_texture(std::string_view name, const assets::Pictur
     if (Result<void> sent = device_.upload(*image, std::as_bytes(std::span(picture.rgba))); !sent) {
         return std::unexpected(std::move(sent).error());
     }
-    const Result<uint32_t> index = device_.bind_texture(*image);
-    if (!index) {
-        return std::unexpected(index.error());
-    }
-    return TextureId{*index};
+    return bind(*image);
 }
 
-Result<TextureId> Scene::add_texture(std::string_view name, const assets::Texture& texture) {
+Result<rhi::ImageHandle> Scene::make_image(std::string_view name, const assets::Texture& texture) {
     const Result<rhi::ImageHandle> image =
         device_.create_image({.name = name,
                               .extent = {.width = texture.width, .height = texture.height},
@@ -215,22 +257,47 @@ Result<TextureId> Scene::add_texture(std::string_view name, const assets::Textur
                               .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                               .mips = texture.mips});
     if (!image) {
-        return std::unexpected(image.error());
+        return image;
     }
     if (Result<void> sent = device_.upload(*image, assets::mips_of(texture)); !sent) {
+        device_.destroy(*image);
         return std::unexpected(std::move(sent).error());
     }
-    const Result<uint32_t> index = device_.bind_texture(*image);
+    return image;
+}
+
+Result<TextureId> Scene::bind(rhi::ImageHandle image) {
+    const Result<uint32_t> index = device_.bind_texture(image);
     if (!index) {
+        device_.destroy(image);
         return std::unexpected(index.error());
     }
+    images_.resize(std::max<size_t>(images_.size(), size_t{*index} + 1));
+    images_[*index] = image;
     return TextureId{*index};
 }
 
-Result<MaterialId> Scene::add_material(const Material& material) {
-    if (material_count_ == kMaxMaterials) {
-        return fail("the engine holds {} materials and all are taken", kMaxMaterials);
+Result<TextureId> Scene::add_texture(std::string_view name, const assets::Texture& texture) {
+    const Result<rhi::ImageHandle> image = make_image(name, texture);
+    if (!image) {
+        return std::unexpected(image.error());
     }
+    return bind(*image);
+}
+
+Result<void> Scene::replace_texture(TextureId id, std::string_view name, const assets::Texture& texture) {
+    NR_ASSERT(id.index != 0 && id.index < images_.size(), "there is no texture {}", id.index);
+    const Result<rhi::ImageHandle> image = make_image(name, texture);
+    if (!image) {
+        return std::unexpected(image.error());
+    }
+    device_.rebind_texture(id.index, *image);
+    device_.destroy(images_[id.index]);
+    images_[id.index] = *image;
+    return {};
+}
+
+Result<void> Scene::write_material(uint32_t index, const Material& material) {
     const GpuMaterial gpu{.base_color = material.base_color,
                           .emission = material.emission,
                           .metallic = material.metallic,
@@ -240,12 +307,67 @@ Result<MaterialId> Scene::add_material(const Material& material) {
                           .normal_texture = material.normal_texture.index,
                           .emission_texture = material.emission_texture.index,
                           .unused = {}};
-    if (Result<void> sent = device_.upload(materials_, VkDeviceSize{material_count_} * sizeof(GpuMaterial),
+    if (Result<void> sent = device_.upload(materials_, VkDeviceSize{index} * sizeof(GpuMaterial),
                                            std::as_bytes(std::span(&gpu, 1)));
         !sent) {
-        return std::unexpected(std::move(sent).error());
+        return sent;
     }
-    return MaterialId{material_count_++};
+    material_list_.resize(std::max<size_t>(material_list_.size(), size_t{index} + 1));
+    material_list_[index] = material;
+    return {};
+}
+
+Result<MaterialId> Scene::add_material(const Material& material) {
+    const std::optional<uint32_t> index = material_ranges_.take(1);
+    if (!index) {
+        return fail("the engine holds {} materials and all are taken", kMaxMaterials);
+    }
+    if (Result<void> written = write_material(*index, material); !written) {
+        material_ranges_.give_back(*index, 1);
+        return std::unexpected(std::move(written).error());
+    }
+    return MaterialId{*index};
+}
+
+Result<void> Scene::replace_material(MaterialId id, const Material& material) {
+    NR_ASSERT(id.index < material_list_.size(), "there is no material {}", id.index);
+    device_.wait_idle();
+    return write_material(id.index, material);
+}
+
+void Scene::remove(std::span<const Part> parts) {
+    device_.wait_idle();
+    // Parts may share a material, and materials a texture. 0 is everybody's.
+    std::vector<uint32_t> materials;
+    std::vector<uint32_t> textures;
+    const auto add = [](std::vector<uint32_t>& to, uint32_t index) {
+        if (index != 0 && std::ranges::find(to, index) == to.end()) {
+            to.push_back(index);
+        }
+    };
+    for (const Part& part : parts) {
+        Mesh& mesh = meshes_[part.mesh.index];
+        NR_ASSERT(mesh.lod_count > 0, "the mesh {} was already removed", part.mesh.index);
+        vertex_ranges_.give_back(static_cast<uint32_t>(mesh.first_vertex), mesh.vertex_count);
+        index_ranges_.give_back(mesh.first_index, mesh.index_count);
+        lod_ranges_.give_back(mesh.first_lod, mesh.lod_count);
+        mesh = {};
+        free_meshes_.push_back(part.mesh.index);
+        add(materials, part.material.index);
+    }
+    for (const uint32_t index : materials) {
+        const Material& material = material_list_[index];
+        for (const TextureId& texture : {material.color_texture, material.surface_texture,
+                                         material.normal_texture, material.emission_texture}) {
+            add(textures, texture.index);
+        }
+        material_ranges_.give_back(index, 1);
+    }
+    for (const uint32_t index : textures) {
+        device_.unbind_texture(index);
+        device_.destroy(images_[index]);
+        images_[index] = {};
+    }
 }
 
 Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent) {
@@ -268,10 +390,10 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     auto* instances = reinterpret_cast<GpuInstance*>(memory);
     for (size_t i = 0; i < instance_count; ++i) {
         const Instance& instance = frame.instances[i];
-        NR_ASSERT(instance.mesh.index < meshes_.size(), "instance {} uses mesh {} of {}", i,
-                  instance.mesh.index, meshes_.size());
-        NR_ASSERT(instance.material.index < material_count_, "instance {} uses material {} of {}", i,
-                  instance.material.index, material_count_);
+        NR_ASSERT(instance.mesh.index < meshes_.size() && meshes_[instance.mesh.index].lod_count > 0,
+                  "instance {} uses mesh {}, which does not exist", i, instance.mesh.index);
+        NR_ASSERT(instance.material.index < material_list_.size(), "instance {} uses material {} of {}", i,
+                  instance.material.index, material_list_.size());
         const Mesh& mesh = meshes_[instance.mesh.index];
         const Mat4 rows = glm::transpose(instance.transform * mesh.from_cube);
         instances[i] = {.to_world = {rows[0], rows[1], rows[2]},

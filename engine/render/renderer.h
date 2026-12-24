@@ -13,6 +13,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -52,6 +53,15 @@ public:
     Result<MaterialId> add_material(const Material& material);
     // Its meshes, textures and materials.
     Result<std::vector<Part>> add_model(std::string_view name, const assets::Model& model);
+
+    // Reloading during the game, which stalls the frame. What an id names is replaced; when the new one is
+    // not valid, the old one stays.
+    Result<void> replace_texture(TextureId id, std::string_view name, const assets::Texture& texture);
+    Result<void> replace_material(MaterialId id, const Material& material);
+    // `name` is the one of a file in engine/render/shaders/, and `spirv` what slangc made of it.
+    Result<void> replace_shader(std::string_view name, std::span<const uint32_t> spirv);
+    // What add_model gave. No frame may use it from here on.
+    void remove_model(std::span<const Part> parts);
 
     // The window's size in pixels changed.
     void resize(platform::Extent size);

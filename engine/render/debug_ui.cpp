@@ -27,12 +27,10 @@ static_assert(sizeof(ImDrawVert) == 20, "shaders/ui.slang reads vertices of 5 wo
 
 Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& scene, VkFormat color) {
     std::unique_ptr<DebugUi> ui(new DebugUi(device));
-    const Result<VkPipeline> pipeline = device.create_pipeline(
-        {.name = "ui", .code = shaders::ui(), .color = color, .cull = VK_CULL_MODE_NONE, .blend = true});
-    if (!pipeline) {
-        return std::unexpected(pipeline.error());
+    ui->color_ = color;
+    if (Result<void> set = ui->set_shader(shaders::ui()); !set) {
+        return std::unexpected(std::move(set).error());
     }
-    ui->pipeline_ = *pipeline;
 
     ui->context_ = ImGui::CreateContext();
     ImGui::SetCurrentContext(ui->context_);
@@ -60,6 +58,19 @@ Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& sce
     }
     io.Fonts->SetTexID(ImTextureID{texture->index});
     return ui;
+}
+
+Result<void> DebugUi::set_shader(std::span<const uint32_t> code) {
+    const Result<VkPipeline> pipeline = device_.create_pipeline(
+        {.name = "ui", .code = code, .color = color_, .cull = VK_CULL_MODE_NONE, .blend = true});
+    if (!pipeline) {
+        return std::unexpected(pipeline.error());
+    }
+    if (pipeline_ != VK_NULL_HANDLE) {
+        device_.destroy(pipeline_);
+    }
+    pipeline_ = *pipeline;
+    return {};
 }
 
 DebugUi::~DebugUi() {

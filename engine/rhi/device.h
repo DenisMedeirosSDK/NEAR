@@ -126,6 +126,8 @@ public:
     // destroying the image, give the index back: it is reused once no frame in flight can read it.
     Result<uint32_t> bind_texture(ImageHandle image);
     void unbind_texture(uint32_t index);
+    // Another image in the same index, for what is reloaded. Waits for the GPU.
+    void rebind_texture(uint32_t index, ImageHandle image);
 
     // Once per command buffer, before drawing.
     void bind_globals(VkCommandBuffer commands) const;
@@ -140,6 +142,9 @@ public:
     // Everything the game needs is loaded: the pipeline cache is saved, and creating another pipeline is
     // logged as an error, because it stalls the frame.
     void end_loading();
+
+    // To reload something during the game, stall included.
+    void begin_loading() { loading_ = true; }
 
     // The handle dies now; the memory is freed by collect() after the GPU finishes the next submission, so
     // the commands being recorded may still use it.
@@ -192,6 +197,7 @@ private:
     void destroy_pipeline_objects();
     void save_pipeline_cache();
     void retire(Retired retired);
+    void write_texture(uint32_t index, ImageHandle image);
     void release(const Retired& retired);
     void release_everything();
     static VKAPI_ATTR VkBool32 VKAPI_CALL on_message(VkDebugUtilsMessageSeverityFlagBitsEXT severity,

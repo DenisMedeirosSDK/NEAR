@@ -44,6 +44,9 @@ public:
     // Once per tick, ordered by slot. A button pressed and released between two ticks still counts, once.
     std::span<const nr::SlotCommand> commands();
 
+    // Another map of keys and buttons, from the next update() on.
+    void use(Controls controls) { controls_ = std::move(controls); }
+
     // Turns the camera of a slot, such as when its player was put somewhere else.
     void look(uint8_t slot, float yaw);
 

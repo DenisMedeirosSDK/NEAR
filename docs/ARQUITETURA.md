@@ -311,7 +311,8 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - **O fim do nome diz o que a textura guarda**: `_normal` são normais (verde para cima); `_surface` traz oclusão, rugosidade e metal em vermelho, verde e azul; qualquer outro nome é cor. Usar uma no lugar da outra é erro.
 - Textura cozida é BC7 (cor em sRGB, ou dados) ou BC5 (normais), com todos os mipmaps: um quarto da memória do original. A média dos mipmaps é feita em luz, e a das normais, em direção.
 - `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
-- Hot reload de shaders, texturas, materiais, malhas e JSON enquanto o jogo roda.
+- **Hot reload** de shader, textura, material, malha, cena, prefab e controles com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
+- Mudar a cena ou um prefab que ela usa começa outra partida: o replay precisa partir de uma cena só. Os jogadores continuam nos seus slots.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
 - Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.
 

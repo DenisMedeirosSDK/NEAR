@@ -25,6 +25,7 @@ target_link_libraries(near_game_input PUBLIC near::game_sim near::input PRIVATE 
 find_package(imgui CONFIG REQUIRED)
 add_library(near_game_present STATIC
     present/camera.cpp
+    present/changes.cpp
     present/debug.cpp
     present/extract.cpp
     present/hud.cpp

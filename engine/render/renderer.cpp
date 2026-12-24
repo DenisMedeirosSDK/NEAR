@@ -252,6 +252,44 @@ Result<MaterialId> Renderer::add_material(const Material& material) {
     return impl_->scene->add_material(material);
 }
 
+Result<void> Renderer::replace_texture(TextureId id, std::string_view name, const assets::Texture& texture) {
+    return impl_->scene->replace_texture(id, name, texture);
+}
+
+Result<void> Renderer::replace_material(MaterialId id, const Material& material) {
+    return impl_->scene->replace_material(id, material);
+}
+
+void Renderer::remove_model(std::span<const Part> parts) {
+    impl_->scene->remove(parts);
+}
+
+Result<void> Renderer::replace_shader(std::string_view name, std::span<const uint32_t> spirv) {
+    constexpr uint32_t kMagic = 0x07230203;
+    if (spirv.size() < 5 || spirv[0] != kMagic) {
+        return fail("the shader '{}' is not SPIR-V", name);
+    }
+    const auto set = [&]() -> Result<void> {
+        if (name == "scene") {
+            return impl_->scene->set_shader(spirv);
+        }
+        if (name == "lines") {
+            return impl_->lines->set_shader(spirv);
+        }
+        if (name == "tonemap") {
+            return impl_->tonemap->set_shader(spirv);
+        }
+        if (name == "ui") {
+            return impl_->ui->set_shader(spirv);
+        }
+        return fail("no pass uses the shader '{}'", name);
+    };
+    impl_->device->begin_loading();
+    Result<void> done = set();
+    impl_->device->end_loading();
+    return done;
+}
+
 Result<std::vector<Part>> Renderer::add_model(std::string_view name, const assets::Model& model) {
     std::vector<TextureId> textures;
     textures.reserve(model.textures.size());

@@ -18,4 +18,7 @@ void draw_hud(const nr::World& world, std::span<const nr::render::View> views, n
 // One line at the bottom of the screen, for the person and not for a player.
 void draw_notice(const std::string& line, nr::platform::Extent size);
 
+// What is wrong with a file that was just changed, over the game until it is fixed.
+void draw_problem(const std::string& text, nr::platform::Extent size);
+
 } // namespace game

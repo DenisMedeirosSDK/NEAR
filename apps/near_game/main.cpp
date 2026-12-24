@@ -12,6 +12,7 @@
 #include "game/input/controls.h"
 #include "game/input/players.h"
 #include "game/present/camera.h"
+#include "game/present/changes.h"
 #include "game/present/debug.h"
 #include "game/present/extract.h"
 #include "game/present/hud.h"
@@ -36,9 +37,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <print>
 #include <span>
@@ -53,6 +57,7 @@ namespace {
 constexpr int kUsageError = 2;
 constexpr uint64_t kSeed = 1;
 constexpr double kNoticeSeconds = 4.0;
+constexpr double kWatchSeconds = 0.1;
 constexpr uint32_t kReportKey = 1u << 7; // F8
 
 struct Options {
@@ -63,6 +68,7 @@ struct Options {
     std::string cache;
     std::string reports;
     std::string load_state;
+    std::string watch;
     uint8_t bots = 0;
     bool report = false;
     std::optional<uint64_t> frames;
@@ -90,6 +96,7 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --bots K        players who play by themselves, in the last K of the 4 slots (0..4)
   --load-state FILE  continue from a saved state of this build instead of the scene as loaded
   --reports DIR   folder where F8 and crashes write what is needed to see a problem again (default: none)
+  --watch FILE    reload what this file says that changed; near run writes it (game/present/changes.h)
   --report        write a report at the end, as F8 does; for tests
   --hidden        do not show the window
   --no-render     do not draw; for machines without a GPU)";
@@ -158,6 +165,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.reports = value;
         } else if (arg == "--load-state") {
             options.load_state = value;
+        } else if (arg == "--watch") {
+            options.watch = value;
         } else if (arg == "--bots") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number || *number > game::kMaxLocalPlayers) {
@@ -256,41 +265,80 @@ public:
     CrashReports& operator=(const CrashReports&) = delete;
 };
 
-int run(const Options& options) {
-    nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
-    if (!report(scene)) {
-        return 1;
+// A game from its first tick. A changed scene starts another one.
+struct Session {
+    Session(const Options& options, nr::JobSystem& jobs, nr::Replay start)
+        : assets(nr::path_from_utf8(options.assets))
+        , world(game::make_schema(), kSeed)
+        , recorder(std::move(start)) {
+        nr::physics::attach(world, jobs);
+        world.assets = &assets;
     }
+
+    nr::Assets assets;
+    nr::World world;
+    nr::Recorder recorder;
+    nr::Snapshot start_state; // when it does not start from the scene
+};
+
+// `load_state` may be empty.
+nr::Result<std::unique_ptr<Session>> start_session(const Options& options, nr::JobSystem& jobs,
+                                                   const std::string& load_state) {
+    nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
+    if (!scene) {
+        return std::unexpected(std::move(scene).error());
+    }
+    nr::Replay start{options.scene, nr::hash_string(*scene), kSeed, {}};
+    if (!load_state.empty()) {
+        start.state = game::kStartState;
+    }
+    auto session = std::make_unique<Session>(options, jobs, std::move(start));
+    if (nr::Result<void> loaded = nr::load_scene_text(session->world, *scene, options.scene); !loaded) {
+        return std::unexpected(std::move(loaded).error());
+    }
+    if (!load_state.empty()) {
+        if (nr::Result<void> loaded = nr::load_state(session->world, nr::path_from_utf8(load_state));
+            !loaded) {
+            return std::unexpected(std::move(loaded).error());
+        }
+        session->world.save(session->start_state);
+    }
+    return session;
+}
+
+nr::Result<game::Controls> load_controls(const Options& options) {
+    const std::filesystem::path path =
+        nr::path_from_utf8(options.assets) / nr::path_from_utf8(game::kControlsPath);
+    const nr::Result<std::string> text = nr::read_text(path);
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    return game::read_controls(*text, nr::path_to_utf8(path));
+}
+
+nr::Result<void> reload_shader(nr::render::Renderer& renderer, const std::filesystem::path& folder,
+                               const std::string& name) {
+    const nr::Result<std::vector<std::byte>> bytes =
+        nr::read_bytes(folder / nr::path_from_utf8(name + ".spv"));
+    if (!bytes) {
+        return std::unexpected(bytes.error());
+    }
+    std::vector<uint32_t> words(bytes->size() / sizeof(uint32_t));
+    std::memcpy(words.data(), bytes->data(), words.size() * sizeof(uint32_t));
+    return renderer.replace_shader(name, words);
+}
+
+int run(const Options& options) {
     // Before the World, which uses it until it is gone.
     nr::JobSystem jobs(options.threads ? static_cast<uint32_t>(std::min<uint64_t>(*options.threads, 255))
                                        : nr::JobSystem::default_worker_count());
     nr::physics::initialize();
-    nr::World world(game::make_schema(), kSeed);
-    nr::physics::attach(world, jobs);
-    nr::Assets assets(nr::path_from_utf8(options.assets));
-    world.assets = &assets;
-    if (!report(nr::load_scene_text(world, *scene, options.scene))) {
+    nr::Result<std::unique_ptr<Session>> started = start_session(options, jobs, options.load_state);
+    if (!report(started)) {
         return 1;
     }
-
-    nr::Replay start{options.scene, nr::hash_string(*scene), kSeed, {}};
-    nr::Snapshot start_state;
-    if (!options.load_state.empty()) {
-        if (!report(nr::load_state(world, nr::path_from_utf8(options.load_state)))) {
-            return 1;
-        }
-        world.save(start_state);
-        start.state = game::kStartState;
-    }
-    nr::Recorder recorder(std::move(start));
-
-    const std::filesystem::path controls_path = assets.root() / nr::path_from_utf8(game::kControlsPath);
-    const nr::Result<std::string> controls_text = nr::read_text(controls_path);
-    if (!report(controls_text)) {
-        return 1;
-    }
-    nr::Result<game::Controls> controls =
-        game::read_controls(*controls_text, nr::path_to_utf8(controls_path));
+    std::unique_ptr<Session> session = std::move(*started);
+    nr::Result<game::Controls> controls = load_controls(options);
     if (!report(controls)) {
         return 1;
     }
@@ -333,7 +381,7 @@ int run(const Options& options) {
     std::vector<game::PlayerLook> looks;
     std::vector<nr::render::View> scene_view; // until somebody plays
     if (renderer) {
-        if (!report(extractor.capture(world))) {
+        if (!report(extractor.capture(session->world))) {
             return 1;
         }
         const nr::Result<nr::render::Camera> camera = extractor.camera();
@@ -349,8 +397,8 @@ int run(const Options& options) {
                                   const std::string& crash) {
         return game::write_report(
             nr::path_from_utf8(options.reports),
-            {.replay = &recorder.replay(),
-             .start_state = start_state.bytes,
+            {.replay = &session->recorder.replay(),
+             .start_state = session->start_state.bytes,
              .world = now,
              .picture = picture,
              .crash = crash,
@@ -373,8 +421,97 @@ int run(const Options& options) {
     std::vector<nr::SlotCommand> commands;
     std::string notice;
     nr::Stopwatch notice_clock;
+
+    game::Changes changes(nr::path_from_utf8(options.watch));
+    nr::Stopwatch watch_clock;
+    std::map<std::string, std::string> problems; // by the file that was changed
+    std::vector<std::string> told;               // by near run
+
+    // Another game from the scene as it is now. The one being played goes on when the scene is not valid.
+    const auto restart = [&]() -> nr::Result<void> {
+        nr::Result<std::unique_ptr<Session>> next = start_session(options, jobs, "");
+        if (!next) {
+            return std::unexpected(std::move(next).error());
+        }
+        if (renderer) {
+            extractor.restart();
+            nr::Result<void> captured = extractor.capture((*next)->world);
+            nr::Result<nr::render::Camera> camera = extractor.camera();
+            if (captured && camera) {
+                scene_view = {{.camera = *camera}};
+            } else {
+                extractor.restart();
+                if (nr::Result<void> back = extractor.capture(session->world); !back) {
+                    return back;
+                }
+                return captured ? std::unexpected(std::move(camera).error()) : std::move(captured);
+            }
+        }
+        session = std::move(*next);
+        step = nr::FixedStep();
+        return {};
+    };
+    // True when something in use changed.
+    const auto reload = [&](const std::string& path) -> nr::Result<bool> {
+        const std::filesystem::path file = nr::path_from_utf8(options.assets) / nr::path_from_utf8(path);
+        std::error_code none;
+        if (std::filesystem::equivalent(file, nr::path_from_utf8(options.scene), none) ||
+            session->assets.uses_prefab(path)) {
+            return restart().transform([] { return true; });
+        }
+        if (path == game::kControlsPath) {
+            nr::Result<game::Controls> next = load_controls(options);
+            if (!next) {
+                return std::unexpected(std::move(next).error());
+            }
+            players.use(std::move(*next));
+            return true;
+        }
+        return renderer ? extractor.reload(path) : false;
+    };
+    const auto apply = [&](const game::Change& change) {
+        if (change.kind == game::Change::Kind::Clear) {
+            told.clear();
+            return;
+        }
+        if (change.kind == game::Change::Kind::Problem) {
+            nr::log::warn("reload", "{}", change.what);
+            told.push_back(change.what);
+            return;
+        }
+        const bool shader = change.kind == game::Change::Kind::Shader;
+        if (shader && !renderer) {
+            return;
+        }
+        const nr::Result<bool> done =
+            shader ? reload_shader(*renderer, nr::path_from_utf8(options.watch).parent_path(), change.what)
+                         .transform([] { return true; })
+                   : reload(change.what);
+        if (!done) {
+            nr::log::warn("reload", "{} was not reloaded: {}", change.what, done.error().to_string());
+            problems[change.what] = done.error().to_string();
+            return;
+        }
+        problems.erase(change.what);
+        if (*done) {
+            nr::log::info("reload", "{}", change.what);
+            notice = "Recarregado: " + change.what;
+            notice_clock.restart();
+        }
+    };
+
     while (!options.frames || frames < *options.frames) {
         NR_FRAME_MARK();
+        if (!options.watch.empty() && watch_clock.seconds() >= kWatchSeconds) {
+            watch_clock.restart();
+            const std::vector<game::Change> changed = changes.poll();
+            std::ranges::for_each(changed, apply);
+            if (!changed.empty()) {
+                frame_clock.restart(); // the time it took is not a slow frame
+            }
+        }
+        nr::World& world = session->world;
+        nr::Recorder& recorder = session->recorder;
         const nr::platform::Events events = platform->poll();
         if (events.quit) {
             break;
@@ -450,8 +587,19 @@ int run(const Options& options) {
             game::draw_hud(world, player_views, size);
         };
         const bool noticing = !notice.empty() && notice_clock.seconds() < kNoticeSeconds;
-        if (panel.open || noticing || game::find_match(world) != nullptr) {
+        const bool broken = !problems.empty() || !told.empty();
+        if (panel.open || noticing || broken || game::find_match(world) != nullptr) {
             begin_ui();
+        }
+        if (broken) {
+            std::string text;
+            for (const auto& [path, problem] : problems) {
+                text += (text.empty() ? "" : "\n") + problem;
+            }
+            for (const std::string& problem : told) {
+                text += (text.empty() ? "" : "\n") + problem;
+            }
+            game::draw_problem(text, size);
         }
         if (noticing) {
             game::draw_notice(notice, size);
@@ -495,14 +643,14 @@ int run(const Options& options) {
         }
     }
     if (options.report) {
-        recorder.hash_last(world);
-        const auto folder = write_report(&world, nullptr, "");
+        session->recorder.hash_last(session->world);
+        const auto folder = write_report(&session->world, nullptr, "");
         if (!report(folder)) {
             return 1;
         }
         std::println("report: {}", nr::path_to_utf8(*folder));
     }
-    std::println("{} frames, tick {}{}", frames, world.tick,
+    std::println("{} frames, tick {}{}", frames, session->world.tick,
                  dropped > 0.0 ? std::format(", {:.0f} ms skipped", dropped * 1000.0) : std::string());
     return 0;
 }
