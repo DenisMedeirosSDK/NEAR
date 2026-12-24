@@ -1,11 +1,20 @@
 name: ci
 
+# Runs once per phase, on the pull request to main, and on demand (gh workflow run ci --ref <branch>). Each step
+# of a phase is proved locally (docs/PLANO.md, section 1); pushes to the phase branch are backups and run nothing.
+# Merging adds no new code, so pushes to main run nothing either.
 on:
-  push:
-    branches: [main, "fase-*"]
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   workflow_dispatch:
+    inputs:
+      gpu_only:
+        description: only the Linux jobs that render, to work on them without running the others
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,30 +31,54 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: windows-msvc, os: windows-2022, preset: dev }
-          - { name: linux-gcc, os: ubuntu-26.04, preset: dev }
-          - { name: linux-clang, os: ubuntu-26.04, preset: clang }
-          - { name: windows-asan, os: windows-2022, preset: asan }
-          - { name: linux-asan, os: ubuntu-26.04, preset: asan }
-          - { name: linux-ubsan, os: ubuntu-26.04, preset: ubsan }
-          - { name: linux-tsan, os: ubuntu-26.04, preset: tsan }
-          - { name: windows-ship, os: windows-2022, preset: ship }
+        # On Linux, asan includes UBSan. The first list is the jobs with lavapipe.
+        include: >-
+          ${{ fromJSON(inputs.gpu_only && '[
+            { "name": "linux-gcc", "os": "ubuntu-26.04", "preset": "dev" },
+            { "name": "linux-clang", "os": "ubuntu-26.04", "preset": "clang" }
+          ]' || '[
+            { "name": "windows-msvc", "os": "windows-2022", "preset": "dev" },
+            { "name": "linux-gcc", "os": "ubuntu-26.04", "preset": "dev" },
+            { "name": "linux-clang", "os": "ubuntu-26.04", "preset": "clang" },
+            { "name": "windows-asan", "os": "windows-2022", "preset": "asan" },
+            { "name": "linux-asan-ubsan", "os": "ubuntu-26.04", "preset": "asan" },
+            { "name": "linux-tsan", "os": "ubuntu-26.04", "preset": "tsan" },
+            { "name": "windows-ship", "os": "windows-2022", "preset": "ship" }
+          ]') }}
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.near/vcpkg-cache
     steps:
       - uses: actions/checkout@v7
         with:
           lfs: true
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: .near/vcpkg-cache
           key: vcpkg-${{ matrix.name }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**') }}
           restore-keys: vcpkg-${{ matrix.name }}-
       - name: Create the binary cache folder
         run: python -c "import os; os.makedirs(os.environ['VCPKG_DEFAULT_BINARY_CACHE'], exist_ok=True)"
+      # vcpkg's X11 ports use the system's X11 development packages, and build the rest with autotools.
+      - name: Install system packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev
+      # Lavapipe, Vulkan on the CPU. Not in the sanitizer jobs: they would watch the driver too.
+      - name: Install a software GPU
+        if: runner.os == 'Linux' && (matrix.preset == 'dev' || matrix.preset == 'clang')
+        run: |
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
+          echo "NEAR_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - name: Doctor
         run: python tools/near.py doctor
+      - name: Install the dependencies
+        run: python tools/near.py setup --preset ${{ matrix.preset }}
+      # Before the build, so that a job that fails later does not compile them all again on the next run.
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .near/vcpkg-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Build and test
         run: python tools/near.py test --preset ${{ matrix.preset }}
       - name: Simulate scenes and verify their replays, also across thread counts
@@ -54,6 +87,13 @@ jobs:
           python tools/near.py replay .near/out/ci.replay --verify --preset ${{ matrix.preset }}
           python tools/near.py sim many_bodies --ticks 300 --threads 0 --record .near/out/many.replay --preset ${{ matrix.preset }}
           python tools/near.py replay .near/out/many.replay --verify --threads 3 --preset ${{ matrix.preset }}
+      - name: Open the game without a display
+        run: python tools/near.py run sandbox --frames 120 --video-driver offscreen --no-render --preset ${{ matrix.preset }}
+      - name: Render without a display
+        if: env.NEAR_REQUIRE_GPU == '1'
+        run: |
+          python tools/near.py shot sandbox --tick 120 --physics --size 640x360 --preset ${{ matrix.preset }}
+          python tools/near.py run sandbox --frames 60 --size 640x360 --debug --video-driver offscreen --preset ${{ matrix.preset }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -63,6 +103,7 @@ jobs:
 
   check:
     name: check
+    if: ${{ !inputs.gpu_only }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -71,13 +112,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           lfs: true
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: .near/vcpkg-cache
           key: vcpkg-check-${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**') }}
           restore-keys: vcpkg-check-
       - name: Create the binary cache folder
         run: python -c "import os; os.makedirs(os.environ['VCPKG_DEFAULT_BINARY_CACHE'], exist_ok=True)"
+      - name: Install the dependencies
+        run: python tools/near.py setup
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .near/vcpkg-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       # Formatting is checked only here: clang-format output changes between versions, and this is the version
       # that ships with Visual Studio on the development machine.
       - name: Check

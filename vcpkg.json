@@ -7,8 +7,9 @@
     "doctest",
     "enkits",
     "entt",
+    "fastgltf",
     "glm",
-    "spdlog",
+    "imgui",
     {
       "name": "joltphysics",
       "features": [
@@ -16,12 +17,32 @@
       ]
     },
     {
+      "name": "sdl3",
+      "default-features": false,
+      "features": [
+        "vulkan",
+        {
+          "name": "x11",
+          "platform": "linux"
+        }
+      ]
+    },
+    {
+      "name": "shader-slang",
+      "host": true
+    },
+    "spdlog",
+    "stb",
+    {
       "name": "tracy",
       "default-features": false,
       "features": [
         "on-demand"
       ]
     },
+    "volk",
+    "vulkan-memory-allocator",
+    "vulkan-validationlayers",
     "xxhash"
   ]
 }

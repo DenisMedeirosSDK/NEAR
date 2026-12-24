@@ -25,30 +25,32 @@
 
 namespace nr::data {
 
-// Entity handles to names and back. Implemented by the World, which owns entities; data only carries it, so
-// references are written as "door_01" instead of a number that means nothing outside the process.
-class EntityNames {
+// What files refer to outside themselves. Implemented by the World; data only carries it. Entities are
+// written as "door_01" instead of a number that means nothing outside the process.
+class References {
 public:
     // Empty when the handle names nothing.
     virtual std::string_view name_of_handle(uint32_t handle) const = 0;
     virtual std::optional<uint32_t> find_handle(std::string_view name) const = 0;
+    // Error when the logical path names no file. Fine when there is no assets folder to look in.
+    virtual Result<void> check_asset(std::string_view path) const = 0;
 
 protected:
-    ~EntityNames() = default;
+    ~References() = default;
 };
 
 // A constructor rather than an aggregate: GCC warns about omitted members in braced initializers.
 struct ReadContext {
-    ReadContext(std::string_view source_name, const EntityNames* entity_names = nullptr)
+    ReadContext(std::string_view source_name, const References* known = nullptr)
         : source(source_name)
-        , names(entity_names) {}
+        , references(known) {}
 
     std::string_view source; // file name shown in errors
-    const EntityNames* names;
+    const References* references;
 };
 
 struct WriteContext {
-    const EntityNames* names = nullptr;
+    const References* references = nullptr;
 };
 
 // "scene.json:12:5: message"

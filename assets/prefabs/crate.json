@@ -3,6 +3,9 @@
   "components": {
     "transform": {},
     "rigid_body": {},
-    "collider": {}
+    "collider": {},
+    "visual": {
+      "model": "models/crate.glb"
+    }
   }
 }

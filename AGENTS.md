@@ -2,7 +2,7 @@
 
 Engine 3D em C++23 feita para que IAs desenvolvam jogos alterando código e arquivos de texto. A engine (`engine/`) e o jogo (`game/`) ficam no mesmo repositório e compilam juntos. Stack: Vulkan 1.3, Jolt Physics, EnTT, SDL3, Slang. Multiplayer local é requisito: até 4 jogadores na mesma tela, e depois rede local.
 
-**Estado atual:** fase 1 concluída. Além do build, do CI e de `engine/core`, existem `engine/data` (reflexão, JSON canônico, binário), `engine/sim` (`World`, tick fixo, comandos por slot, eventos, cenas e prefabs, snapshot, hash e replay), `engine/physics` (Jolt, também no snapshot) e um jogo mínimo em `game/sim`. `near sim`, `near replay`, `near diff-state` e a validação de `assets/` no `near check` funcionam. Ainda não há janela nem render. A próxima é a fase 2 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
+**Estado atual:** fase 2 concluída. A simulação da fase 1 (`engine/core`, `data`, `sim`, `physics` e `game/sim`) agora aparece na tela: `engine/platform` (janela SDL3), `engine/rhi` (Vulkan 1.3), `engine/assets` (glTF e imagens), `engine/render` (bindless, uma passagem por `View`, linhas e ImGui) e `game/present` (extração com interpolação, câmera, painel de debug). `near shot` gera o PNG de uma cena sem abrir janela, `near run` abre o jogo (F1 mostra o painel), e os testes de imagem rodam também no CI, em Vulkan por software. Ainda não há input de jogador, som, UI de jogo nem rede. A próxima é a fase 3 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
 
 ## Leitura obrigatória
 
@@ -39,7 +39,7 @@ Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a
 
 1. Ache o código real com busca. Não presuma que algo existe porque a documentação o descreve.
 2. Faça a menor mudança completa, incluindo os usos afetados.
-3. Verifique com `python tools/near.py`: `build`, `test` e `check` já existem; `sim` com dump e `shot` (olhe a imagem) chegam nas fases 1 e 2. Veja FERRAMENTAL, seção 4. Antes do commit, rode `test` nos presets `dev` e `clang`; mudanças em memória ou threads pedem também `asan`.
+3. Verifique com `python tools/near.py`: `build`, `test`, `check`, `sim` com dump e `shot` (olhe a imagem). Veja FERRAMENTAL, seção 4. Antes do commit, rode `test` nos presets `dev` e `clang` e o `check`; mudanças em memória, threads ou física pedem também `asan`. O CI só roda no pull request do fim da fase, então essa verificação local é a prova de cada etapa.
 4. Bug corrigido deixa um teste que falhava antes.
 5. Otimização traz número antes e depois.
 6. Ao concluir uma etapa do plano, marque-a e faça **um commit**, seguindo PLANO, seção 1. Nunca com build ou teste quebrado. Ao fim da fase, pull request, merge e tag seguem PLANO, seção 5: o usuário autorizou o merge quando o CI estiver verde.

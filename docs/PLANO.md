@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 2. **Próxima etapa:** 2.1.
+**Fase atual:** 3. **Próxima etapa:** 3.1.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -15,7 +15,7 @@ Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fas
 **Uma etapa concluída = um commit.** Cada linha das tabelas abaixo é uma etapa e traz a mensagem sugerida. O commit é feito quando tudo isto for verdade:
 
 1. A verificação da etapa passou.
-2. `near build` e `near test` passam por inteiro, não só a parte nova. A partir da etapa 0.10, `near check` também.
+2. `near test` passa por inteiro, não só a parte nova, nos presets `dev` e `clang`, e `near check` também. Mudança em memória, threads ou física pede ainda `asan`. É a única prova da etapa: o CI só roda no fechamento da fase.
 3. Os testes da etapa estão no mesmo commit que o código.
 4. A documentação afetada foi atualizada, e a etapa está marcada com `[x]` aqui.
 5. `git status` e `git diff --staged` foram conferidos: nada de `.near/`, binário gerado, segredo ou arquivo alheio à etapa.
@@ -46,9 +46,9 @@ Se a etapa ficou grande, divida em commits menores que compilem e passem nos tes
 | --- | --- |
 | Início da fase | Criar o branch `fase-N` a partir de `main` |
 | Cada etapa concluída | Commit no branch `fase-N` |
-| A partir da 0.5 | Push depois de cada commit, porque só o CI prova que funciona em Linux |
-| CI vermelho | Consertar antes de começar a próxima etapa |
-| Fim da fase | Pull request para `main`; quando todo o CI estiver verde, merge no GitHub (merge commit, sem squash) |
+| Cada commit | Push, como cópia de segurança. Não dispara CI |
+| Dúvida sobre o Linux no meio da fase | `gh workflow run ci --ref fase-N` dispara o CI à mão |
+| Fim da fase | Pull request para `main`, o que dispara o CI. Vermelho: consertar no branch, com commit `fix`. Verde: merge no GitHub (merge commit, sem squash) |
 | Depois do merge | Atualizar o `main` local (`git switch main` e `git pull --ff-only`), criar a tag `fase-N-concluida` e enviá-la |
 
 Nunca usar `push --force` em `main` nem reescrever commit já enviado.
@@ -120,17 +120,19 @@ Resultado: a IA consegue ver a cena por comando.
 
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
-| [ ] | **2.1** `platform`: janela SDL3 e laço principal em `near_game` | Abre, redimensiona e fecha sem vazamento no ASan | `feat(platform): adiciona janela SDL3 e laço principal` |
-| [ ] | **2.2** `rhi`: instância, device, recursos obrigatórios, validation layers e nomes de objetos | Recurso ausente gera mensagem clara; erro de validação derruba o teste | `feat(rhi): inicializa Vulkan 1.3` |
-| [ ] | **2.3** `rhi`: memória, frames em voo, destruição adiada e swapchain | Redimensionar e minimizar sem erro de validação | `feat(rhi): adiciona swapchain e frames em voo` |
-| [ ] | **2.4** Slang no CMake, pipelines e cache em disco | Triângulo na tela; alterar um `.slang` recompila só ele | `feat(render): adiciona shaders Slang e pipelines` |
-| [ ] | **2.5** Render sem janela, `near shot` e teste de imagem com tolerância | PNG gerado sem abrir janela; mudança de cor proposital falha | `feat(render): adiciona near shot e teste de imagem` |
-| [ ] | **2.6** Bindless, malhas primitivas, câmera reverse-Z e lista de `View` | `shot` mostra cubos; funciona com 1 e 2 views | `feat(render): adiciona bindless, malhas e views` |
-| [ ] | **2.7** Extração do `World` com interpolação | Cena da fase 1 visível; `sim` continua sem depender de `render` | `feat(render): extrai e interpola a simulação` |
-| [ ] | **2.8** Importação de glTF com textura e luz simples | Modelo de teste com orientação e escala corretas | `feat(assets): importa glTF` |
-| [ ] | **2.9** ImGui, colisores do Jolt em `shot --physics` e tempos de GPU no Tracy | Colisores alinhados com as malhas | `feat(render): adiciona ImGui e debug de física` |
-| [ ] | **2.10** Testes de imagem no CI com lavapipe | CI verde com referências próprias | `ci: roda testes de imagem por software` |
-| [ ] | **2.11** Fechamento | Critérios da fase | `docs: conclui a fase 2` |
+| [x] | **2.1** `platform`: janela SDL3 e laço principal em `near_game` | Abre, redimensiona e fecha sem vazamento no ASan | `feat(platform): adiciona janela SDL3 e laço principal` |
+| [x] | **2.2** `rhi`: instância, device, recursos obrigatórios, validation layers e nomes de objetos | Recurso ausente gera mensagem clara; erro de validação derruba o teste | `feat(rhi): inicializa Vulkan 1.3` |
+| [x] | **2.3** `rhi`: memória, frames em voo, destruição adiada e swapchain | Redimensionar e minimizar sem erro de validação | `feat(rhi): adiciona swapchain e frames em voo` |
+| [x] | **2.4** Slang no CMake, pipelines e cache em disco | Triângulo na tela; alterar um `.slang` recompila só ele | `feat(render): adiciona shaders Slang e pipelines` |
+| [x] | **2.5** Render sem janela, `near shot` e teste de imagem com tolerância | PNG gerado sem abrir janela; mudança de cor proposital falha | `feat(render): adiciona near shot e teste de imagem` |
+| [x] | **2.6** Bindless, malhas primitivas, câmera reverse-Z e lista de `View` | `shot` mostra cubos; funciona com 1 e 2 views | `feat(render): adiciona bindless, malhas e views` |
+| [x] | **2.7** Extração do `World` com interpolação | Cena da fase 1 visível; `sim` continua sem depender de `render` | `feat(render): extrai e interpola a simulação` |
+| [x] | **2.8** Importação de glTF com textura e luz simples | Modelo de teste com orientação e escala corretas | `feat(assets): importa glTF` |
+| [x] | **2.9** ImGui, colisores do Jolt em `shot --physics` e tempos de GPU no Tracy | Colisores alinhados com as malhas | `feat(render): adiciona ImGui e debug de física` |
+| [x] | **2.10** Testes de imagem no CI com lavapipe | CI verde com referências próprias | `ci: roda testes de imagem por software` |
+| [x] | **2.11** Fechamento | Critérios da fase | `docs: conclui a fase 2` |
+
+**Na 2.1:** o ASan do Windows não tem detector de vazamento. O teste de janela roda no ASan local sem erro de memória, e o vazamento é conferido no job `linux-asan-ubsan` do CI, com o driver `offscreen` do SDL.
 
 Na 2.8, o glTF é lido direto, pela biblioteca que vira o cozinheiro na fase 4. O runtime final só lê o formato cozido.
 
@@ -169,7 +171,7 @@ Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase
 ## 5. Fechamento de fase
 
 1. Critérios "Pronto quando" de ARQUITETURA, seção 12, conferidos um a um.
-2. Testes e CI verdes, sem teste desligado.
+2. Testes locais e CI do pull request verdes, sem teste desligado. O CI roda só aqui (FERRAMENTAL, seção 8).
 3. Da fase 3 em diante, `near bench` sem regressão.
 4. "Estado atual" no `AGENTS.md`, "Estado" nos documentos e "Fase atual" aqui atualizados.
 5. Commit de fechamento, push e pull request para `main`.

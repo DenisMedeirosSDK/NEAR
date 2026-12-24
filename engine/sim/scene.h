@@ -23,7 +23,8 @@ json::Value save_scene(const World& world);
 // compares each file in assets/ with.
 Result<std::string> format_scene(const Schema& schema, Assets& assets, std::string_view text,
                                  std::string_view source);
-Result<std::string> format_prefab(const Schema& schema, std::string_view text, std::string_view source);
+Result<std::string> format_prefab(const Schema& schema, Assets& assets, std::string_view text,
+                                  std::string_view source);
 
 // Whole state as JSON for `near sim --dump`: tick, state hash, and every component of every entity, sorted
 // by name.

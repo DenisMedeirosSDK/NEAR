@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-20):** fase 1 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `sim`, `replay` e `diff-state` existem e rodam no CI. Os demais comandos da seção 4 chegam com as fases seguintes.
+**Estado (2026-12-24):** fase 2 concluída. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `sim`, `replay`, `diff-state`, `run` e `shot` existem; o CI usa todos, menos `diff-state`. Os demais comandos da seção 4 chegam com as fases seguintes.
 
 ---
 
@@ -25,7 +25,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | ECS | EnTT | 4.0.0 | 1 |
 | JSON | Próprio (`engine/data/json.h`) | – | 1 |
 | Janela e input | SDL3 | 3.4.22 | 2 |
-| Vulkan | volk, VMA, vk-bootstrap | 1.4.363 / 3.5.0 / 1.4.363 | 2 |
+| Vulkan | volk, VMA | 1.4.363 / 3.5.0 | 2 |
 | Validation layers | vulkan-validationlayers | 1.4.363 | 2 |
 | Shaders | Slang (`slangc`) | 2026.24.2 | 2 |
 | glTF | fastgltf | 1.0.2 | 2 |
@@ -48,6 +48,7 @@ Animação começa com skinning próprio de glTF. Se faltar mistura e compressã
 | SDL_GPU, bgfx, NVRHI | Com alvo só em Vulkan, seriam uma camada a mais. O SDL_GPU também não tem bindless |
 | SDL_shadercross, glslang | O Slang cobre o caminho até SPIR-V |
 | Vulkan-Hpp | Custo de compilação; RAII por escopo não combina com destruição adiada |
+| vk-bootstrap | A escolha da GPU precisa listar o que falta em cada uma; o código próprio é curto e diz isso |
 | HFSM2, BehaviorTree.CPP | FSM própria como dado resolve. Reavaliar se a IA dos inimigos crescer |
 | Optick | Último release em 2022. Tracy faz o mesmo e está ativo |
 | glaze | Muito rápido, mas testa apenas com MSVC 14.50 ou mais novo, e o JSON não roda no runtime final |
@@ -81,6 +82,7 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 
 - **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
 - **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
+- **Testes com janela usam o driver `offscreen` do SDL**, que não precisa de tela: rodam no CI e com a tela bloqueada. A exceção é o teste da swapchain (`tests/rhi/frames_test.cpp`): `offscreen` só apresenta por Vulkan com `VK_EXT_headless_surface`, então ele abre uma janela real por um instante e se pula onde não há tela ou GPU.
 - **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
 
 ---
@@ -93,9 +95,9 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 | --- | --- | --- |
 | `dev` | Dia a dia, padrão | Otimizado (`/O2`) com asserts, símbolos e Tracy sob demanda |
 | `debug` | Depuração passo a passo | Sem otimização. Usa a CRT de release, como todos os presets, para que cada dependência seja compilada uma só vez |
-| `asan` | Memória | AddressSanitizer, com dependências também instrumentadas (triplet `-asan`) |
-| `clang` | Segunda opinião | clang-cl no Windows, Clang no Linux |
-| `tsan`, `ubsan` | Corridas e comportamento indefinido | Só Linux (CI), sempre com Clang |
+| `asan` | Memória | AddressSanitizer, com dependências também instrumentadas (triplet `-asan`). No Linux inclui o UndefinedBehaviorSanitizer: os dois combinam e cabem num só build |
+| `clang` | Segunda opinião | clang-cl no Windows, Clang no Linux. Liga `-Wshadow-all`, que pega localmente o que o `-Wshadow` do GCC recusa no CI |
+| `tsan` | Corridas | Só Linux (CI), sempre com Clang |
 | `ship` | Distribuição | LTO, sem asserts e sem ferramentas |
 
 Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Headers de terceiros entram como `SYSTEM`. O alvo de CPU é **x86-64-v3** (AVX2 e FMA), o mesmo que o Jolt assume por padrão.
@@ -106,12 +108,20 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - Arquivos listados explicitamente. `GLOB` esconde arquivo esquecido.
 - `CMAKE_EXPORT_COMPILE_COMMANDS` ligado, para clangd e clang-tidy.
 
+### Shaders
+
+- Um `.slang` por conjunto de entradas, em `engine/render/shaders/`, com `vertex_main` e `fragment_main`. `near_shaders` (`cmake/NearShaders.cmake`) compila cada um num módulo SPIR-V e o embute no executável; o nome é declarado em `engine/render/shaders.h`.
+- Shader com aviso não compila, e o `near build` mostra arquivo, linha e motivo. Mudar um `.slang` recompila só ele: 2,3 s com os links.
+- O que o driver compila fica em `.near/cache/pipelines.bin` (`near_game --cache DIR`). Com o arquivo danificado, o jogo avisa e o refaz.
+
 ### vcpkg
 
 - `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
 - Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
-- Use a feature `rtti` do `joltphysics` (a `debugrenderer` entra na fase 2, com o `near shot --physics`). Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
+- SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio, na fase 5), D-Bus e io_uring, que custam compilação e não são usados. `wayland` e `udev` (controles conectados com o jogo aberto) entram quando forem necessários. No Linux, os ports do X11 no vcpkg usam os pacotes de desenvolvimento do sistema, e o resto é compilado com autotools: `sudo apt install autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev` (o último é exigido pelas validation layers; o `doctor` confere os autotools, e o CI instala tudo).
+- Use a feature `rtti` do `joltphysics`. A `debugrenderer` fica de fora: o renderizador de debug do Jolt é um singleton, e os dois `World` de um teste o disputariam. O `near shot --physics` lê os triângulos das próprias formas (`physics::debug_lines`), que é o que a simulação usa. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
+- Nos triplets de sanitizer, as validation layers e as bibliotecas ligadas só a elas são compiladas sem sanitizer: são uma biblioteca que o loader do Vulkan abre à parte, e sob ASan o alocador delas (mimalloc) quebra.
 - Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
 
 ### Tempo de compilação
@@ -120,6 +130,7 @@ O ciclo da IA é limitado por compilar e testar, então isto é requisito. Meta:
 
 - ccache quando instalado, e `lld-link` em todos os presets menos `asan` e `ship`.
 - Medido na fase 0: recompilar um `.cpp` leva de 1,5 a 2,2 s; um header incluído em quase tudo, 6 s; `near test` sem mudanças, 2,8 s.
+- O `near check` lembra em `.near/tidy_cache.json` os arquivos que o clang-tidy já achou limpos e só repete os que mudaram: conteúdo, headers incluídos, flags, `.clang-tidy`, toolset ou a própria ferramenta. Do zero leva 114 s; sem mudanças, 1 s. No CI roda sempre completo.
 - PCH por módulo, só com `std` estável. Nada de PCH global.
 - Headers do Vulkan, Jolt, SDL e spdlog **só em `.cpp`** ou em header interno do módulo.
 - Forward declaration por padrão; templates pesados instanciados em um único `.cpp`.
@@ -136,11 +147,11 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `setup` | Baixa o vcpkg fixado e configura os presets. **Existe** |
 | `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
-| `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
+| `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena, prefab e modelo glTF carrega pelo próprio motor, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook` | Cozinha os assets alterados |
-| `run [cena]` | Abre o jogo |
+| `run [cena] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--no-render]` | Abre o jogo, com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F]` | Simula sem janela e escreve estado e eventos. `--bots K` põe jogadores roteirizados nos slots 0..K-1; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
-| `shot <cena> [--tick N] [--camera C] [--players K] -o F.png` | Renderiza uma imagem sem janela |
+| `shot <cena> [--tick N] [--camera C] [--players K] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). **Existe** |
 | `replay <arquivo> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [cena]` | Mede e compara com a referência |
@@ -175,9 +186,11 @@ Durante o jogo, **F8** grava `.near/reports/<data>/` com screenshot, estado do m
 | Replay | Mesmo hash por tick. Ao divergir, mostra o primeiro tick e os componentes |
 | Isolamento | Dois `World` no mesmo processo não se afetam |
 | Ida e volta | Carregar e salvar a cena gera arquivo idêntico |
-| Imagem | `near shot` contra a referência, com tolerância, sempre na mesma GPU |
+| Imagem | O quadro contra `tests/images/<gpu>/<nome>.png`, com tolerância. Cada GPU tem as próprias referências; sem elas, o teste se pula |
 | Rede | Host e clientes por `Loopback`, com atraso e perda |
 | Desempenho | `near bench`; ver OTIMIZACOES, seção 2 |
+
+Quando uma imagem diverge, o teste diz quantos pixels mudaram e o primeiro deles, e deixa em `.near/out/images/` a imagem obtida e a diferença em vermelho. `NEAR_UPDATE_IMAGES=1` com `near test image` regrava as referências; olhe-as antes do commit.
 
 Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de imagem ou hash é decisão consciente, explicada no commit, nunca um jeito de fazer o teste passar.
 
@@ -189,13 +202,15 @@ Todo bug corrigido deixa um teste que falhava antes. Atualizar referência de im
 | --- | --- | --- |
 | Validation layers, com sync validation | Erros de Vulkan; ligadas em `debug`, `dev` e testes. Um erro derruba o teste | Sim, texto |
 | ASan, UBSan, TSan | Memória, UB e corridas | Sim, texto |
-| Tracy | Tempo de CPU e GPU, memória e locks. Desligado até `nr::profiler::start()`, e só em localhost | Sim: `tracy-capture` e `tracy-csvexport` (feature `cli-tools`, a adicionar quando for usada) |
-| Debug renderer do Jolt | Ver colisores e contatos em `near shot --physics` | Sim, imagem |
+| Tracy | Tempo de CPU e GPU, memória e locks. Desligado sem `near run --profile`, e só em localhost. Cada passe do render é um `rhi::GpuZone`, que aparece também no painel do F1 | Sim: `tracy-capture -o t.tracy -s 3` e `tracy-csvexport -g t.tracy` para a GPU (feature `cli-tools`, fora do `vcpkg.json` até o `near bench` usá-la) |
+| Colisores | `near shot --physics`, ou a caixa `colliders` do painel. Os contatos estão nos eventos (`near sim --dump-events`) | Sim, imagem e texto |
 | RenderDoc | Inspecionar um frame | Parcial: captura por API, análise sobretudo humana |
 | Nsight Graphics | Desempenho fino da GPU | Humano. Confirme antes se a versão ainda suporta a série 10 |
 | Visual Studio | Depurador | Humano |
 
-Nomeie todo objeto e passe do Vulkan com `VK_EXT_debug_utils`: as mensagens passam a citar `shadow_atlas` em vez de um endereço.
+Nomeie todo objeto e passe do Vulkan com `VK_EXT_debug_utils` (`Device::set_name`): as mensagens passam a citar `shadow_atlas` em vez de um endereço.
+
+As validation layers vêm do vcpkg e não são registradas no sistema: o `rhi` aponta `VK_ADD_LAYER_PATH` para elas, liga a validação de sincronização e encerra o processo no primeiro erro de validação. As camadas implícitas que outros programas instalam (overlays do RivaTuner, Steam, OBS, Epic) ficam desligadas com `VK_LOADER_LAYERS_DISABLE=~implicit~`, para não desenharem sobre o `near shot` nem mudarem tempos; quem quiser uma delas define a variável antes. Testes de GPU se pulam quando não há Vulkan utilizável, a menos que `NEAR_REQUIRE_GPU=1` esteja definido.
 
 O log é gravado também em JSONL, com tick, módulo e nível.
 
@@ -212,21 +227,33 @@ O log é gravado também em JSONL, com tick, módulo e nível.
 | Áudio | WAV na fonte; formato comprimido para música |
 | UI | `.rml` e `.rcss`, texto que a IA edita direto |
 
+O glTF já usa metro, +Y para cima e triângulos anti-horários, e nada é convertido. As entidades olham para **-Z**: modele com a frente nesse sentido. Para conferir, ponha `models/axes.glb` na cena: 1 m em +X (vermelho), 2 m em +Y (verde), 3 m em +Z (azul) e um bloco branco na frente. Por enquanto entram malha, normais, cor base e sua textura (PNG ou JPEG); o cabeçalho de `engine/assets/model.h` diz o que ainda é ignorado.
+
+Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender.
+
 Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.blend` fica em `assets/_source/`. Todo asset externo tem origem e licença anotadas em `assets/CREDITS.md`.
 
 ---
 
 ## 8. CI
 
-GitHub Actions, a cada push:
+GitHub Actions, **uma vez por fase**: no pull request para `main` e quando disparado à mão (`gh workflow run ci --ref <branch>`). Os pushes de etapa no branch da fase são cópia de segurança e não disparam nada, nem o merge no `main`, que não traz código novo. `-f gpu_only=true` roda só os dois jobs que renderizam. Mudanças só em `docs/` ou em `.md` também não disparam. Antes era a cada push: na fase 1 foram 12 execuções de cerca de 33 minutos de runner cada.
 
-1. Windows MSVC `dev`: build, testes e `near check`.
-2. Linux Clang com ASan e UBSan: build e testes.
-3. Linux Clang com TSan: testes de simulação e jobs.
-4. Linux GCC: build.
-5. Cozinha dos assets e compilação dos shaders.
+Cada etapa se prova na máquina local (PLANO, seção 1). O que só o CI pega, o Linux, fica para o pull request; o preset `clang` local com `-Wshadow-all` cobre a diferença que já apareceu.
 
-Os runners padrão não têm GPU. Testes de imagem rodam em Vulkan por software (lavapipe), com referências próprias, ou na máquina local. Medição de desempenho só vale na máquina de referência.
+Jobs:
+
+1. Windows: MSVC `dev`, `asan` e `ship`.
+2. Linux: GCC `dev`, Clang `clang`, Clang `asan` (com UBSan) e Clang `tsan`.
+3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
+4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
+5. Em todos os jobs de teste: `near run` com o driver `offscreen` e `--no-render` por 120 frames, para abrir e fechar o jogo sem tela nem GPU.
+6. Em `linux-gcc` e `linux-clang`: Vulkan por software (lavapipe) com `NEAR_REQUIRE_GPU=1`. Rodam os testes de GPU e de imagem, `near shot` e `near run` com render, sem tela. Os sanitizers ficam sem ele, porque vigiariam também o driver.
+7. A partir da fase 4: cozinha dos assets.
+
+O cache do vcpkg é por branch, e o do `main` serve a todos. Sem CI no `main`, dependência nova é compilada do zero na primeira execução do pull request da fase; as seguintes reaproveitam, mesmo que a primeira falhe: o cache é gravado antes de compilar o projeto. No CI o build segue após o primeiro erro, para mostrar todos de uma vez.
+
+Os runners padrão não têm GPU. As referências do lavapipe ficam em `tests/images/llvmpipe/`. Quando uma imagem muda de propósito, o job falha e deixa a obtida no artefato `logs-linux-*`, em `images/`: baixe com `gh run download`, olhe e guarde como referência. Medição de desempenho só vale na máquina de referência.
 
 Como não há Linux local, **o CI é a única prova de que o código funciona lá**, e deve existir desde a fase 0.
 

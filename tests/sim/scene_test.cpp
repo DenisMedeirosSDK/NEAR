@@ -140,16 +140,17 @@ TEST_CASE("scene: broken references and paths say where they are") {
 }
 
 TEST_CASE("scene: prefabs have a canonical form too") {
+    Fixture f;
     auto formatted =
-        nr::format_prefab(game::make_schema(),
+        nr::format_prefab(game::make_schema(), f.assets,
                           R"({"components": {"lifetime": {"ticks": 300}, "transform": {"position": [0, 2, 0]},
                                           "mover": {"velocity": [1, 0, 0]}}, "version": 1})",
                           "prefabs/drone.json");
     REQUIRE(formatted);
     CHECK(formatted.value_or("") == kDrone);
 
-    auto unknown =
-        nr::format_prefab(game::make_schema(), R"({"version": 1, "components": {"helth": {}}})", "p.json");
+    auto unknown = nr::format_prefab(game::make_schema(), f.assets,
+                                     R"({"version": 1, "components": {"helth": {}}})", "p.json");
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().message.starts_with("p.json:1:31: unknown component 'helth'"));
 }

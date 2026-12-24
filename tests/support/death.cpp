@@ -3,6 +3,7 @@
 #include "core/arena.h"
 #include "core/assert.h"
 #include "core/log.h"
+#include "rhi/device.h"
 #include "support/temp_dir.h"
 
 #include <cstdio>
@@ -61,10 +62,39 @@ void data_race() {
     std::printf("%d\n", shared);
 }
 
+// A buffer view on a buffer created without texel usage: the validation layers must end the process, and
+// their message must name the buffer. Without a usable GPU it prints "no gpu" and returns, and the test is
+// skipped.
+void vulkan_validation_error() {
+    nr::log::init();
+    auto device = nr::rhi::Device::create({.validation = true});
+    if (!device) {
+        std::fprintf(stderr, "no gpu: %s\n", device.error().to_string().c_str());
+        return;
+    }
+    VkDevice handle = (*device)->device();
+    const VkBufferCreateInfo buffer_info{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+                                         .size = 256,
+                                         .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                         .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
+    VkBuffer buffer = VK_NULL_HANDLE;
+    vkCreateBuffer(handle, &buffer_info, nullptr, &buffer);
+    (*device)->set_name(buffer, "planted_buffer");
+    const VkBufferViewCreateInfo view_info{.sType = VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO,
+                                           .buffer = buffer,
+                                           .format = VK_FORMAT_R32_SFLOAT,
+                                           .range = VK_WHOLE_SIZE};
+    VkBufferView view = VK_NULL_HANDLE;
+    vkCreateBufferView(handle, &view_info, nullptr, &view);
+    std::fprintf(stderr, "the validation layers did not stop the process\n");
+    vkDestroyBufferView(handle, view, nullptr);
+    vkDestroyBuffer(handle, buffer, nullptr);
+}
+
 const std::map<std::string_view, void (*)()> kCases = {
     {"heap_overflow", heap_overflow},   {"signed_overflow", signed_overflow},
     {"data_race", data_race},           {"assert_with_queued_log", assert_with_queued_log},
-    {"arena_overflow", arena_overflow},
+    {"arena_overflow", arena_overflow}, {"vulkan_validation_error", vulkan_validation_error},
 };
 
 } // namespace

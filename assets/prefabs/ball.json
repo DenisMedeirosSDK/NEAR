@@ -8,6 +8,9 @@
     "collider": {
       "shape": "sphere",
       "radius": 0.3
+    },
+    "visual": {
+      "color": [0.85, 0.3, 0.25]
     }
   }
 }

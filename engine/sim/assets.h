@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -22,12 +23,16 @@ public:
     // The "components" object of a prefab file: {"version": 1, "components": {...}}.
     Result<const json::Value*> prefab_components(std::string_view path);
 
+    // Error when there is no such file. Files found once are not looked for again.
+    Result<void> check_file(std::string_view path);
+
     // Logical paths are relative, with forward slashes and without "..": the same on every machine.
     static Result<void> check_path(std::string_view path);
 
 private:
     std::filesystem::path root_;
     std::map<std::string, json::Value, std::less<>> prefabs_;
+    std::set<std::string, std::less<>> found_;
 };
 
 } // namespace nr

@@ -1,4 +1,5 @@
 #include "core/jobs.h"
+#include "core/time.h"
 #include "data/serialize.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
@@ -15,6 +16,7 @@
 #include <ostream> // doctest prints std::string_view with operator<<
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -82,6 +84,61 @@ TEST_CASE("physics: a box falls and rests on the floor") {
     CHECK(run.events.contains(R"("type":"collision_began","data":{"a":"floor","b":"ball"}})"));
     // Bodies at rest fall asleep, and Jolt reports their contacts as removed: still touching for the game.
     CHECK_FALSE(run.events.contains(R"("type":"collision_ended","data":{"a":"floor","b":"crate"}})"));
+}
+
+TEST_CASE("physics: debug lines are the colliders where the bodies are") {
+    Run run(2);
+    std::vector<nr::physics::DebugLine> lines;
+    nr::physics::debug_lines(run.world, lines);
+    CHECK(lines.empty()); // no body before the first tick
+    run.ticks(300);
+    nr::physics::debug_lines(run.world, lines);
+    CHECK(lines.size() > 2 * 12 * 3); // two boxes and a sphere
+
+    const float crate_y = run.transform("crate").position.y;
+    nr::Vec3 low{1e9f};
+    nr::Vec3 high{-1e9f};
+    size_t floor_lines = 0;
+    for (const nr::physics::DebugLine& line : lines) {
+        floor_lines += line.kind == nr::physics::DebugKind::Static ? 1 : 0;
+        CHECK(line.kind != nr::physics::DebugKind::Awake); // at rest by now
+        if (line.kind == nr::physics::DebugKind::Asleep && line.from.x < 2.f) {
+            low = glm::min(low, line.from);
+            high = glm::max(high, line.from);
+        }
+    }
+    CHECK(floor_lines == 12 * 3);
+    CHECK(low.y == doctest::Approx(crate_y - 0.5f).epsilon(0.001));
+    CHECK(high.y == doctest::Approx(crate_y + 0.5f).epsilon(0.001));
+}
+
+// The thread that steps the physics runs jobs itself while it waits, and their copies stay queued for the
+// workers. Busy workers get to them only after the World is gone.
+TEST_CASE("physics: a World can be destroyed while its jobs are still queued") {
+    nr::JobSystem jobs(2);
+    nr::physics::initialize();
+    for (int i = 0; i < 3; ++i) {
+        nr::Stopwatch busy;
+        for (int worker = 0; worker < 2; ++worker) {
+            jobs.submit(
+                [](void* clock) {
+                    while (static_cast<nr::Stopwatch*>(clock)->seconds() < 0.05) {
+                        std::this_thread::yield();
+                    }
+                },
+                &busy);
+        }
+        {
+            nr::World world(game::make_schema());
+            nr::physics::attach(world, jobs);
+            REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
+            game::tick(world);
+            CHECK(nr::physics::body_count(world) == 3);
+        }
+        while (busy.seconds() < 0.06) { // `busy` outlives the jobs that read it
+            std::this_thread::yield();
+        }
+    }
 }
 
 TEST_CASE("physics: destroyed entities lose their body and end their contacts") {

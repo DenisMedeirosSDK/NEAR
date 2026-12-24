@@ -13,6 +13,12 @@ JoltJobs::JoltJobs(nr::JobSystem& jobs, uint32_t max_jobs, uint32_t max_barriers
     pool_.Init(max_jobs, max_jobs);
 }
 
+JoltJobs::~JoltJobs() {
+    while (queued_.load(std::memory_order_acquire) != 0) {
+        std::this_thread::yield();
+    }
+}
+
 int JoltJobs::GetMaxConcurrency() const {
     return static_cast<int>(jobs_.thread_count());
 }
@@ -42,6 +48,7 @@ void JoltJobs::CreateJobs(const char* name, JPH::ColorArg color, const JobFuncti
 
 void JoltJobs::QueueJob(Job* job) {
     job->AddRef(); // released by run, after the job executed
+    queued_.fetch_add(1, std::memory_order_relaxed);
     jobs_.submit(&JoltJobs::run, job);
 }
 
@@ -57,8 +64,10 @@ void JoltJobs::FreeJob(Job* job) {
 
 void JoltJobs::run(void* job) {
     auto* typed = static_cast<Job*>(job);
+    auto* self = static_cast<JoltJobs*>(typed->GetJobSystem());
     typed->Execute(); // does nothing if a barrier already ran it
     typed->Release();
+    self->queued_.fetch_sub(1, std::memory_order_release); // last: the destructor may be waiting for it
 }
 
 } // namespace nr::physics

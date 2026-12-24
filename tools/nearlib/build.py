@@ -23,6 +23,10 @@ _DIAGNOSTIC = re.compile(
 _LINKER = re.compile(r"(error LNK\d+|undefined reference|undefined symbol|multiple definition|duplicate symbol|"
                      r"unresolved external|ld\.lld: error|lld-link: error|ld returned)")
 
+# slangc spreads one error over lines: message, position, source and a caret line that often explains it.
+_SLANG = re.compile(r"^error\[(?P<code>\w+)\]: (?P<msg>.+)\n\s*--> (?P<file>.+?):(?P<line>\d+):\d+"
+                    r"(?:\n\s*\|\s*\n.*\n\s*\|\s*\^+ ?(?P<why>.*))?", re.MULTILINE)
+
 
 def preset_names() -> list[str]:
     presets = json.loads((ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
@@ -103,6 +107,9 @@ def parse_errors(output: str) -> list[str]:
             found.setdefault(f"{rel(path)}:{line_no}: {match['kind']}{code}: {match['msg'].strip()}")
         elif _LINKER.search(line):
             found.setdefault(line.strip())
+    for match in _SLANG.finditer(output.replace("\r\n", "\n")):
+        why = f" ({match['why'].strip()})" if match["why"] else ""
+        found.setdefault(f"{rel(Path(match['file']))}:{match['line']}: error {match['code']}: {match['msg']}{why}")
     return list(found)
 
 
@@ -145,7 +152,9 @@ def build_preset(preset: str, env: dict) -> Result:
         failed = configure(preset, env, log)
         if failed:
             return failed
-    result = run(["cmake", "--build", "--preset", preset], env=env, log=log, timeout=3600)
+    # In CI, where a round takes half an hour, go on after an error to report all of them at once.
+    keep_going = ["--", "-k", "0"] if os.environ.get("CI") else []
+    result = run(["cmake", "--build", "--preset", preset, *keep_going], env=env, log=log, timeout=3600)
     if not result.ok:
         return _failure(result, f"build ({preset})", log)
     return Result(True, f"build ({preset}) in {result.seconds:.1f} s", data={"seconds": round(result.seconds, 2)},

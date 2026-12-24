@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import build, check, cli, common, diff, doctor, toolchain  # noqa: E402
+from nearlib import build, check, cli, common, diff, doctor, tidy_cache, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -41,6 +41,53 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(check.status, doctor.WARN)
 
 
+class ToolPathTest(unittest.TestCase):
+    def test_user_cmake_stays_ahead_of_the_visual_studio_copy(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as user, tempfile.TemporaryDirectory() as bundled:
+            name = "cmake.exe" if common.IS_WINDOWS else "cmake"
+            for folder in (user, bundled):
+                tool = Path(folder) / name
+                tool.write_text("")
+                tool.chmod(0o755)
+            path = toolchain.prefer_user_tools(os.pathsep.join([bundled, user]), user, ("cmake",))
+            self.assertEqual(path.split(os.pathsep)[0], user)
+            self.assertEqual(toolchain.prefer_user_tools(bundled, "", ("cmake",)), bundled)
+
+
+class TidyCacheTest(unittest.TestCase):
+    def test_a_changed_header_or_command_is_linted_again(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=common.ROOT) as folder:
+            root = Path(folder).resolve()
+            unit, header = root / "a.cpp", root / "a.h"
+            unit.write_text("int a;")
+            header.write_text("int h;")
+            command = {"file": str(unit), "output": "a.obj", "command": "cl a.cpp"}
+
+            def cache():
+                (root / "compile_commands.json").write_text(json.dumps([command]))
+                listing = f"a.obj: #deps 2, deps mtime 1 (VALID)\n    {unit}\n    {header}\n"
+                result = common.ProcessResult(0, listing, 0.0, False)
+                with mock.patch.object(tidy_cache, "run", return_value=result):
+                    return tidy_cache.TidyCache(root, unit, {}, root / "cache.json")
+
+            first = cache()
+            self.assertFalse(first.is_clean(first.key(unit)))
+            first.add_clean(first.key(unit))
+            first.save()
+            self.assertTrue(cache().is_clean(cache().key(unit)))
+            header.write_text("int changed;")
+            self.assertFalse(cache().is_clean(cache().key(unit)))
+            header.write_text("int h;")
+            command["command"] = "cl /W4 a.cpp"
+            self.assertFalse(cache().is_clean(cache().key(unit)))
+
+    def test_a_file_without_known_headers_is_always_linted(self):
+        self.assertEqual(tidy_cache.parse_deps("a.obj: #deps 1, deps mtime 1 (STALE)\n    a.h\n"), {})
+
+
 class RunTest(unittest.TestCase):
     def test_timeout_is_a_failure(self):
         result = common.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
@@ -69,6 +116,11 @@ class ErrorParsingTest(unittest.TestCase):
         self.check("a.obj : error LNK2019: unresolved external symbol f", "LNK2019")
         self.check("lld-link: error: undefined symbol: f", "undefined symbol: f")
         self.check("a.cpp:(.text+0x5): undefined reference to `f()'", "undefined reference")
+
+    def test_shaders(self):
+        self.check("error[E30027]: member not found\n  --> D:/x/a.slang:23:26\n   |\n23 | return v.colour;\n"
+                   "   |          ^^^^^^ 'colour' is not a member of 'Vertex'.\n---'",
+                   "a.slang:23: error E30027: member not found ('colour' is not a member of 'Vertex'.)")
 
     def test_warning_promoted_to_error_shows_the_cause(self):
         output = ("a.cpp(3): error C2220: the following warning is treated as an error\n"

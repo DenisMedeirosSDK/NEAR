@@ -1,0 +1,114 @@
+// The part of Device with the one descriptor set of the engine: every texture in an array, indexed by
+// materials. Buffers need no descriptors, since shaders read them by address.
+
+#include "core/error.h"
+#include "rhi/commands.h"
+#include "rhi/device.h"
+
+#include <algorithm>
+#include <array>
+
+namespace nr::rhi {
+
+namespace {
+
+constexpr uint32_t kMaxTextures = 4096;
+constexpr uint32_t kTexturesBinding = 0;
+constexpr uint32_t kSamplerBinding = 1;
+
+} // namespace
+
+Result<void> Device::create_bindless() {
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(physical_device_, &properties);
+    const VkSamplerCreateInfo sampler{.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+                                      .magFilter = VK_FILTER_LINEAR,
+                                      .minFilter = VK_FILTER_LINEAR,
+                                      .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+                                      .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                                      .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                                      .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                                      .anisotropyEnable = VK_TRUE,
+                                      .maxAnisotropy = std::min(8.f, properties.limits.maxSamplerAnisotropy),
+                                      .maxLod = VK_LOD_CLAMP_NONE};
+    if (const VkResult result = vkCreateSampler(device_, &sampler, nullptr, &sampler_);
+        result != VK_SUCCESS) {
+        return fail("cannot create the texture sampler: {}", to_string(result));
+    }
+    set_name(sampler_, "sampler_repeat");
+
+    const std::array bindings{VkDescriptorSetLayoutBinding{.binding = kTexturesBinding,
+                                                           .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                                                           .descriptorCount = kMaxTextures,
+                                                           .stageFlags = VK_SHADER_STAGE_ALL},
+                              VkDescriptorSetLayoutBinding{.binding = kSamplerBinding,
+                                                           .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER,
+                                                           .descriptorCount = 1,
+                                                           .stageFlags = VK_SHADER_STAGE_ALL,
+                                                           .pImmutableSamplers = &sampler_}};
+    // Most of the array is empty. Textures are written after the upload that filled them, which waited for
+    // everything submitted before, so no frame is using the set by then.
+    const std::array<VkDescriptorBindingFlags, 2> flags{
+        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT, 0};
+    const VkDescriptorSetLayoutBindingFlagsCreateInfo flags_info{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
+        .bindingCount = static_cast<uint32_t>(flags.size()),
+        .pBindingFlags = flags.data()};
+    const VkDescriptorSetLayoutCreateInfo layout{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .pNext = &flags_info,
+        .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT,
+        .bindingCount = static_cast<uint32_t>(bindings.size()),
+        .pBindings = bindings.data()};
+    if (const VkResult result = vkCreateDescriptorSetLayout(device_, &layout, nullptr, &global_layout_);
+        result != VK_SUCCESS) {
+        return fail("cannot create the layout of the texture array: {}", to_string(result));
+    }
+    set_name(global_layout_, "global_set_layout");
+
+    const std::array sizes{
+        VkDescriptorPoolSize{.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = kMaxTextures},
+        VkDescriptorPoolSize{.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = 1}};
+    const VkDescriptorPoolCreateInfo pool{.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+                                          .flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT,
+                                          .maxSets = 1,
+                                          .poolSizeCount = static_cast<uint32_t>(sizes.size()),
+                                          .pPoolSizes = sizes.data()};
+    if (const VkResult result = vkCreateDescriptorPool(device_, &pool, nullptr, &global_pool_);
+        result != VK_SUCCESS) {
+        return fail("cannot create the descriptor pool: {}", to_string(result));
+    }
+    set_name(global_pool_, "global_pool");
+    const VkDescriptorSetAllocateInfo set{.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+                                          .descriptorPool = global_pool_,
+                                          .descriptorSetCount = 1,
+                                          .pSetLayouts = &global_layout_};
+    if (const VkResult result = vkAllocateDescriptorSets(device_, &set, &global_set_); result != VK_SUCCESS) {
+        return fail("cannot allocate the texture array: {}", to_string(result));
+    }
+    set_name(global_set_, "global_set");
+    return {};
+}
+
+Result<uint32_t> Device::bind_texture(ImageHandle image) {
+    if (textures_ == kMaxTextures) {
+        return fail("the engine holds {} textures and all are taken", kMaxTextures);
+    }
+    const VkDescriptorImageInfo info{.imageView = get(image).view, .imageLayout = use::kSampled.layout};
+    const VkWriteDescriptorSet write{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                                     .dstSet = global_set_,
+                                     .dstBinding = kTexturesBinding,
+                                     .dstArrayElement = textures_,
+                                     .descriptorCount = 1,
+                                     .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                                     .pImageInfo = &info};
+    vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
+    return textures_++;
+}
+
+void Device::bind_globals(VkCommandBuffer commands) const {
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout_, 0, 1, &global_set_,
+                            0, nullptr);
+}
+
+} // namespace nr::rhi

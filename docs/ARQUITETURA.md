@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-20):** fases 0 e 1 concluídas: build, CI, `engine/core`, `data`, `sim` e `physics`, com simulação headless, eventos, cenas, snapshot e replay determinísticos. Janela, render, rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0, 1 e 2 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, e a imagem dela, em janela ou em PNG. Input de jogador, áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam culling, pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -208,6 +208,8 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
 - **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
+- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e textura próprios. `color` (sRGB) multiplica a cor de qualquer um deles. `viewpoint` faz da entidade uma câmera que olha para `target`. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
+- **Caminho de asset em componente é `AssetRef`.** Carregar a cena falha, com linha e coluna, quando o arquivo não existe.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
 - Só se grava o que difere do padrão ou do prefab. Entidades em ordem alfabética, componentes na ordem do schema, campos na ordem da declaração.
 - A escrita é **canônica** (campos na ordem da declaração, indentação de 2 espaços, números na forma exata mais curta: `0.1`, nunca `0.10000000149011612`) e sai de um único serializador, usado por CLI e editor. Salvar sem alterar nada não gera diff.
@@ -270,11 +272,12 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 
 - **Vulkan 1.3**, com dynamic rendering, synchronization2, timeline semaphores, descriptor indexing e buffer device address. São recursos de base: a engine se recusa a iniciar sem eles, dizendo qual falta.
 - `rhi` é uma camada fina e **assumidamente Vulkan**: reduz repetição, cuida de sincronização e destruição adiada, e não finge ser multi-API.
-- **Bindless**: um conjunto global de texturas e buffers; materiais são índices.
+- **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
 - **Forward+ em clusters** com pré-passo de profundidade e MSAA.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
-- Render lê a cópia extraída da simulação, nunca o `World`.
+- Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.
+- As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro.
 - Renderiza sem janela, o que torna `near shot` possível.
 - Mesh shaders e ray tracing são opcionais e futuros. A máquina de referência não os oferece em hardware.
 
@@ -305,7 +308,7 @@ Origem: **M1** e **M2** = os dois documentos de referência que deram início ao
 | --- | --- | --- | --- | --- |
 | 01 | Monorepo, engine e jogo compilados juntos | N | É o requisito central: a IA altera os dois lados no mesmo commit | Houver vários jogos com ciclos próprios |
 | 02 | Vulkan 1.3 direto | M2 | M1 propõe SDL_GPU, mais simples, mas sem bindless nem contagem de draws vinda da GPU, e ray tracing e mesh shaders não estão nos planos próximos deles. As validation layers ainda devolvem erro em texto, ideal para IA | Console ou macOS virarem alvo |
-| 03 | API C do Vulkan com volk, VMA e vk-bootstrap, sem Vulkan-Hpp | N | M2 sugere Vulkan-Hpp com RAII. Ele pesa na compilação, e RAII por escopo não resolve recurso ainda em uso pela GPU | Não previsto |
+| 03 | API C do Vulkan com volk e VMA, sem Vulkan-Hpp nem vk-bootstrap | N | M2 sugere Vulkan-Hpp com RAII. Ele pesa na compilação, e RAII por escopo não resolve recurso ainda em uso pela GPU. O vk-bootstrap saiu na 2.2: a escolha da GPU com a lista do que falta em cada uma é o centro da criação do device, e o código próprio tem cerca de 300 linhas | Não previsto |
 | 04 | SDL3 só como plataforma | M1 | Janela, controles e vários dispositivos prontos em Windows e Linux | Não previsto |
 | 05 | Slang para shaders | M2 | Módulos e generics; com SPIR-V como único alvo, o SDL_shadercross do M1 perde a razão de ser | Não previsto |
 | 06 | EnTT | M1 | Simples, sem framework por cima. flecs foi considerado: tem JSON e relações prontos, mas traz modelo de execução próprio | Consultas por relação virarem gargalo |

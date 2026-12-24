@@ -113,6 +113,10 @@ void World::flush() {
     }
 }
 
+Result<void> World::check_asset(std::string_view path) const {
+    return assets != nullptr ? assets->check_file(path) : Result<void>{};
+}
+
 namespace {
 
 Result<void> read_values(World& world, Entity entity, const json::Value& object,

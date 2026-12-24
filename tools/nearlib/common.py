@@ -88,9 +88,9 @@ def _decode(raw: bytes) -> str:
     return "\n".join(lines)
 
 
-def run(cmd: list[str], *, env: dict | None = None, cwd: Path = ROOT, timeout: float = 600,
+def run(cmd: list[str], *, env: dict | None = None, cwd: Path = ROOT, timeout: float | None = 600,
         log: Path | None = None) -> ProcessResult:
-    """Runs a process, capturing merged output. Appends to `log` when given."""
+    """Runs a process, capturing merged output. Appends to `log` when given. timeout=None waits forever."""
     start = time.monotonic()
     try:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,

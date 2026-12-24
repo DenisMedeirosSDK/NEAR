@@ -3,12 +3,15 @@
 // Components every game has. Game components live in game/sim; all of them are listed in the component table
 // the game builds (game/sim/components.cpp).
 
+#include "core/error.h"
 #include "core/math.h"
+#include "data/binary.h"
 #include "data/reflect.h"
 #include "data/serialize.h"
 
 #include <entt/entity/entity.hpp>
 
+#include <cstdint>
 #include <string>
 
 namespace nr {
@@ -37,7 +40,54 @@ struct PrefabRef {
 };
 NR_REFLECT(PrefabRef, path)
 
+// A file in assets/ by its logical path ("models/crate.glb"), or empty. Loading a scene fails when the file
+// does not exist.
+struct AssetRef {
+    std::string path;
+
+    bool operator==(const AssetRef&) const = default;
+};
+
+// How an entity looks. The simulation only carries it: game/present reads it to draw, and nothing here
+// depends on the renderer.
+enum class VisualShape : uint8_t { Collider, Box, Sphere, Capsule };
+NR_ENUM(VisualShape, Collider, Box, Sphere, Capsule)
+
+struct Visual {
+    // Collider follows the entity's collider, and is a box of `size` when it has none.
+    VisualShape shape = VisualShape::Collider;
+    Vec3 size{1.f};  // meters, before the Transform's scale; round shapes use x as diameter and y as height
+    Vec3 color{1.f}; // sRGB, 0..1; multiplies the colors of a model
+    // Drawn instead of a shape. It has its own size; the Transform's scale changes it.
+    AssetRef model;
+};
+NR_REFLECT(Visual, shape, size, color, model)
+Result<void> nr_validate(const Visual& visual);
+
+// A camera of the scene: at the entity's position, looking at `target`. `near shot --camera <entity>` uses
+// one by name, and the first one by name is the scene's default.
+struct Viewpoint {
+    Vec3 target{0.f};
+    float fov_y_deg = 60.f;
+};
+NR_REFLECT(Viewpoint, target, fov_y_deg)
+Result<void> nr_validate(const Viewpoint& viewpoint);
+
 } // namespace nr
+
+template <>
+struct nr::data::Codec<nr::AssetRef> {
+    static json::Value write(const nr::AssetRef& asset, const WriteContext& context);
+    static Result<void> read(const json::Value& json, nr::AssetRef& out, const ReadContext& context);
+
+    static bool equal(const nr::AssetRef& a, const nr::AssetRef& b) { return a == b; }
+
+    static void save(BinaryWriter& out, const nr::AssetRef& asset) { out.string(asset.path); }
+
+    static void load(BinaryReader& in, nr::AssetRef& asset) { asset.path = in.string(); }
+
+    static std::string layout() { return "asset"; }
+};
 
 // Entity references in files and dumps are names ("door_01"), and null when empty.
 template <>

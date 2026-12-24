@@ -1,0 +1,128 @@
+#pragma once
+
+// Window and operating system events, through SDL3. SDL's headers stay in platform.cpp (docs/ARQUITETURA.md,
+// section 2.2): the rest of the engine sees only these types.
+//
+//   nr::Result<nr::platform::Platform> platform = nr::platform::Platform::create();
+//   nr::Result<nr::platform::Window> window = nr::platform::Window::create(*platform, {.title = "NEAR"});
+//   while (!platform->poll().quit) { ... }
+
+#include "core/error.h"
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+struct SDL_Window;
+
+namespace nr::platform {
+
+struct Extent {
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    bool operator==(const Extent&) const = default;
+};
+
+struct PlatformDesc {
+    // Empty: SDL's choice, or the SDL_VIDEO_DRIVER environment variable. "offscreen" needs no display, so
+    // tests and CI use it.
+    std::string video_driver;
+};
+
+struct WindowDesc {
+    std::string title = "NEAR";
+    // In screen units; pixel_size() can be larger on high-DPI screens.
+    Extent size{.width = 1280, .height = 720};
+    bool resizable = true;
+    bool hidden = false;
+    // The window will be presented to with Vulkan (rhi::Swapchain).
+    bool vulkan = false;
+};
+
+// In pixels of the window it is over, from the top left.
+struct Mouse {
+    float x = -1.f;
+    float y = -1.f;
+    bool left = false;
+    bool right = false;
+    bool middle = false;
+    float wheel = 0.f; // steps since the last poll, positive away from the user
+};
+
+// What happened since the last poll, summed over every window (there is only one so far).
+struct Events {
+    bool quit = false;          // a window was closed, Alt+F4, or Ctrl+C on the console
+    bool resized = false;       // a window's pixel size changed: whatever is sized to it must follow
+    uint32_t function_keys = 0; // bit 0 is F1, bit 11 is F12: pressed since the last poll
+    Mouse mouse;                // for tools; the game's input goes through PlayerCommand
+};
+
+// Owns SDL's video subsystem. Create one per process, before any window, and destroy it after the last one.
+class Platform {
+public:
+    static Result<Platform> create(const PlatformDesc& desc = {});
+
+    Platform(Platform&& other) noexcept;
+    Platform& operator=(Platform&& other) noexcept;
+    Platform(const Platform&) = delete;
+    Platform& operator=(const Platform&) = delete;
+    ~Platform();
+
+    // The driver SDL picked: "windows", "x11", "wayland", "offscreen"...
+    std::string_view video_driver() const;
+
+    // Reads every pending event. Call once per frame, on the thread that created the Platform.
+    Events poll();
+
+    // Precise sleep, for pacing frames when nothing else waits (vsync, for example).
+    static void sleep(double seconds);
+
+    // Returns when an event arrives or after the timeout, without reading the event. For a minimized window.
+    static void wait(double timeout_seconds);
+
+    // Vulkan instance extensions this video driver needs to present to its windows. Empty when it cannot.
+    std::vector<std::string> vulkan_instance_extensions() const;
+
+private:
+    Platform() = default;
+    bool owner_ = false;
+};
+
+class Window {
+public:
+    static Result<Window> create(Platform& platform, const WindowDesc& desc);
+
+    Window(Window&& other) noexcept;
+    Window& operator=(Window&& other) noexcept;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+    ~Window();
+
+    // Size of the drawable area in pixels: what a swapchain must match.
+    Extent pixel_size() const;
+    bool minimized() const;
+
+    // In screen units, like WindowDesc::size. Waits until the system applied it, so pixel_size() and the next
+    // poll() already reflect it.
+    void set_size(Extent size);
+    void set_title(std::string_view title);
+    // Of the display the window is on, in Hz; 60 when it is unknown.
+    double refresh_rate() const;
+
+    void minimize();
+    void restore();
+
+    // A VkSurfaceKHR for this window, returned as an integer so that Vulkan's headers stay out of this
+    // module. `instance` is the VkInstance. The caller destroys the surface (vkDestroySurfaceKHR).
+    Result<uint64_t> create_vulkan_surface(void* instance) const;
+
+private:
+    explicit Window(SDL_Window* window)
+        : window_(window) {}
+
+    SDL_Window* window_ = nullptr;
+};
+
+} // namespace nr::platform

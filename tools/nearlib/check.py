@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import build, layers, toolchain
+from .tidy_cache import TidyCache
 from .common import ROOT, Result, new_log, rel, run
 
 SOURCE_DIRS = ("engine", "game", "apps", "tests")
@@ -102,8 +104,12 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
         return [f"clang-tidy needs the clang preset to build: {built.summary}"]
     database = build.build_dir("clang")
     units = [f for f in files if f.suffix == ".cpp"]
+    cache = TidyCache(database, Path(tool), env)
 
     def tidy(path: Path) -> list[str]:
+        key = cache.key(path)
+        if cache.is_clean(key):
+            return []
         result = run([tool, "-p", str(database), "--quiet", str(path)], env=env, timeout=600)
         found = []
         for line in result.output.splitlines():
@@ -115,23 +121,28 @@ def check_tidy(files: list[Path], env: dict, log: Path) -> list[str]:
             found.append(f"{rel(path)}: clang-tidy failed: {result.output.strip()[-300:]}")
         with log.open("a", encoding="utf-8") as f:
             f.write(result.output)
+        if not found:
+            cache.add_clean(key)
         return found
 
-    with ThreadPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
+    # Every core on a CI runner, which does nothing else; half of them here, so the machine stays usable.
+    cores = os.cpu_count() or 2
+    with ThreadPoolExecutor(max_workers=cores if os.environ.get("CI") else max(1, cores // 2)) as pool:
         problems = [p for chunk in pool.map(tidy, units) for p in chunk]
+    cache.save()
     return sorted(set(problems))
 
 
-def check_assets(env: dict, fix: bool, log: Path) -> list[str]:
+def check_assets(env: dict, fix: bool, log: Path, preset: str) -> list[str]:
     """Scenes and prefabs load, and every JSON file in assets/ is canonical. Runs the engine's own loader."""
-    from .sim import ASSETS, headless_exe  # sim imports build; imported here to keep module loading simple
+    from .sim import ASSETS, app_exe  # sim imports build; imported here to keep module loading simple
 
     if not ASSETS.is_dir():
         return []
-    built = build.build_preset("dev", env)
+    built = build.build_preset(preset, env)
     if not built.ok:
-        return [f"checking assets needs the dev preset to build: {built.summary}"]
-    command = [str(headless_exe("dev")), "--check-assets", "assets"] + (["--fix"] if fix else [])
+        return [f"checking assets needs the {preset} preset to build: {built.summary}"]
+    command = [str(app_exe("near_headless", preset)), "--check-assets", "assets"] + (["--fix"] if fix else [])
     result = run(command, env=env, log=log, timeout=300, cwd=ROOT)
     problems = [line.strip() for line in result.output.splitlines()
                 if line.strip() and not line.startswith("rewrote ") and "asset files checked" not in line]
@@ -144,17 +155,27 @@ def check(args) -> Result:
     log = new_log("check")
     files = source_files()
     env = build.environment()
-    sections = {"layers": check_layers(files)}
+    sections: dict[str, list[str]] = {}
+    seconds: dict[str, float] = {}
+
+    def timed(name: str, work) -> None:
+        start = time.monotonic()
+        sections[name] = work()
+        seconds[name] = time.monotonic() - start
+
+    timed("layers", lambda: check_layers(files))
     if not args.no_format:
-        sections["format"] = check_format(files, env, args.fix)
+        timed("format", lambda: check_format(files, env, args.fix))
     if not args.no_assets:
-        sections["assets"] = check_assets(env, args.fix, log)
+        # With clang-tidy on, the clang preset is built anyway: one build instead of two.
+        timed("assets", lambda: check_assets(env, args.fix, log, "dev" if args.no_tidy else "clang"))
     if not args.no_tidy:
-        sections["tidy"] = check_tidy(files, env, log)
+        timed("tidy", lambda: check_tidy(files, env, log))
     details = [problem for problems in sections.values() for problem in problems]
-    counts = {name: len(problems) for name, problems in sections.items()}
-    summary = ", ".join(f"{name} {n}" for name, n in counts.items())
+    times = ", ".join(f"{name} {seconds[name]:.0f} s" for name in sections)
     if details:
+        summary = ", ".join(f"{name} {len(problems)}" for name, problems in sections.items())
         return Result(False, f"{len(details)} problem(s): {summary}", details[:50], {"problems": details}, log)
-    return Result(True, f"{len(files)} files clean ({', '.join(sections)})", data={"files": len(files)}, log=log)
+    return Result(True, f"{len(files)} files clean ({times})", data={"files": len(files), "seconds": seconds},
+                  log=log)
 
