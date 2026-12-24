@@ -91,6 +91,18 @@ struct Sun {
     Vec3 ambient{0.25f, 0.28f, 0.33f};
 };
 
+// Reaches no farther than `range`, where it fades to nothing. The same in every view.
+struct Light {
+    Vec3 position{0.f};
+    float range = 1.f;
+    Vec3 color{1.f}; // linear, at one meter; may be above 1
+    // A spot has the cosines of half of its angles: full light inside `cos_inner` and none outside
+    // `cos_outer`. With the defaults it shines everywhere.
+    Vec3 direction{0.f, -1.f, 0.f}; // unit
+    float cos_inner = -2.f;
+    float cos_outer = -3.f;
+};
+
 // For debugging: one pixel wide, darker where something is in front of it.
 struct Line {
     Vec3 from{0.f};
@@ -108,6 +120,7 @@ Quality quality_for(size_t views);
 
 struct Frame {
     std::vector<Instance> instances;
+    std::vector<Light> lights;
     std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;

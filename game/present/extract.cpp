@@ -31,6 +31,18 @@ nr::Mat4 matrix(const nr::Transform& transform, const nr::Vec3& size) {
     return m;
 }
 
+nr::render::Light lamp(const nr::Light& light, const nr::Transform& transform) {
+    nr::render::Light lamp{.position = transform.position,
+                           .range = light.range,
+                           .color = nr::Vec3(linear(light.color)) * light.intensity};
+    if (light.shape == nr::LightShape::Spot) {
+        lamp.direction = glm::normalize(transform.rotation * light.direction);
+        lamp.cos_inner = std::cos(nr::deg_to_rad(light.inner_angle_deg * 0.5f));
+        lamp.cos_outer = std::cos(nr::deg_to_rad(light.angle_deg * 0.5f));
+    }
+    return lamp;
+}
+
 } // namespace
 
 nr::Transform interpolate(const nr::Transform& from, const nr::Transform& to, float alpha) {
@@ -277,6 +289,7 @@ nr::Result<void> Extractor::choose(Drawn& drawn, const nr::Visual& visual,
 nr::Result<void> Extractor::capture(const nr::World& world) {
     std::swap(previous_, current_);
     current_.drawn.clear();
+    current_.lamps.clear();
     current_.players.clear();
     for (const auto [entity, visual, transform] : world.registry.view<nr::Visual, nr::Transform>().each()) {
         Drawn drawn{.entity = entity, .transform = transform, .tint = linear(visual.color)};
@@ -294,6 +307,9 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
             drawn.material = *chosen;
         }
         current_.drawn.push_back(drawn);
+    }
+    for (const auto [entity, light, transform] : world.registry.view<nr::Light, nr::Transform>().each()) {
+        current_.lamps.push_back({.entity = entity, .transform = transform, .light = light});
     }
     for (const auto [entity, player, transform] :
          world.registry.view<PlayerControlled, nr::Transform>().each()) {
@@ -336,6 +352,21 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
                                        .mesh = part.mesh,
                                        .material = now.material.value_or(part.material)});
         }
+    }
+    frame.lights.clear();
+    for (size_t i = 0; i < current_.lamps.size(); ++i) {
+        const Lamp& now = current_.lamps[i];
+        // Almost always in the same place of the list.
+        const Lamp* before = i < previous_.lamps.size() && previous_.lamps[i].entity == now.entity
+                                 ? &previous_.lamps[i]
+                                 : nullptr;
+        if (before == nullptr) {
+            const auto found = std::ranges::find(previous_.lamps, now.entity, &Lamp::entity);
+            before = found != previous_.lamps.end() ? &*found : nullptr;
+        }
+        frame.lights.push_back(lamp(now.light, before != nullptr
+                                                   ? interpolate(before->transform, now.transform, alpha)
+                                                   : now.transform));
     }
 }
 

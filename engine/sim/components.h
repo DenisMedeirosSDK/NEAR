@@ -66,6 +66,25 @@ struct Visual {
 NR_REFLECT(Visual, shape, size, color, model, material)
 Result<void> nr_validate(const Visual& visual);
 
+// Light from the entity's position. Like Visual, only carried by the simulation.
+enum class LightShape : uint8_t { Point, Spot };
+NR_ENUM(LightShape, Point, Spot)
+
+struct Light {
+    LightShape shape = LightShape::Point;
+    Vec3 color{1.f};        // sRGB, 0..1
+    float intensity = 10.f; // at one meter, where the sun is around 2.5 everywhere
+    // Meters. Has no default: nothing beyond it is lit, and the cost of the light grows with it.
+    float range = 0.f;
+    // Of a spot: where it points, turned by the Transform's rotation, and the whole width of the cone. The
+    // light starts to fade at `inner_angle_deg`.
+    Vec3 direction{0.f, -1.f, 0.f};
+    float angle_deg = 60.f;
+    float inner_angle_deg = 40.f;
+};
+NR_REFLECT(Light, shape, color, intensity, range, direction, angle_deg, inner_angle_deg)
+Result<void> nr_validate(const Light& light);
+
 // A camera of the scene: at the entity's position, looking at `target`. `near shot --camera <entity>` uses
 // one by name, and the first one by name is the scene's default.
 struct Viewpoint {

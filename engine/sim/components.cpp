@@ -30,6 +30,30 @@ Result<void> nr_validate(const Visual& visual) {
     return {};
 }
 
+Result<void> nr_validate(const Light& light) {
+    if (!(light.range > 0.f && light.range <= 1000.f)) {
+        return fail("a light needs range, how many meters it reaches: more than 0 and up to 1000, got {}",
+                    light.range);
+    }
+    if (!(light.intensity >= 0.f && light.intensity <= 1e6f)) {
+        return fail("intensity goes from 0 to 1000000, got {}", light.intensity);
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (!(light.color[i] >= 0.f && light.color[i] <= 1.f)) {
+            return fail("color goes from 0 to 1 in each channel; use intensity for more");
+        }
+    }
+    if (!(light.angle_deg > 0.f && light.angle_deg <= 170.f) ||
+        !(light.inner_angle_deg >= 0.f && light.inner_angle_deg <= light.angle_deg)) {
+        return fail("angle_deg goes up to 170, and inner_angle_deg up to angle_deg; got {} and {}",
+                    light.angle_deg, light.inner_angle_deg);
+    }
+    if (!(glm::length(light.direction) > 1e-3f)) {
+        return fail("direction has no length");
+    }
+    return {};
+}
+
 Result<void> nr_validate(const Viewpoint& viewpoint) {
     if (!(viewpoint.fov_y_deg >= 1.f && viewpoint.fov_y_deg <= 170.f)) {
         return fail("fov_y_deg must be between 1 and 170, got {}", viewpoint.fov_y_deg);

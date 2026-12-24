@@ -2,6 +2,7 @@ find_package(imgui CONFIG REQUIRED)
 
 near_module(render
     SOURCES
+        clusters.cpp
         debug_ui.cpp
         frame.cpp
         frame_data.cpp

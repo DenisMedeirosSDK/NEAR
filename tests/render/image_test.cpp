@@ -205,3 +205,28 @@ TEST_CASE("image: debug lines and interface over the scene") {
     CHECK(times[0].milliseconds >= times[1].milliseconds);
     CHECK(times[0].milliseconds > 0.0);
 }
+
+TEST_CASE("image: lamps and spots") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const MeshId box = must(renderer->add_mesh("box", pack(make_box(Vec3(0.5f)))));
+    const MeshId sphere = must(renderer->add_mesh("sphere", pack(make_sphere(0.5f))));
+    Frame frame{.sun = {.color = Vec3(0.f), .ambient = Vec3(0.03f)}};
+    frame.instances.push_back(place(box, {}, {0.f, -0.05f, 0.f}));
+    frame.instances.back().transform = glm::scale(frame.instances.back().transform, Vec3(10.f, 0.1f, 8.f));
+    for (const float x : {-2.5f, 0.f, 2.5f}) {
+        frame.instances.push_back(place(x == 0.f ? box : sphere, {}, {x, 0.5f, 0.f}));
+    }
+    // One of each primary color where they mix, and a spot from above that ends in a circle on the floor.
+    frame.lights = {{.position = {-1.3f, 1.2f, 0.9f}, .range = 4.f, .color = {5.f, 0.4f, 0.2f}},
+                    {.position = {1.3f, 1.2f, 0.9f}, .range = 4.f, .color = {0.2f, 0.6f, 5.f}},
+                    {.position = {0.f, 3.f, 1.6f},
+                     .range = 5.f,
+                     .color = {8.f, 18.f, 8.f},
+                     .cos_inner = 0.96f,
+                     .cos_outer = 0.94f}};
+    frame.views = {{.camera = look_from({0.f, 3.f, 5.f}, {0.f, 0.3f, 0.f})}};
+    check_reference("lamps", must(renderer->capture(frame, {.width = 320, .height = 180})), renderer->gpu());
+}

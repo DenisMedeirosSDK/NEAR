@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, faltam Forward+ e sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, faltam sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -215,7 +215,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
 - **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
-- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e materiais próprios. `material` (`"materials/gold.json"`) troca o material de qualquer um deles, e `color` (sRGB) multiplica a cor. `viewpoint` faz da entidade uma câmera que olha para `target`. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
+- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e materiais próprios. `material` (`"materials/gold.json"`) troca o material de qualquer um deles, e `color` (sRGB) multiplica a cor. `viewpoint` faz da entidade uma câmera que olha para `target`. `light` faz dela uma lâmpada: `point` ou `spot`, com `range` obrigatório, porque o alcance é o que decide o custo. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
 - **Jogador entra na cena por `player_start`.** Quando um slot começa a mandar comandos e ainda não tem entidade, o ponto de partida dele cria `player_<slot>` a partir do prefab citado, no fim do tick. Quem joga está em `World::players.active`, que também vai no snapshot.
 - **Caminho de asset em componente é `AssetRef`.** Carregar a cena falha, com linha e coluna, quando o arquivo não existe.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`). O arquivo cozido tem o mesmo nome, com `.cooked` no fim, e o jogo guarda o hash do caminho para não comparar texto a cada tick. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
@@ -292,7 +292,7 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - `rhi` é uma camada fina e **assumidamente Vulkan**: reduz repetição, cuida de sincronização e destruição adiada, e não finge ser multi-API.
 - **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
-- **Forward+ em clusters** com pré-passo de profundidade e MSAA.
+- **Forward+ em clusters**: cada view é cortada em 16×9 colunas e linhas da tela e 24 fatias de profundidade, e a CPU monta a lista das luzes que alcançam cada pedaço (`engine/render/clusters.h`). O pixel soma só as do pedaço dele. Um teste compara com o quadro em que todo pixel soma todas as luzes: são iguais. Até 1023 luzes por quadro.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. A ordem do quadro está em `Renderer::Impl::record` (`engine/render/renderer.cpp`), e a declaração, em `engine/render/passes.h`. Um render graph completo só se a lista de passes justificar.
 - O pré-passo grava só a profundidade, e o passe da cena desenha apenas o que é igual a ela: cada pixel é iluminado uma vez. Os dois usam o mesmo vertex shader, com posição `[[vk::invariant]]`.
 - **MSAA** de 4 amostras com 1 ou 2 views e de 2 com mais (`render::quality_for`); se a GPU não tem, vale a mais próxima acima. As amostras viram um pixel dentro do `tonemap`, já em cor de tela: misturadas ainda em luz, uma lâmpada apagaria as vizinhas e a borda continuaria serrilhada.

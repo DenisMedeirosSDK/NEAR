@@ -5,6 +5,7 @@
 #include "assets/mesh.h"
 #include "assets/picture.h"
 #include "assets/texture.h"
+#include "render/clusters.h"
 #include "render/frame.h"
 #include "render/frame_data.h"
 #include "render/pipelines.h"
@@ -113,6 +114,7 @@ private:
     std::vector<assets::Sphere> bounds_;
     std::vector<uint32_t> lod_of_instance_; // in lods_, or none when the view does not show it
     std::vector<uint32_t> visible_per_lod_;
+    std::vector<LightClusters> clusters_; // by view
 };
 
 } // namespace nr::render

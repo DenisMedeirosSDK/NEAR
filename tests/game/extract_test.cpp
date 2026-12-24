@@ -211,16 +211,51 @@ TEST_CASE("extract: a model is loaded once and drawn part by part") {
     CHECK(missing.error().to_string().contains("near.py cook"));
 }
 
-TEST_CASE("extract: visuals and viewpoints are validated") {
+TEST_CASE("extract: lights follow the entity, and a spot turns with it") {
+    Fixture f;
+    const Entity lamp = f.world.create("lamp");
+    // A quarter of a turn around X takes down to the back.
+    f.world.registry.emplace<Transform>(
+        lamp, Transform{.position = {2.f, 3.f, 0.f},
+                        .rotation = glm::angleAxis(deg_to_rad(90.f), Vec3(1.f, 0.f, 0.f))});
+    f.world.registry.emplace<Light>(lamp, Light{.shape = LightShape::Spot,
+                                                .color = {1.f, 0.f, 0.f},
+                                                .intensity = 4.f,
+                                                .range = 6.f,
+                                                .angle_deg = 120.f,
+                                                .inner_angle_deg = 60.f});
+    REQUIRE(f.extractor.capture(f.world));
+    f.world.registry.get<Transform>(lamp).position.x = 4.f;
+    REQUIRE(f.extractor.capture(f.world));
+    f.extractor.extract(0.5f, f.frame);
+    REQUIRE(f.frame.lights.size() == 1);
+    const render::Light& light = f.frame.lights[0];
+    CHECK(light.position.x == doctest::Approx(3.f));
+    CHECK(light.color == Vec3(4.f, 0.f, 0.f));
+    CHECK(light.direction.z == doctest::Approx(-1.f));
+    CHECK(light.cos_outer == doctest::Approx(0.5f));
+    CHECK(light.cos_inner == doctest::Approx(0.8660254f));
+
+    f.world.registry.get<Light>(lamp).shape = LightShape::Point;
+    REQUIRE(f.extractor.capture(f.world));
+    f.extractor.extract(1.f, f.frame);
+    CHECK(f.frame.lights[0].cos_inner < -1.f); // everywhere
+}
+
+TEST_CASE("extract: lights, visuals and viewpoints are validated") {
     Assets assets(std::filesystem::path(NEAR_SOURCE_DIR) / "assets");
-    const auto error = [&](std::string_view visual) {
+    const auto error = [&](std::string_view visual, std::string_view component = "visual") {
         World world{game::make_schema()};
         world.assets = &assets;
         const Result<void> loaded = load_scene_text(
-            world, std::format(R"({{"version": 1, "entities": {{"a": {{"visual": {}}}}}}})", visual),
+            world, std::format(R"({{"version": 1, "entities": {{"a": {{"{}": {}}}}}}})", component, visual),
             "test.json");
         return loaded ? std::string("no error") : loaded.error().to_string();
     };
+    CHECK(error(R"({"range": 5})", "light") == "no error");
+    CHECK(error("{}", "light").find("a light needs range") != std::string::npos);
+    CHECK(error(R"({"range": 5, "angle_deg": 20})", "light").find("inner_angle_deg up to angle_deg") !=
+          std::string::npos);
     CHECK(error(R"({"color": [2, 0, 0]})").find("color goes from 0 to 1") != std::string::npos);
     CHECK(error(R"({"model": "models/crate.glb"})") == "no error");
     CHECK(error(R"({"model": "models/none.glb"})")

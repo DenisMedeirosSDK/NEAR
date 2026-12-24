@@ -31,6 +31,7 @@ add_executable(near_tests
     input/devices_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
+    render/clusters_test.cpp
     render/frame_test.cpp
     render/furnace_test.cpp
     render/image_test.cpp
@@ -57,6 +58,7 @@ target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_
 target_link_libraries(near_tests PRIVATE near_options near::assets near::cook near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
 
 near_shaders(near_tests
+    render/every_light.slang
     render/furnace.slang
 )
 

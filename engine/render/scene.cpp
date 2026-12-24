@@ -46,9 +46,27 @@ struct GpuView {
     Vec4 sun_color;
     Vec4 ambient;
     Vec4 eye;
+    VkDeviceAddress lights;
+    VkDeviceAddress clusters;
+    VkDeviceAddress light_indices;
+    Vec2 corner;
+    Vec2 cells_per_pixel;
+    float z_near;
+    uint32_t light_count;
 };
 
-static_assert(sizeof(GpuView) == 128);
+static_assert(sizeof(GpuView) == 176);
+
+struct GpuLight {
+    Vec3 position;
+    float range;
+    Vec3 color;
+    float cos_outer;
+    Vec3 direction;
+    float cos_inner;
+};
+
+static_assert(sizeof(GpuLight) == 48);
 
 struct Constants {
     VkDeviceAddress view;
@@ -376,12 +394,29 @@ void Scene::remove(std::span<const Part> parts) {
 
 Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent) {
     const size_t instance_count = frame.instances.size();
+    if (frame.lights.size() > kMaxLights) {
+        return fail("the scene has {} lights, and the engine takes {} (engine/render/clusters.h)",
+                    frame.lights.size(), kMaxLights);
+    }
+    // First, because their size is only known when they are done. Without lights, the shader does not read
+    // them.
+    clusters_.resize(std::max(clusters_.size(), frame.views.size()));
+    VkDeviceSize cluster_bytes = 0;
+    for (size_t i = 0; i < frame.views.size() && !frame.lights.empty(); ++i) {
+        const VkRect2D rect = pixels(frame.views[i].rect, extent);
+        if (rect.extent.width > 0 && rect.extent.height > 0) {
+            clusters_[i].build(frame.views[i].camera, aspect_of(rect), frame.lights);
+            cluster_bytes +=
+                aligned(clusters_[i].clusters().size_bytes()) + aligned(clusters_[i].indices().size_bytes());
+        }
+    }
+    const VkDeviceSize light_bytes = aligned(frame.lights.size() * sizeof(GpuLight));
     const VkDeviceSize instance_bytes = aligned(instance_count * sizeof(GpuInstance));
     const VkDeviceSize visible_bytes = aligned(instance_count * sizeof(uint32_t));
     const VkDeviceSize command_bytes = aligned(lods_.size() * sizeof(VkDrawIndexedIndirectCommand));
     const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) + visible_bytes + command_bytes;
     const Result<rhi::Buffer> buffer =
-        memory_.reserve(slot, instance_bytes + view_bytes * frame.views.size());
+        memory_.reserve(slot, instance_bytes + view_bytes * frame.views.size() + light_bytes + cluster_bytes);
     if (!buffer) {
         return std::unexpected(buffer.error());
     }
@@ -408,18 +443,56 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
         bounds_.push_back(transformed(mesh.bounds, instance.transform));
     }
 
+    // After the views, which are written below.
+    VkDeviceSize extra = instance_bytes + view_bytes * frame.views.size();
+    const auto append = [&](const void* data, size_t bytes) {
+        const VkDeviceAddress address = buffer->address + extra;
+        std::memcpy(memory + extra, data, bytes);
+        extra += aligned(bytes);
+        return address;
+    };
+    const VkDeviceAddress lights = buffer->address + extra;
+    for (size_t i = 0; i < frame.lights.size(); ++i) {
+        const Light& light = frame.lights[i];
+        const GpuLight gpu{.position = light.position,
+                           .range = light.range,
+                           .color = light.color,
+                           .cos_outer = light.cos_outer,
+                           .direction = light.direction,
+                           .cos_inner = std::max(light.cos_inner, light.cos_outer + 1e-4f)};
+        std::memcpy(memory + extra + i * sizeof(gpu), &gpu, sizeof(gpu));
+    }
+    extra += light_bytes;
+
     views_.clear();
     VkDeviceSize offset = instance_bytes;
-    for (const View& view : frame.views) {
+    for (size_t view_index = 0; view_index < frame.views.size(); ++view_index) {
+        const View& view = frame.views[view_index];
         const VkRect2D rect = pixels(view.rect, extent);
         if (rect.extent.width == 0 || rect.extent.height == 0) {
             continue;
         }
-        const GpuView gpu{.world_to_clip = world_to_clip(view.camera, aspect_of(rect)),
-                          .to_sun = Vec4(-glm::normalize(frame.sun.direction), 0.f),
-                          .sun_color = Vec4(frame.sun.color, 0.f),
-                          .ambient = Vec4(frame.sun.ambient, 0.f),
-                          .eye = Vec4(view.camera.position, 1.f)};
+        VkDeviceAddress clusters = 0;
+        VkDeviceAddress light_indices = 0;
+        if (!frame.lights.empty()) {
+            const LightClusters& near_lights = clusters_[view_index];
+            clusters = append(near_lights.clusters().data(), near_lights.clusters().size_bytes());
+            light_indices = append(near_lights.indices().data(), near_lights.indices().size_bytes());
+        }
+        const GpuView gpu{
+            .world_to_clip = world_to_clip(view.camera, aspect_of(rect)),
+            .to_sun = Vec4(-glm::normalize(frame.sun.direction), 0.f),
+            .sun_color = Vec4(frame.sun.color, 0.f),
+            .ambient = Vec4(frame.sun.ambient, 0.f),
+            .eye = Vec4(view.camera.position, 1.f),
+            .lights = lights,
+            .clusters = clusters,
+            .light_indices = light_indices,
+            .corner = {static_cast<float>(rect.offset.x), static_cast<float>(rect.offset.y)},
+            .cells_per_pixel = {static_cast<float>(kClusterColumns) / static_cast<float>(rect.extent.width),
+                                static_cast<float>(kClusterRows) / static_cast<float>(rect.extent.height)},
+            .z_near = view.camera.z_near,
+            .light_count = static_cast<uint32_t>(frame.lights.size())};
         std::memcpy(memory + offset, &gpu, sizeof(gpu));
         ViewDraw draw{.rect = rect,
                       .view = buffer->address + offset,

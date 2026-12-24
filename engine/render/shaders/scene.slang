@@ -1,7 +1,8 @@
-// Opaque meshes lit by the sun and the sky. Everything is read by address or by index: no per-draw bindings.
+// Opaque meshes lit by the sun, the sky and lamps. Everything is read by address or by index: no per-draw bindings.
 // The structures mirror the ones in engine/render/scene.cpp.
 
 #include "brdf.slang"
+#include "lights.slang"
 #include "mesh.slang"
 
 struct SceneMaterial
@@ -25,6 +26,7 @@ struct SceneView
     float4 sun_color;
     float4 ambient; // from straight above; half of it from below
     float4 eye;
+    LightList lamps;
 };
 
 struct Constants
@@ -109,7 +111,7 @@ float4 fragment_main(Varyings varyings) : SV_Target
     float occlusion = 1.0;
     float roughness = material.roughness;
     float metallic = material.metallic;
-    float3 emission = material.emission;
+    float3 emission = material.emission * varyings.tint.rgb;
     float3 normal = normalize(varyings.normal);
     // Every pixel of a triangle has the same material, so sampling inside the branches is well defined.
     if (material.color_texture != 0)
@@ -135,6 +137,22 @@ float4 fragment_main(Varyings varyings) : SV_Target
     Surface surface = make_surface(color, metallic, roughness);
     float3 to_eye = normalize(constants.view.eye.xyz - varyings.world);
     float3 light = reflected(surface, normal, to_eye, constants.view.to_sun.xyz) * constants.view.sun_color.rgb;
+
+    LightList lamps = constants.view.lamps;
+#ifdef NEAR_EVERY_LIGHT // tests/render/every_light.slang: the slow way, to compare
+    for (uint i = 0; i < lamps.count; ++i)
+    {
+        SceneLight lamp = lamps.lights[i];
+#else
+    uint2 range = lights_near(lamps, varyings.position);
+    for (uint i = 0; i < range.y; ++i)
+    {
+        SceneLight lamp = lamps.lights[lamps.indices[range.x + i]];
+#endif
+        float3 to_lamp;
+        float3 arrives = arriving(lamp, varyings.world, to_lamp);
+        light += reflected(surface, normal, to_eye, to_lamp) * arrives;
+    }
 
     // The sky: a rough surface mirrors a wide part of it, which is close to what comes from above the surface.
     float3 share = mirrored_share(surface, saturate(dot(normal, to_eye)));

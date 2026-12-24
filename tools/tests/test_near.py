@@ -166,7 +166,7 @@ class BenchTest(unittest.TestCase):
     def test_unknown_name_lists_the_ones_that_exist(self):
         code, out = call("bench", "nothing")
         self.assertEqual(code, 1)
-        self.assertIn("many_bodies, many_meshes, split_4", out)
+        self.assertIn("many_bodies, many_meshes, many_lights, many_lights_4, split_4", out)
 
 
 class CookTest(unittest.TestCase):
