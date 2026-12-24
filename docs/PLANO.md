@@ -2,9 +2,9 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 4. **Próxima etapa:** detalhar a fase 4 em etapas, a partir das linhas gerais abaixo.
+**Fase atual:** 4. **Próxima etapa:** 4.2.
 
-Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
+Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 4 estão detalhadas. As fases 5 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
 ---
 
@@ -152,13 +152,44 @@ Resultado: de 2 a 4 pessoas jogam uma arena pequena na mesma tela.
 | [x] | **3.8** `near bench` com `split_4` e `many_bodies` | Referência gravada; lentidão proposital é acusada | `feat(tools): adiciona near bench` |
 | [x] | **3.9** **[VOCÊ]** Jogar com dois controles reais; fechamento | Problemas viram relatos F8, corrigidos em commits `fix` antes de fechar | `docs: conclui a fase 3` |
 
+### Fase 4: Conteúdo
+
+Resultado: a arena tem materiais, luzes e sombras, tudo editável em texto, dentro do orçamento com 1, 2 e 4 jogadores.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **4.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 4` |
+| [ ] | **4.2** Cozinha: módulo `cook`, `near cook` e formato cozido dos modelos. `run`, `shot`, `bench` e os testes cozinham antes o que mudou, e o runtime lê só o cozido | Sem mudanças, nada é cozido; mudar um modelo refaz só ele; arquivo cozido danificado gera erro claro; as imagens de referência não mudam | `feat(cook): adiciona a cozinha de assets` |
+| [ ] | **4.3** Texturas em BC7 (cor) e BC5 (normais), com mipmaps feitos na cozinha | Diferença para o PNG dentro do limite, em teste; memória de vídeo antes e depois | `feat(cook): comprime texturas` |
+| [ ] | **4.4** Malhas: ordem para o cache, vértice quantizado e LOD escolhido pelo tamanho na tela em pixels; cena `many_meshes` no `near bench` | Erro de posição dentro do limite; com 4 views, menos triângulos por view que com 1 | `feat(render): adiciona LOD e vértice quantizado` |
+| [ ] | **4.5** Alvo HDR, exposição e tone mapping; passes declaram o que leem e escrevem, e as barreiras saem disso | Validação de sincronização limpa; luz mais forte que 1 não estoura em branco | `feat(render): adiciona HDR e passes declarados` |
+| [ ] | **4.6** Materiais em JSON (`assets/materials/`) com PBR: cor, metal, rugosidade, normal e emissão, também lidos do glTF | Imagem com uma grade de esferas; nenhum material devolve mais luz do que recebe; campo errado é acusado pelo `near check` | `feat(render): adiciona materiais PBR` |
+| [ ] | **4.7** Hot reload de shader, textura, material, malha e cena, com o jogo aberto | Alterar cada tipo muda a imagem sem reiniciar; arquivo inválido mostra o erro e mantém o anterior | `feat(assets): adiciona hot reload` |
+| [ ] | **4.8** Pré-passo de profundidade e MSAA | Bordas suaves na imagem; tempo de GPU antes e depois | `feat(render): adiciona pré-passo e MSAA` |
+| [ ] | **4.9** Luzes pontuais e spot na cena (`light`, com alcance obrigatório) e Forward+ em clusters; cena `many_lights` no `near bench` | Imagem igual à de um cálculo sem clusters; dentro do orçamento com 1 e 4 views | `feat(render): adiciona luzes e Forward+` |
+| [ ] | **4.10** Sombras das luzes locais, em atlas, calculadas uma vez para todas as views e só quando algo se move no alcance | Imagem; com a cena parada, nenhuma sombra é refeita | `feat(render): adiciona sombras locais` |
+| [ ] | **4.11** Sombra do sol em cascatas, com perfil de qualidade em JSON por número de views | Imagem com 1, 2 e 4 views; a borda da sombra não treme quando a câmera anda | `feat(render): adiciona sombra do sol` |
+| [ ] | **4.12** `near mv` | Mover um modelo, uma textura ou um material corrige as referências, e `near check` passa | `feat(tools): adiciona near mv` |
+| [ ] | **4.13** Arena com materiais, luzes e sombras: a cena de referência, medida pelo `split_4` | `near shot` com 1 e 4 jogadores; os bots ainda terminam a partida | `feat(game): veste a arena` |
+| [ ] | **4.14** Ajuste ao orçamento, só do que o `near bench` apontar | Todos os passes dentro de OTIMIZACOES, seção 2, com número antes e depois | `perf(...)`, um por otimização |
+| [ ] | **4.15** **[VOCÊ]** Jogar e julgar o visual; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 4` |
+
+**Ordem:** a cozinha vem primeiro porque textura, malha e material passam por ela. O HDR vem antes do PBR, senão os materiais seriam ajustados duas vezes.
+
+**Já existe:** draw indireto com culling na CPU, desde a 2.6. O culling em compute só entra na 4.14, se a medição pedir.
+
+**Fica de fora:** iluminação indireta pré-calculada, transparência e reflexos. O Coroa não precisa deles agora. Skinning e partículas são da fase 5.
+
+**Riscos:**
+- Toda etapa de render muda imagens de referência. As locais são regravadas na própria etapa, depois de olhadas. As do lavapipe, com `gpu_only`, depois da 4.6 e da 4.11, para o CI do fechamento não falhar por elas.
+- O lavapipe pode não oferecer MSAA 2x, que o perfil de 4 views usa. A engine escolhe a contagem mais próxima que a GPU oferece, e o log diz qual.
+- Compilar o codificador de texturas custa tempo de CI: ele fica só na cozinha, e o jogo não o inclui.
+
 ---
 
 ## 4. Fases em linhas gerais
 
 Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
-
-**Fase 4, Conteúdo:** formato cozido e `near cook` incremental · texturas KTX2 · malhas com LOD e quantização · materiais em JSON com PBR · hot reload de assets e shaders · `near mv` · pré-passo, Forward+ e MSAA · sombras locais · cascatas do sol com perfil por número de views · draw indireto · ajuste ao orçamento, um commit `perf` por otimização.
 
 **Fase 5, Sistemas:** áudio com vários ouvintes · RmlUi e HUD por slot · skinning em compute · mistura e estados de animação · partículas · navegação · menu, partida e fim de jogo completos.
 

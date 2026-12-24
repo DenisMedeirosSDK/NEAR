@@ -32,7 +32,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | UI de debug | Dear ImGui | 1.93.1 | 2 |
 | PNG | stb | 2026-08-02 | 2 |
 | Malhas | meshoptimizer | 1.3 | 4 |
-| Texturas | KTX-Software (`ktx`) | 4.4.2 | 4 |
+| Texturas (só na cozinha) | Basis Universal (`basisu`) | 2.50 | 4 |
 | Compressão | zstd | 1.6.0 | 4 |
 | Áudio | miniaudio | 0.11.26 | 5 |
 | UI de jogo | RmlUi | 6.3 | 5 |
@@ -52,6 +52,7 @@ Animação começa com skinning próprio de glTF. Se faltar mistura e compressã
 | HFSM2, BehaviorTree.CPP | FSM própria como dado resolve. Reavaliar se a IA dos inimigos crescer |
 | Optick | Último release em 2022. Tracy faz o mesmo e está ativo |
 | glaze | Muito rápido, mas testa apenas com MSVC 14.50 ou mais novo, e o JSON não roda no runtime final |
+| KTX-Software | Não gera BC7 direto, só a partir de UASTC, e `etcdec.cxx` tem licença que não é de código aberto. O formato cozido é próprio, então o contêiner KTX2 também não faz falta |
 | Conan, FetchContent | Um só gerenciador de dependências |
 | YAML | JSON já atende |
 | nlohmann/json | Não guarda linha e coluna de cada valor (só a posição em bytes, com `JSON_DIAGNOSTIC_POSITIONS`) e escreve `float` como `double` (0.1 vira 0.10000000149011612). Como o header não pode sair de `engine/data`, seria preciso converter para um tipo próprio de qualquer jeito. O parser próprio tem cerca de 400 linhas e testes |
@@ -233,7 +234,7 @@ As últimas mensagens do log ficam na memória em JSONL, com tick, módulo e ní
 | Modelos e animação | Blender, exportando `.glb`. A IA pode usar `blender --background --python script.py` |
 | Texturas | Qualquer editor que salve PNG ou EXR |
 | Cozinha de malha | fastgltf e meshoptimizer: índices, LODs, quantização |
-| Cozinha de textura | `ktx` para KTX2: BC7 em cor, BC5 em normais |
+| Cozinha de textura | `basisu`: BC7 em cor, BC5 em normais |
 | Áudio | WAV na fonte; formato comprimido para música |
 | UI | `.rml` e `.rcss`, texto que a IA edita direto |
 

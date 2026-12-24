@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa e relatos reproduzíveis. Áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam draw indireto, pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa e relatos reproduzíveis. Áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -360,7 +360,7 @@ As etapas de cada fase e os pontos de commit estão em [PLANO.md](PLANO.md). Cad
 | **1. Simulação** | `World`, tick, reflexão, cena JSON, comandos, eventos, replay, Jolt, dump | Uma caixa cai em headless; o replay dá o mesmo hash 100 vezes; dois `World` coexistem |
 | **2. Imagem** | SDL3, Vulkan, Slang, glTF, câmera, ImGui, `near shot` | `near shot` gera um PNG da cena sem abrir janela |
 | **3. Jogável** | Personagem, input por slot, **tela dividida para 2 a 4**, FSM | Dois controles jogam uma arena pequena; um replay de 2 jogadores roda em teste |
-| **4. Conteúdo** | Cozinha, KTX2, materiais, hot reload, sombras, Forward+ | Cena de referência dentro do orçamento |
+| **4. Conteúdo** | Cozinha, texturas comprimidas, materiais, hot reload, sombras, Forward+ | Cena de referência dentro do orçamento |
 | **5. Sistemas** | Áudio, RmlUi, animação com skinning, partículas, navegação | Menu, partida e fim de jogo completos |
 | **6. Rede local** | ENet, snapshots, predição, descoberta | Dois PCs jogam; testes passam com 100 ms e 5% de perda simulados |
 | **7. Editor** | App separado: hierarquia, inspetor por reflexão, gizmos | Abrir e salvar sem mudanças não gera diff; alteração da IA no arquivo aparece no editor aberto |
