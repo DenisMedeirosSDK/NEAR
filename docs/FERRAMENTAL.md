@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot` e `bench` existem; o CI usa todos, menos `diff-state` e `bench`. Os demais comandos da seção 4 chegam com as fases seguintes.
+**Estado (2026-12-24):** fases 0 a 3 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
 
 ---
 
@@ -156,7 +156,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `replay <arquivo ou relato> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [nome...] [--runs N] [--update] [--slow-us N]` | Mede cenas fixas (OTIMIZACOES, seção 2) em 1080p, com bots onde há jogadores, no preset `ship`, 5 vezes cada, e compara com `tests/bench/<cpu>_<gpu>.json`; falha se piorar mais de 10%. `--update` grava a referência; `--slow-us` planta uma lentidão, para provar que ela é acusada. Leva 2 minutos. Feche outros programas pesados antes. **Existe** |
-| `mv A B` | Move asset e corrige referências |
+| `mv A B` | Move um asset, ou uma pasta deles, e corrige quem o cita em `assets/`, em `CREDITS.md` e no código. Depois carrega e cozinha tudo; se algo quebrou, desfaz a mudança inteira. Lista o que só um leitor corrige: documentos e caminhos montados em partes. **Existe** |
 
 **Contrato para todos os comandos:**
 

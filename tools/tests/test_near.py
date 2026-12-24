@@ -4,13 +4,14 @@ import contextlib
 import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import bench, build, check, cli, common, diff, doctor, sim, tidy_cache, toolchain, watch  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, move, sim, tidy_cache, toolchain, watch  # noqa: E402
 
 
 def call(*argv):
@@ -241,6 +242,85 @@ class WatchTest(unittest.TestCase):
         command = watch.slangc_command("cd /b && /t/slangc /e/ui.slang -g2 -depfile /b/ui.d -o /b/ui.spv.h && cmake",
                                        Path("out.spv"), windows=False)
         self.assertEqual(command, ["/t/slangc", "/e/ui.slang", "-g2", "-o", "out.spv"])
+
+
+class MoveTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.write("assets/models/crate.glb", "crate")
+        self.write("assets/models/crown.glb", "crown")
+        self.write("assets/prefabs/crate.json", '{"model": "models/crate.glb", "other": "models/crate.glb2"}')
+        self.write("assets/scenes/a.json", '{"model": "models/crown.glb"}')
+        self.write("assets/CREDITS.md", "| `models/crate.glb`, `models/crown.glb` | made |")
+        self.write("tests/a_test.cpp", 'load("models/crate.glb");\nload(folder / "crate.glb");')
+        self.write("docs/PLANO.md", "o modelo models/crate.glb")
+
+    def write(self, name: str, text: str) -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+
+    def read(self, name: str) -> str:
+        return (self.root / name).read_text(encoding="utf-8")
+
+    def move(self, source: str, target: str):
+        planned = move.plan(self.root, source, target)
+        move.apply(self.root, planned)
+        return planned
+
+    def test_corrects_who_names_the_asset_and_lists_the_rest(self):
+        done = self.move("models/crate.glb", "models/props/box.glb")
+        self.assertEqual(self.read("assets/models/props/box.glb"), "crate")
+        self.assertFalse((self.root / "assets/models/crate.glb").exists())
+        self.assertEqual(self.read("assets/prefabs/crate.json"),
+                         '{"model": "models/props/box.glb", "other": "models/crate.glb2"}')
+        self.assertEqual(self.read("assets/scenes/a.json"), '{"model": "models/crown.glb"}')
+        self.assertEqual(self.read("assets/CREDITS.md"), "| `models/props/box.glb`, `models/crown.glb` | made |")
+        self.assertIn('load("models/props/box.glb");', self.read("tests/a_test.cpp"))
+        self.assertEqual(done.mentions, ['tests/a_test.cpp:2: load(folder / "crate.glb");',
+                                         "docs/PLANO.md:1: o modelo models/crate.glb"])
+
+    def test_moves_a_folder_and_back(self):
+        self.write("assets/models/props/deep/a.glb", "a")
+        self.write("assets/scenes/b.json", '["models/props/deep/a.glb"]')
+        self.move("assets/models/props", "models/things")
+        self.assertEqual(self.read("assets/scenes/b.json"), '["models/things/deep/a.glb"]')
+        self.assertFalse((self.root / "assets/models/props").exists())
+        self.move("models/things/deep/a.glb", "models")  # into a folder, with the same name
+        self.assertEqual(self.read("assets/scenes/b.json"), '["models/a.glb"]')
+        self.assertFalse((self.root / "assets/models/things").exists())
+        self.assertTrue((self.root / "assets/models").exists())
+
+    def test_refuses_what_would_break(self):
+        for source, target, reason in (("models/none.glb", "models/b.glb", "there are: models/crate.glb"),
+                                       ("models/crate.glb", "models/crown.glb", "already exists"),
+                                       ("models/crate.glb", "textures/crate.glb", "must stay in it"),
+                                       ("models/crate.glb", "models/crate.png", "does not convert"),
+                                       ("models/../crate.glb", "models/b.glb", "does not name an asset"),
+                                       ("models", "models/b", "found by its name")):
+            with self.subTest(source=source, target=target):
+                with self.assertRaisesRegex(common.NearError, reason):
+                    move.plan(self.root, source, target)
+
+    def test_undoes_everything_when_an_asset_no_longer_loads(self):
+        names = [p for p in self.root.rglob("*") if p.is_file()]
+        before = {p: p.read_bytes() for p in names}
+
+        def broken(env, fix, log, preset):
+            self.assertTrue((self.root / "assets/prefabs/box.json").exists())
+            self.write("assets/scenes/a.json", "rewritten by the check")
+            return ["assets/scenes/a.json: broken"]
+
+        self.write("assets/scenes/c.json", '["prefabs/crate.json"]')
+        before[self.root / "assets/scenes/c.json"] = b'["prefabs/crate.json"]'
+        with mock.patch.object(move, "ROOT", self.root), mock.patch.object(check, "check_assets", broken), \
+                mock.patch.object(build, "environment", lambda: {}):
+            code, out = call("mv", "prefabs/crate.json", "prefabs/box.json")
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was moved", out)
+        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
 
 
 class ReportTest(unittest.TestCase):

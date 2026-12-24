@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import bench, build, check, diff, sim
+from . import bench, build, check, diff, move, sim
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -46,6 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="also what did not change")
     p.add_argument("--preset", default="dev", choices=presets)
     p.set_defaults(run=sim.cook)
+
+    p = commands.add_parser("mv", parents=[common], help="move an asset, or a folder of them, and correct who names it")
+    p.add_argument("source", help="as in models/crate.glb, with or without assets/")
+    p.add_argument("target", help="new path, or an existing folder; the kind of asset stays the same")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.set_defaults(run=move.move_asset)
 
     p = commands.add_parser("sim", parents=[common], help="simulate a scene without window and dump the state")
     p.add_argument("scene", help="path, or name under assets/scenes/")
