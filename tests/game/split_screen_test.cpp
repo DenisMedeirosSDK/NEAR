@@ -99,6 +99,7 @@ TEST_CASE("image: the screen of 1, 2, 3 and 4 players") {
         render::Frame frame;
         extractor.extract(1.f, frame);
         frame.views = game::player_views(world, extractor, looks, 1.f);
+        frame.quality = render::quality_for(frame.views.size());
         REQUIRE(frame.views.size() == count);
         const assets::Picture picture = must(renderer->capture(frame, {.width = 320, .height = 180}));
         if (count > 1) {

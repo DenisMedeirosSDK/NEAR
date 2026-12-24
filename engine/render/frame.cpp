@@ -20,6 +20,10 @@ Mat4 world_to_clip(const Camera& camera, float aspect) {
     return perspective_reverse_z(camera.fov_y, aspect, camera.z_near) * view;
 }
 
+Quality quality_for(size_t views) {
+    return {.samples = views > 2 ? 2u : 4u};
+}
+
 std::vector<Rect> split_screen(uint32_t players) {
     NR_ASSERT(players >= 1 && players <= 4, "the screen is divided between 1 to 4 players, got {}", players);
     if (players == 1) {

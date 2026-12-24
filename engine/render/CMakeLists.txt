@@ -7,6 +7,7 @@ near_module(render
         frame_data.cpp
         lines.cpp
         passes.cpp
+        pipelines.cpp
         ranges.cpp
         renderer.cpp
         scene.cpp

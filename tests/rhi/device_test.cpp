@@ -98,3 +98,12 @@ TEST_CASE("rhi: a validation error ends the process and names the object") {
     CHECK(outcome.output.find("VUID-VkBufferViewCreateInfo") != std::string::npos);
     CHECK(outcome.output.find("planted_buffer") != std::string::npos);
 }
+
+TEST_CASE("rhi: the number of samples is the nearest one the GPU has") {
+    constexpr VkSampleCountFlags kAll = VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT;
+    constexpr VkSampleCountFlags kSoftware = VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_4_BIT; // lavapipe
+    CHECK(nearest_samples(kAll, 2) == VK_SAMPLE_COUNT_2_BIT);
+    CHECK(nearest_samples(kSoftware, 2) == VK_SAMPLE_COUNT_4_BIT);
+    CHECK(nearest_samples(kAll, 8) == VK_SAMPLE_COUNT_4_BIT);
+    CHECK(nearest_samples(kAll, 1) == VK_SAMPLE_COUNT_1_BIT);
+}

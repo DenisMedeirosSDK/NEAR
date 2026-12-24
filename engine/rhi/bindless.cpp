@@ -16,12 +16,32 @@ namespace {
 constexpr uint32_t kMaxTextures = 4096;
 constexpr uint32_t kTexturesBinding = 0;
 constexpr uint32_t kSamplerBinding = 1;
+// Images with several samples are of another type in shaders, so they have an array of their own, with the
+// same indices.
+constexpr uint32_t kMultisampledBinding = 2;
 
 } // namespace
+
+VkSampleCountFlagBits nearest_samples(VkSampleCountFlags supported, uint32_t wanted) {
+    VkSampleCountFlagBits best = VK_SAMPLE_COUNT_1_BIT;
+    for (const VkSampleCountFlagBits count :
+         {VK_SAMPLE_COUNT_1_BIT, VK_SAMPLE_COUNT_2_BIT, VK_SAMPLE_COUNT_4_BIT, VK_SAMPLE_COUNT_8_BIT}) {
+        if ((supported & count) != 0) {
+            best = count;
+            if (static_cast<uint32_t>(count) >= wanted) {
+                break;
+            }
+        }
+    }
+    return best;
+}
 
 Result<void> Device::create_bindless() {
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(physical_device_, &properties);
+    sample_counts_ =
+        properties.limits.framebufferColorSampleCounts & properties.limits.framebufferDepthSampleCounts &
+        properties.limits.sampledImageColorSampleCounts & properties.limits.sampledImageDepthSampleCounts;
     const VkSamplerCreateInfo sampler{.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
                                       .magFilter = VK_FILTER_LINEAR,
                                       .minFilter = VK_FILTER_LINEAR,
@@ -46,12 +66,16 @@ Result<void> Device::create_bindless() {
                                                            .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER,
                                                            .descriptorCount = 1,
                                                            .stageFlags = VK_SHADER_STAGE_ALL,
-                                                           .pImmutableSamplers = &sampler_}};
+                                                           .pImmutableSamplers = &sampler_},
+                              VkDescriptorSetLayoutBinding{.binding = kMultisampledBinding,
+                                                           .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                                                           .descriptorCount = kMaxTextures,
+                                                           .stageFlags = VK_SHADER_STAGE_ALL}};
     // Most of the array is empty, and an index is written while frames in flight read others.
-    const std::array<VkDescriptorBindingFlags, 2> flags{
-        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
-            VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT,
-        0};
+    constexpr VkDescriptorBindingFlags kArray = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
+                                                VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
+                                                VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;
+    const std::array<VkDescriptorBindingFlags, 3> flags{kArray, 0, kArray};
     const VkDescriptorSetLayoutBindingFlagsCreateInfo flags_info{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
         .bindingCount = static_cast<uint32_t>(flags.size()),
@@ -69,7 +93,7 @@ Result<void> Device::create_bindless() {
     set_name(global_layout_, "global_set_layout");
 
     const std::array sizes{
-        VkDescriptorPoolSize{.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = kMaxTextures},
+        VkDescriptorPoolSize{.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = 2 * kMaxTextures},
         VkDescriptorPoolSize{.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = 1}};
     const VkDescriptorPoolCreateInfo pool{.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
                                           .flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT,
@@ -115,13 +139,14 @@ void Device::rebind_texture(uint32_t index, ImageHandle image) {
 
 void Device::write_texture(uint32_t index, ImageHandle image) {
     const VkDescriptorImageInfo info{.imageView = get(image).view, .imageLayout = use::kSampled.layout};
-    const VkWriteDescriptorSet write{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                                     .dstSet = global_set_,
-                                     .dstBinding = kTexturesBinding,
-                                     .dstArrayElement = index,
-                                     .descriptorCount = 1,
-                                     .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-                                     .pImageInfo = &info};
+    const VkWriteDescriptorSet write{
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = global_set_,
+        .dstBinding = get(image).samples == VK_SAMPLE_COUNT_1_BIT ? kTexturesBinding : kMultisampledBinding,
+        .dstArrayElement = index,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+        .pImageInfo = &info};
     vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
 }
 

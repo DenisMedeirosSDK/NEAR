@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, faltam pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis e modelos cozidos. Áudio, UI de jogo, rede e editor ainda são projeto. Da seção 8, faltam Forward+ e sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -294,6 +294,8 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
 - **Forward+ em clusters** com pré-passo de profundidade e MSAA.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. A ordem do quadro está em `Renderer::Impl::record` (`engine/render/renderer.cpp`), e a declaração, em `engine/render/passes.h`. Um render graph completo só se a lista de passes justificar.
+- O pré-passo grava só a profundidade, e o passe da cena desenha apenas o que é igual a ela: cada pixel é iluminado uma vez. Os dois usam o mesmo vertex shader, com posição `[[vk::invariant]]`.
+- **MSAA** de 4 amostras com 1 ou 2 views e de 2 com mais (`render::quality_for`); se a GPU não tem, vale a mais próxima acima. As amostras viram um pixel dentro do `tonemap`, já em cor de tela: misturadas ainda em luz, uma lâmpada apagaria as vizinhas e a borda continuaria serrilhada.
 - A cena é desenhada como luz, sem limite, numa imagem de 16 bits por canal em ponto flutuante. O passe `tonemap` aplica a exposição e o Khronos PBR Neutral, que mantém a cor do material e só comprime o que passa de 0,8; os operadores do tipo filme mudariam as cores que identificam os jogadores.
 - **Materiais PBR** com metal e rugosidade, como no glTF: GGX com sombreamento de Smith para o reflexo e Lambert para o resto, em `engine/render/shaders/brdf.slang`. Nenhum material devolve mais luz do que recebe, e um teste integra o shader real para provar. O céu entra como luz de cima e de baixo, com reflexo aproximado, até haver iluminação indireta. O relevo das normais usa as derivadas do pixel, então a malha não carrega tangentes.
 - Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.

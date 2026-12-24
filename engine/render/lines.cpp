@@ -43,34 +43,22 @@ Result<void> Lines::set_shader(std::span<const uint32_t> code) {
                            .topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
                            .cull = VK_CULL_MODE_NONE,
                            .depth_write = false};
-    const Result<VkPipeline> visible = device_.create_pipeline(desc);
+    Result<Pipelines> visible = Pipelines::create(device_, desc);
     if (!visible) {
-        return std::unexpected(visible.error());
+        return std::unexpected(std::move(visible).error());
     }
     desc.name = "lines_hidden";
     desc.depth_compare = VK_COMPARE_OP_LESS;
-    const Result<VkPipeline> hidden = device_.create_pipeline(desc);
+    Result<Pipelines> hidden = Pipelines::create(device_, desc);
     if (!hidden) {
-        device_.destroy(*visible);
-        return std::unexpected(hidden.error());
+        return std::unexpected(std::move(hidden).error());
     }
-    for (VkPipeline old : {visible_, hidden_}) {
-        if (old != VK_NULL_HANDLE) {
-            device_.destroy(old);
-        }
-    }
-    visible_ = *visible;
-    hidden_ = *hidden;
+    visible_ = std::move(*visible);
+    hidden_ = std::move(*hidden);
     return {};
 }
 
-Lines::~Lines() {
-    for (VkPipeline pipeline : {visible_, hidden_}) {
-        if (pipeline != VK_NULL_HANDLE) {
-            device_.destroy(pipeline);
-        }
-    }
-}
+Lines::~Lines() = default;
 
 Result<void> Lines::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent) {
     views_.clear();
@@ -98,9 +86,10 @@ Result<void> Lines::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     return {};
 }
 
-void Lines::draw(VkCommandBuffer commands) const {
+void Lines::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
     for (const bool hidden : {true, false}) {
-        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, hidden ? hidden_ : visible_);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                          (hidden ? hidden_ : visible_).get(samples));
         for (const ViewDraw& view : views_) {
             rhi::set_view_rect(commands, view.rect);
             const Constants constants{.world_to_clip = view.world_to_clip,

@@ -4,6 +4,7 @@
 
 #include "render/frame.h"
 #include "render/frame_data.h"
+#include "render/pipelines.h"
 
 #include <memory>
 #include <span>
@@ -23,7 +24,7 @@ public:
     Result<void> set_shader(std::span<const uint32_t> code);
 
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
-    void draw(VkCommandBuffer commands) const;
+    void draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
 
     bool empty() const { return vertex_count_ == 0; }
 
@@ -41,8 +42,8 @@ private:
     FrameMemory memory_;
     VkFormat color_ = VK_FORMAT_UNDEFINED;
     VkFormat depth_ = VK_FORMAT_UNDEFINED;
-    VkPipeline visible_ = VK_NULL_HANDLE;
-    VkPipeline hidden_ = VK_NULL_HANDLE;
+    Pipelines visible_;
+    Pipelines hidden_;
     std::vector<ViewDraw> views_;
     VkDeviceAddress vertices_ = 0;
     uint32_t vertex_count_ = 0;

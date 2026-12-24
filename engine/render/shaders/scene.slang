@@ -42,7 +42,9 @@ struct Constants
 
 struct Varyings
 {
-    float4 position : SV_Position;
+    // It runs twice, for the depth and for the color, and both must give the same to the last bit. Slang ignores
+    // `precise`, without a warning.
+    [[vk::invariant]] float4 position : SV_Position;
     float3 world;
     float3 normal;
     float2 uv;

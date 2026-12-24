@@ -92,15 +92,23 @@ Scene::Scene(rhi::Device& device)
     , memory_(device, "scene_frame_data") {}
 
 Result<void> Scene::set_shader(std::span<const uint32_t> code) {
-    const Result<VkPipeline> pipeline =
-        device_.create_pipeline({.name = "scene", .code = code, .color = color_, .depth = depth_});
-    if (!pipeline) {
-        return std::unexpected(pipeline.error());
+    // The same vertex shader in both, so the depths are the same to the last bit.
+    Result<Pipelines> depth_only = Pipelines::create(
+        device_, {.name = "scene_depth", .code = code, .fragment = nullptr, .depth = depth_});
+    if (!depth_only) {
+        return std::unexpected(std::move(depth_only).error());
     }
-    if (pipeline_ != VK_NULL_HANDLE) {
-        device_.destroy(pipeline_);
+    Result<Pipelines> opaque = Pipelines::create(device_, {.name = "scene",
+                                                           .code = code,
+                                                           .color = color_,
+                                                           .depth = depth_,
+                                                           .depth_write = false,
+                                                           .depth_compare = VK_COMPARE_OP_EQUAL});
+    if (!opaque) {
+        return std::unexpected(std::move(opaque).error());
     }
-    pipeline_ = *pipeline;
+    depth_only_ = std::move(*depth_only);
+    opaque_ = std::move(*opaque);
     return {};
 }
 
@@ -153,11 +161,7 @@ Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color
     return scene;
 }
 
-Scene::~Scene() {
-    if (pipeline_ != VK_NULL_HANDLE) {
-        device_.destroy(pipeline_);
-    }
-}
+Scene::~Scene() = default;
 
 Result<MeshId> Scene::add_mesh(std::string_view name, const assets::Mesh& mesh) {
     if (mesh.vertices.empty() || mesh.indices.empty() || mesh.lods.empty() || mesh.indices.size() % 3 != 0) {
@@ -487,7 +491,11 @@ VkClearColorValue Scene::background() const {
     return views_.size() > 1 ? VkClearColorValue{.float32 = {0.f, 0.f, 0.f, 1.f}} : kSky;
 }
 
-void Scene::draw(VkCommandBuffer commands) const {
+void Scene::draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
+    draw_views(commands, depth_only_.get(samples));
+}
+
+void Scene::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
     if (views_.size() > 1) {
         const VkClearAttachment sky{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .clearValue = {.color = kSky}};
         for (const ViewDraw& view : views_) {
@@ -495,7 +503,11 @@ void Scene::draw(VkCommandBuffer commands) const {
             vkCmdClearAttachments(commands, 1, &sky, 1, &area);
         }
     }
-    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
+    draw_views(commands, opaque_.get(samples));
+}
+
+void Scene::draw_views(VkCommandBuffer commands, VkPipeline pipeline) const {
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     device_.bind_globals(commands);
     vkCmdBindIndexBuffer(commands, device_.get(indices_).buffer, 0, VK_INDEX_TYPE_UINT32);
     for (const ViewDraw& view : views_) {

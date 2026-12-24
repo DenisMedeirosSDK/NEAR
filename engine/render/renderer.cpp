@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "core/assert.h"
+#include "core/log.h"
 #include "core/time.h"
 #include "render/debug_ui.h"
 #include "render/lines.h"
@@ -54,11 +55,12 @@ struct Renderer::Impl {
     Owned color;                           // what the screen shows
     std::optional<uint32_t> light_texture; // its index for shaders
     VkExtent2D extent{};
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; // of light and depth
     double record_milliseconds = 0.0;
 
-    Result<void> size_targets(VkExtent2D size);
+    Result<void> size_targets(VkExtent2D size, const Quality& quality);
     Result<Owned> create_target(std::string_view name, VkExtent2D size, VkFormat format,
-                                VkImageUsageFlags usage) const;
+                                VkImageUsageFlags usage, VkSampleCountFlagBits sample_count) const;
     // Writes the frame's data where the GPU reads it.
     Result<void> prepare(const Frame& frame, VkExtent2D size);
     // Every pass, in order, until `color` has the frame.
@@ -66,9 +68,10 @@ struct Renderer::Impl {
 };
 
 Result<Renderer::Impl::Owned> Renderer::Impl::create_target(std::string_view name, VkExtent2D size,
-                                                            VkFormat format, VkImageUsageFlags usage) const {
-    const Result<rhi::ImageHandle> handle =
-        device->create_image({.name = name, .extent = size, .format = format, .usage = usage});
+                                                            VkFormat format, VkImageUsageFlags usage,
+                                                            VkSampleCountFlagBits sample_count) const {
+    const Result<rhi::ImageHandle> handle = device->create_image(
+        {.name = name, .extent = size, .format = format, .usage = usage, .samples = sample_count});
     if (!handle) {
         return std::unexpected(handle.error());
     }
@@ -82,9 +85,14 @@ Result<Renderer::Impl::Owned> Renderer::Impl::create_target(std::string_view nam
                             .last = {}}};
 }
 
-Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
-    if (size.width == extent.width && size.height == extent.height) {
+Result<void> Renderer::Impl::size_targets(VkExtent2D size, const Quality& quality) {
+    const VkSampleCountFlagBits sample_count = rhi::nearest_samples(device->sample_counts(), quality.samples);
+    if (size.width == extent.width && size.height == extent.height && sample_count == samples) {
         return {};
+    }
+    if (static_cast<uint32_t>(sample_count) != quality.samples) {
+        log::info("render", "{} samples per pixel instead of {}, which the GPU does not have",
+                  static_cast<uint32_t>(sample_count), quality.samples);
     }
     if (light_texture) {
         device->unbind_texture(*light_texture);
@@ -103,15 +111,18 @@ Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
         const char* name;
         VkFormat format;
         VkImageUsageFlags usage;
+        VkSampleCountFlagBits samples;
     };
 
     for (const Wanted& wanted :
          {Wanted{light, "scene_light", kLightFormat,
-                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT},
-          Wanted{depth, "scene_depth", kDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT},
+                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, sample_count},
+          Wanted{depth, "scene_depth", kDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                 sample_count},
           Wanted{color, "screen", kColorFormat,
-                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}}) {
-        Result<Owned> created = create_target(wanted.name, size, wanted.format, wanted.usage);
+                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                 VK_SAMPLE_COUNT_1_BIT}}) {
+        Result<Owned> created = create_target(wanted.name, size, wanted.format, wanted.usage, wanted.samples);
         if (!created) {
             return std::unexpected(std::move(created).error());
         }
@@ -123,6 +134,7 @@ Result<void> Renderer::Impl::size_targets(VkExtent2D size) {
     }
     light_texture = *index;
     extent = size;
+    samples = sample_count;
     return {};
 }
 
@@ -138,17 +150,21 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
 
 void Renderer::Impl::record(Passes& passes, const Frame& frame) {
     // Reverse-Z: the far plane is 0.
+    passes.run({.name = "prepass",
+                .extent = extent,
+                .color = {},
+                .depth = {.target = &depth.target, .clear = VkClearValue{.depthStencil = {.depth = 0.f}}},
+                .uses = {}},
+               [&](VkCommandBuffer commands) { scene->draw_depth(commands, samples); });
     passes.run({.name = "scene",
                 .extent = extent,
                 .color = {.target = &light.target, .clear = VkClearValue{.color = scene->background()}},
-                .depth = {.target = &depth.target,
-                          .clear = VkClearValue{.depthStencil = {.depth = 0.f}},
-                          .keep = false},
+                .depth = {.target = &depth.target, .clear = {}, .keep = false},
                 .uses = {}},
                [&](VkCommandBuffer commands) {
-                   scene->draw(commands);
+                   scene->draw(commands, samples);
                    if (!lines->empty()) {
-                       lines->draw(commands);
+                       lines->draw(commands, samples);
                    }
                });
     passes.run({.name = "tonemap",
@@ -157,7 +173,7 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
                 .depth = {},
                 .uses = {{.target = light.target, .use = rhi::use::kSampled}}},
                [&](VkCommandBuffer commands) {
-                   tonemap->draw(commands, extent, light_texture.value_or(0), frame.exposure);
+                   tonemap->draw(commands, extent, light_texture.value_or(0), samples, frame.exposure);
                });
     if (!ui->empty()) {
         passes.run(
@@ -372,7 +388,7 @@ Result<bool> Renderer::draw(const Frame& frame) {
     if (!target) {
         return false;
     }
-    if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
+    if (Result<void> sized = impl_->size_targets(target->extent, frame.quality); !sized) {
         return std::unexpected(std::move(sized).error());
     }
     const Stopwatch recording;
@@ -413,7 +429,7 @@ Result<bool> Renderer::draw(const Frame& frame) {
 
 Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent size) {
     const VkExtent2D extent{.width = size.width, .height = size.height};
-    if (Result<void> sized = impl_->size_targets(extent); !sized) {
+    if (Result<void> sized = impl_->size_targets(extent, frame.quality); !sized) {
         return std::unexpected(std::move(sized).error());
     }
     assets::Picture picture{.width = size.width, .height = size.height, .rgba = {}};

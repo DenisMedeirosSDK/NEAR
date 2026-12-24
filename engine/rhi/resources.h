@@ -55,6 +55,7 @@ struct Image {
     VkExtent2D extent{};
     VkFormat format = VK_FORMAT_UNDEFINED;
     uint32_t mips = 1;
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
 };
 
 template <class T>

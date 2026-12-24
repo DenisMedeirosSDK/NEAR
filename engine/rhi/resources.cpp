@@ -111,7 +111,7 @@ Result<ImageHandle> Device::create_image(const ImageDesc& desc) {
                      ? VmaAllocationCreateFlags{VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT}
                      : VmaAllocationCreateFlags{0},
         .usage = VMA_MEMORY_USAGE_AUTO};
-    Image image{.extent = desc.extent, .format = desc.format, .mips = desc.mips};
+    Image image{.extent = desc.extent, .format = desc.format, .mips = desc.mips, .samples = desc.samples};
     if (const VkResult result =
             vmaCreateImage(allocator_, &info, &memory, &image.image, &image.allocation, nullptr);
         result != VK_SUCCESS) {

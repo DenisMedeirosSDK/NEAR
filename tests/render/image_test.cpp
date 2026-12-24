@@ -200,7 +200,8 @@ TEST_CASE("image: debug lines and interface over the scene") {
     const std::vector<GpuTime> times = renderer->gpu_times();
     REQUIRE(times.size() >= 3);
     CHECK(std::string_view(times[0].pass) == "frame");
-    CHECK(std::string_view(times[1].pass) == "scene");
+    CHECK(std::string_view(times[1].pass) == "prepass");
+    CHECK(std::string_view(times[2].pass) == "scene");
     CHECK(times[0].milliseconds >= times[1].milliseconds);
     CHECK(times[0].milliseconds > 0.0);
 }

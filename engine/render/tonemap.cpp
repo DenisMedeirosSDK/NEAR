@@ -12,6 +12,7 @@ namespace {
 struct Constants {
     uint32_t light;
     float exposure;
+    uint32_t samples;
 };
 
 } // namespace
@@ -44,11 +45,13 @@ Tonemap::~Tonemap() {
     }
 }
 
-void Tonemap::draw(VkCommandBuffer commands, VkExtent2D extent, uint32_t light, float exposure) const {
+void Tonemap::draw(VkCommandBuffer commands, VkExtent2D extent, uint32_t light, VkSampleCountFlagBits samples,
+                   float exposure) const {
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     device_.bind_globals(commands);
     rhi::set_view_rect(commands, {.extent = extent});
-    const Constants constants{.light = light, .exposure = exposure};
+    const Constants constants{
+        .light = light, .exposure = exposure, .samples = static_cast<uint32_t>(samples)};
     vkCmdPushConstants(commands, device_.pipeline_layout(), VK_SHADER_STAGE_ALL, 0, sizeof(constants),
                        &constants);
     vkCmdDraw(commands, 3, 1, 0, 0);

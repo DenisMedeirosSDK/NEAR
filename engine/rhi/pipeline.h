@@ -25,6 +25,7 @@ struct PipelineDesc {
     VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     // Front faces are counterclockwise, as in glTF.
     VkCullModeFlags cull = VK_CULL_MODE_BACK_BIT;
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     bool depth_write = true;
     // Reverse-Z: nearer is greater.
     VkCompareOp depth_compare = VK_COMPARE_OP_GREATER_OR_EQUAL;

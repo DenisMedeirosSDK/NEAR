@@ -7,6 +7,7 @@
 #include "assets/texture.h"
 #include "render/frame.h"
 #include "render/frame_data.h"
+#include "render/pipelines.h"
 #include "render/ranges.h"
 #include "rhi/device.h"
 
@@ -43,10 +44,12 @@ public:
     // draws.
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
 
-    // Inside vkCmdBeginRendering: every view, each on its own rectangle.
     // What the target must be cleared to: with several views, the black line between them.
     VkClearColorValue background() const;
-    void draw(VkCommandBuffer commands) const;
+    // Inside vkCmdBeginRendering: every view, each on its own rectangle.
+    // First only the depth, so that draw() shades each pixel once however many meshes cover it.
+    void draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
+    void draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
 
     // Of the last prepare().
     std::vector<ViewStats> stats() const;
@@ -75,6 +78,8 @@ private:
 
     explicit Scene(rhi::Device& device);
 
+    void draw_views(VkCommandBuffer commands, VkPipeline pipeline) const;
+
     Result<void> write_material(uint32_t index, const Material& material);
     Result<rhi::ImageHandle> make_image(std::string_view name, const assets::Texture& texture);
     // Keeps the image until its texture is replaced or removed.
@@ -83,7 +88,8 @@ private:
     rhi::Device& device_;
     VkFormat color_ = VK_FORMAT_UNDEFINED;
     VkFormat depth_ = VK_FORMAT_UNDEFINED;
-    VkPipeline pipeline_ = VK_NULL_HANDLE;
+    Pipelines depth_only_;
+    Pipelines opaque_;
     rhi::BufferHandle vertices_;
     rhi::BufferHandle indices_;
     rhi::BufferHandle materials_;

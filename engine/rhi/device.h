@@ -67,6 +67,9 @@ struct FeatureSupport {
 // Names of the missing base features, empty when the GPU qualifies.
 std::vector<std::string> missing_features(const FeatureSupport& support, bool presentation);
 
+// The fewest samples per pixel that are supported and not fewer than wanted, or the most there are.
+VkSampleCountFlagBits nearest_samples(VkSampleCountFlags supported, uint32_t wanted);
+
 struct GpuInfo {
     std::string name;
     std::string type; // "discrete", "integrated", "virtual", "cpu" or "other"
@@ -101,6 +104,9 @@ public:
     uint32_t queue_family() const { return queue_family_; }
 
     const GpuInfo& gpu() const { return gpu_; }
+
+    // For images that are drawn to and then read, with color or with depth.
+    VkSampleCountFlags sample_counts() const { return sample_counts_; }
 
     bool validation() const { return messenger_ != VK_NULL_HANDLE; }
 
@@ -229,6 +235,7 @@ private:
     GpuInfo gpu_;
     std::atomic<uint32_t> validation_errors_ = 0;
     uint32_t queue_family_ = 0;
+    VkSampleCountFlags sample_counts_ = VK_SAMPLE_COUNT_1_BIT;
     bool abort_on_validation_error_ = true;
     bool loading_ = true;
 };

@@ -4,10 +4,12 @@ struct Constants
 {
     uint light; // index in textures
     float exposure;
+    uint samples; // of each pixel of the image
 };
 
 [[vk::push_constant]] ConstantBuffer<Constants> constants;
 [[vk::binding(0, 0)]] Texture2D textures[];
+[[vk::binding(2, 0)]] Texture2DMS<float4> sampled_textures[]; // the ones with more than one sample
 
 struct Varyings
 {
@@ -47,7 +49,17 @@ float3 tonemap(float3 color)
 [shader("fragment")]
 float4 fragment_main(Varyings varyings) : SV_Target
 {
-    float3 light = textures[constants.light].Load(int3(int2(varyings.position.xy), 0)).rgb;
+    int2 pixel = int2(varyings.position.xy);
     // The target is sRGB, so the GPU encodes the result.
-    return float4(tonemap(max(light, 0.0) * constants.exposure), 1.0);
+    if (constants.samples == 1)
+    {
+        return float4(tonemap(max(textures[constants.light].Load(int3(pixel, 0)).rgb, 0.0) * constants.exposure), 1.0);
+    }
+    // Mixing what the screen shows, and not the light: next to a lamp, one sample of light would hide all others.
+    float3 sum = 0.0;
+    for (uint i = 0; i < constants.samples; ++i)
+    {
+        sum += tonemap(max(sampled_textures[constants.light].Load(pixel, i).rgb, 0.0) * constants.exposure);
+    }
+    return float4(sum / float(constants.samples), 1.0);
 }

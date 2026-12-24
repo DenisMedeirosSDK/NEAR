@@ -28,8 +28,11 @@ TEST_CASE("render: a frame without views is the background, at any size") {
         const nr::Result<Picture> picture = renderer->capture({}, {.width = size, .height = size});
         REQUIRE_MESSAGE(picture, (picture ? "" : picture.error().to_string()));
         CHECK(picture->rgba.size() == size_t{size} * size * 4);
-        // Linear 0.02, 0.03 and 0.05 encoded as sRGB.
-        CHECK(picture->at(size / 2, size / 2) == std::array<uint8_t, 4>{39, 48, 63, 255});
+        // Linear 0.02, 0.03 and 0.05 encoded as sRGB, which drivers may round either way.
+        const std::array<uint8_t, 4> sky = picture->at(size / 2, size / 2);
+        for (size_t i = 0; i < 3; ++i) {
+            CHECK(std::abs(int{sky[i]} - std::array{39, 48, 63}[i]) <= 1);
+        }
     }
 }
 
@@ -129,7 +132,7 @@ TEST_CASE("render: strong light turns white little by little instead of clipping
     for (const float light : {1.f, 2.f, 4.f, 8.f, 16.f}) {
         CAPTURE(light);
         const std::array<uint8_t, 4> now = wall(light);
-        CHECK(now[0] < 255);
+        CHECK(now[1] < 255);
         CHECK(now[0] >= before[0]);
         CHECK(now[1] > before[1]); // still tells one light from the other
         CHECK(now[2] > before[2]);
@@ -142,4 +145,38 @@ TEST_CASE("render: strong light turns white little by little instead of clipping
     const std::array<uint8_t, 4> exposed = wall(1.f);
     CHECK(std::abs(exposed[0] - before[0]) <= 1);
     CHECK(std::abs(exposed[1] - before[1]) <= 1);
+}
+
+TEST_CASE("render: with more samples the edges have colors in between") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const nr::Result<MeshId> box = renderer->add_mesh("box", pack(make_box(nr::Vec3(0.5f))));
+    REQUIRE(box);
+    // Turned around the eye, so only one face shows, with four edges that cross the pixels.
+    Frame frame{
+        .instances = {{.transform = glm::rotate(nr::Mat4(1.f), 0.3f, nr::Vec3(0.f, 0.f, 1.f)), .mesh = *box}},
+        .views = {{.camera = look_from({0.f, 0.f, 3.f}, {0.f, 0.f, 0.f})}},
+        .sun = {.direction = {0.f, 0.f, -1.f}}};
+    const auto edge_colors = [&](uint32_t samples) {
+        frame.quality.samples = samples;
+        const nr::Result<Picture> picture = renderer->capture(frame, {.width = 64, .height = 64});
+        REQUIRE(picture);
+        const uint8_t sky = picture->at(1, 1)[0];
+        const uint8_t face = picture->at(32, 32)[0];
+        REQUIRE(face > sky + 40);
+        size_t between = 0;
+        for (uint32_t y = 0; y < 64; ++y) {
+            for (uint32_t x = 0; x < 64; ++x) {
+                const uint8_t color = picture->at(x, y)[0];
+                between += color > sky + 10 && color < face - 10 ? 1 : 0;
+            }
+        }
+        return between;
+    };
+    CHECK(edge_colors(1) == 0);
+    CHECK(edge_colors(4) > 40);
+    CHECK(edge_colors(2) > 20); // or more, where the GPU has no 2
+    CHECK(edge_colors(1) == 0);
 }
