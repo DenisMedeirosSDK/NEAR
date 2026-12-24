@@ -67,7 +67,7 @@ TEST_CASE("render: the pipeline cache is written, reused, and ignored when damag
     }
     const nr::Result<std::vector<std::byte>> first = nr::read_bytes(path);
     REQUIRE(first);
-    CHECK(first->size() > 100);
+    CHECK_FALSE(first->empty()); // how much is in it depends on the driver: lavapipe keeps next to nothing
 
     std::vector<std::byte> damaged = *first;
     damaged[damaged.size() / 2] ^= std::byte{0xff};
