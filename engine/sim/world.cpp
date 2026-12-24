@@ -73,10 +73,12 @@ void World::begin_tick(std::span<const SlotCommand> commands) {
     tick += 1;
     players.previous = players.current;
     players.current = {};
+    players.active = 0;
     for (const SlotCommand& command : commands) {
         NR_ASSERT(command.slot < kMaxPlayers, "player slot {} is out of 0..{}", command.slot,
                   kMaxPlayers - 1);
         players.current[command.slot] = command.command;
+        players.active |= 1u << command.slot;
     }
     clear_events();
     destroyed_last_tick_.swap(destroyed_this_tick_);
@@ -88,7 +90,11 @@ void World::destroy_later(Entity entity) {
 }
 
 void World::spawn_later(std::string_view prefix, json::Value components) {
-    pending_spawn_.push_back({std::string(prefix), std::move(components)});
+    pending_spawn_.push_back({std::string(prefix), std::move(components), true});
+}
+
+void World::spawn_named_later(std::string_view name, json::Value components) {
+    pending_spawn_.push_back({std::string(name), std::move(components), false});
 }
 
 void World::flush() {
@@ -106,9 +112,10 @@ void World::flush() {
     std::vector<PendingSpawn> spawns;
     spawns.swap(pending_spawn_);
     for (PendingSpawn& spawn : spawns) {
-        const Entity entity = create(std::format("{}_{}", spawn.prefix, spawn_count_++));
+        const Entity entity =
+            create(spawn.numbered ? std::format("{}_{}", spawn.name, spawn_count_++) : spawn.name);
         const Result<void> read = read_components(*this, entity, spawn.components, {"spawn_later", this});
-        NR_ASSERT(read, "spawn of '{}' has invalid components: {}", spawn.prefix,
+        NR_ASSERT(read, "spawn of '{}' has invalid components: {}", spawn.name,
                   read ? std::string() : read.error().to_string());
     }
 }

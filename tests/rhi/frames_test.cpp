@@ -101,7 +101,7 @@ TEST_CASE("rhi: a window is drawn to while it is resized, minimized and restored
     using nr::platform::Platform;
     using nr::platform::Window;
 
-    nr::Result<Platform> platform = Platform::create({});
+    nr::Result<Platform> platform = Platform::create({.gamepads = false});
     if (!platform) {
         MESSAGE("skipped, no display: " << platform.error().to_string());
         return;

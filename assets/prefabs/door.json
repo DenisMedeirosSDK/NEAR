@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "components": {
+    "transform": {},
+    "door": {
+      "open_offset": [0, -1.95, 0]
+    },
+    "rigid_body": {
+      "motion": "kinematic"
+    },
+    "collider": {
+      "half_extents": [1.5, 1, 0.15]
+    },
+    "visual": {
+      "color": [0.55, 0.35, 0.2]
+    }
+  }
+}

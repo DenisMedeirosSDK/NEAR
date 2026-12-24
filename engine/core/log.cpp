@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -16,13 +17,18 @@ namespace nr::log {
 namespace {
 
 constexpr size_t kQueueSize = 8192;
+constexpr size_t kRecent = 2000;
 
 struct Backend {
     std::shared_ptr<spdlog::details::thread_pool> pool;
     std::shared_ptr<spdlog::logger> console;
     std::shared_ptr<spdlog::logger> jsonl;
-    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 };
+
+const std::chrono::steady_clock::time_point kStart = std::chrono::steady_clock::now();
+std::atomic<uint64_t> g_tick;
+std::mutex g_recent_mutex;
+std::deque<std::string> g_recent;
 
 // shared_ptr so that a message being written keeps the backend alive during shutdown.
 std::atomic<std::shared_ptr<Backend>> g_backend;
@@ -87,7 +93,8 @@ void append_json_string(std::string& out, std::string_view text) {
 }
 
 std::string to_json(double seconds, Level level, std::string_view module, std::string_view message) {
-    std::string line = std::format("{{\"t\":{:.4f},\"level\":\"{}\",\"module\":", seconds, name_of(level));
+    std::string line = std::format("{{\"t\":{:.4f},\"tick\":{},\"level\":\"{}\",\"module\":", seconds,
+                                   g_tick.load(std::memory_order_relaxed), name_of(level));
     append_json_string(line, module);
     line += ",\"msg\":";
     append_json_string(line, message);
@@ -129,6 +136,15 @@ void shutdown() {
 }
 
 void write(Level level, std::string_view module, std::string_view message) {
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - kStart;
+    const std::string json = to_json(elapsed.count(), level, module, message);
+    {
+        const std::scoped_lock lock(g_recent_mutex);
+        if (g_recent.size() == kRecent) {
+            g_recent.pop_front();
+        }
+        g_recent.push_back(json);
+    }
     const std::shared_ptr<Backend> backend = g_backend.load();
     const std::string line = std::format("[{}] {}: {}", name_of(level), module, message);
     if (!backend) {
@@ -137,10 +153,17 @@ void write(Level level, std::string_view module, std::string_view message) {
     }
     backend->console->log(to_spdlog(level), spdlog::string_view_t(line));
     if (backend->jsonl) {
-        const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - backend->start;
-        backend->jsonl->log(to_spdlog(level),
-                            spdlog::string_view_t(to_json(elapsed.count(), level, module, message)));
+        backend->jsonl->log(to_spdlog(level), spdlog::string_view_t(json));
     }
+}
+
+void set_tick(uint64_t tick) {
+    g_tick.store(tick, std::memory_order_relaxed);
+}
+
+std::vector<std::string> recent() {
+    const std::scoped_lock lock(g_recent_mutex);
+    return {g_recent.begin(), g_recent.end()};
 }
 
 } // namespace nr::log

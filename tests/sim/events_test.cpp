@@ -1,8 +1,6 @@
-#include "game/sim/components.h"
 #include "game/sim/events.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
-#include "sim/input.h"
 #include "sim/scene.h"
 #include "sim/world.h"
 
@@ -11,7 +9,6 @@
 #include <ostream> // doctest prints std::string_view with operator<<
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace test_events {
 
@@ -27,20 +24,16 @@ namespace {
 constexpr std::string_view kScene = R"({
   "version": 1,
   "entities": {
-    "fountain": {"transform": {"position": [0, 1, 0]}, "spawner": {"interval": 4, "speed": 2, "lifetime": 9}},
-    "player_0": {"transform": {}, "player_controlled": {"slot": 0}, "score": {}},
-    "player_1": {"transform": {}, "player_controlled": {"slot": 1}, "score": {}}
+    "fountain": {"transform": {"position": [0, 1, 0]}, "spawner": {"interval": 4, "speed": 2, "lifetime": 9}}
   }
 })";
 
-// Every event line of every tick, with two scripted players.
+// Every event line of every tick.
 std::string run_events(nr::World& world, int ticks) {
     REQUIRE(nr::load_scene_text(world, kScene, "test.json"));
     std::string lines;
     for (int i = 0; i < ticks; ++i) {
-        const std::vector<nr::SlotCommand> commands{{0, nr::scripted_command(0, world.tick + 1)},
-                                                    {1, nr::scripted_command(1, world.tick + 1)}};
-        game::tick(world, commands);
+        game::tick(world, {});
         lines += nr::write_events(world);
     }
     return lines;
@@ -56,24 +49,17 @@ TEST_CASE("events: same order and content in every run") {
     CHECK(first.contains(R"({"tick":4,"seq":0,"type":"spawned","data":{"spawner":"fountain"}})"));
     // Names survive the destruction at the end of the tick: mover_0 lived ticks 5 to 13.
     CHECK(first.contains(R"({"tick":13,"seq":0,"type":"expired","data":{"entity":"mover_0"}})"));
-    CHECK(first.contains(R"("type":"player_action","data":{"slot":1,"player":"player_1"}})"));
 }
 
-TEST_CASE("events: queues hold one tick, in emission order, and feed their consumer") {
+TEST_CASE("events: queues hold one tick, in emission order") {
     nr::World world(game::make_schema());
-    run_events(world, 241);
+    run_events(world, 241); // one went out of 60: every 4 ticks, for 9
+    CHECK(nr::events<game::Expired>(world).size() == 1);
     uint32_t last = 0;
     for (const auto& event : nr::events<game::Expired>(world)) {
         CHECK(event.sequence >= last);
         last = event.sequence;
     }
-    // Button 1 goes down every 120 ticks: slot 0 at ticks 1, 120 and 240; slot 1 at 90 and 210.
-    int actions = 0;
-    for (const char* name : {"player_0", "player_1"}) {
-        actions += world.registry.get<game::Score>(world.find(name)).actions;
-    }
-    CHECK(actions == 5);
-
     world.begin_tick({});
     CHECK(nr::events<game::Expired>(world).empty());
     CHECK(nr::write_events(world).empty());

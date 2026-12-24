@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0, 1 e 2 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, e a imagem dela, em janela ou em PNG. Input de jogador, áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam culling, pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
+**Estado (2026-12-24):** fases 0 a 3 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa e relatos reproduzíveis. Áudio, UI de jogo, assets cozidos, rede e editor ainda são projeto. Da seção 8, faltam draw indireto, pré-passo, Forward+, MSAA e sombras (fase 4). A seção 12 traz a ordem de construção.
 
 ---
 
@@ -35,7 +35,8 @@ NEAR/
   engine/
     core/                       log, assert, memória, jobs, matemática, ids, arquivos
     data/                       reflexão, JSON, snapshot binário
-    platform/                   SDL3: janela e dispositivos de input
+    input/                      teclado, mouse e controles como dados puros
+    platform/                   SDL3: janela e leitura dos dispositivos
     rhi/                        Vulkan: device, memória, comandos, pipelines
     sim/                        World, tick, comandos, eventos, FSM, cenas
     assets/                     formato cozido, carregamento, hot reload
@@ -45,6 +46,7 @@ NEAR/
     audio/  ui/
   game/
     sim/                        regras do jogo (não conhece tela nem som)
+    input/                      dispositivos → jogadores → PlayerCommand
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
@@ -63,10 +65,10 @@ Cada módulo é uma biblioteca estática do CMake. As dependências só descem, 
 
 ```
 apps                near_game · near_headless · editor
-game                game/present ───────► game/sim
-apresentação        render · audio · ui          │
-simulação           physics · net · sim ◄────────┘
-base                assets · data · platform · rhi
+game                game/present · game/input ─► game/sim
+apresentação        render · audio · ui             │
+simulação           physics · net · sim ◄───────────┘
+base                assets · data · input · platform · rhi
                     core
 ```
 
@@ -166,6 +168,8 @@ constexpr Transition<DoorState, DoorTrigger> kDoorTable[] = {
 };
 ```
 
+A tabela é lida por `advance(kDoorTable, door.state, DoorTrigger::Use)`, de `engine/sim/fsm.h`: muda o estado e devolve `true`, ou ignora o gatilho que a tabela não prevê. O exemplo completo é `game/sim/doors.cpp`.
+
 Por ser dado puro, ela entra em snapshot, replay, rede e dump sem código extra. Hierarquia, quando necessária, é um estado pai na tabela. Servem-se disso gameplay, fluxo do app (menu, jogo, pausa) e animação.
 
 ### 4.6 Guiado por dados
@@ -209,6 +213,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
 - **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
 - **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e textura próprios. `color` (sRGB) multiplica a cor de qualquer um deles. `viewpoint` faz da entidade uma câmera que olha para `target`. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
+- **Jogador entra na cena por `player_start`.** Quando um slot começa a mandar comandos e ainda não tem entidade, o ponto de partida dele cria `player_<slot>` a partir do prefab citado, no fim do tick. Quem joga está em `World::players.active`, que também vai no snapshot.
 - **Caminho de asset em componente é `AssetRef`.** Carregar a cena falha, com linha e coluna, quando o arquivo não existe.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`), convertido em hash na cozinha. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
 - Só se grava o que difere do padrão ou do prefab. Entidades em ordem alfabética, componentes na ordem do schema, campos na ordem da declaração.
@@ -243,7 +248,9 @@ A câmera local usa o input bruto do frame, para não acrescentar latência; a s
 
 ### 6.2 Mesma tela
 
-Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa de ação para tecla ou botão é JSON. Teclado e mouse formam um slot; cada controle, outro.
+Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa de ação para tecla ou botão é JSON (`assets/config/controls.json`), com nomes por posição: `w`, `south`. Teclado e mouse formam um slot; cada controle, outro. O botão que entra não age no jogo.
+
+Controle desconectado não tira ninguém da partida: o slot fica parado, e o próximo dispositivo livre que apertar um botão o assume.
 
 ### 6.3 Rede local
 
@@ -255,6 +262,14 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 
 **Por que não lockstep ou rollback:** exigem determinismo perfeito e, no rollback, ressimular toda a física várias vezes por frame. Na rede local a latência é baixa e o host autoritativo resolve com menos risco. O determinismo e os snapshots deixam a porta aberta se o jogo for, por exemplo, de luta.
 
+### 6.4 Partida
+
+As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `game/sim/match.h`. A cena que tem um componente `match` tem partida; sem ele, os jogadores só andam. Os valores (pontos, tempos, alcance do empurrão) são campos dos componentes `match`, `crown` e `player_controlled`, e a cena ou o prefab os muda.
+
+A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
+
+O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o RmlUi chegar na fase 5.
+
 ---
 
 ## 7. Física
@@ -262,7 +277,7 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 - Jolt é usado **diretamente** dentro de `engine/physics`. O resto da engine conversa por funções e tipos próprios (`BodyDesc`, `RayHit`).
 - A fronteira existe para manter headers do Jolt fora do projeto, centralizar o determinismo e poder testar. **Não é uma abstração para trocar de motor**: sem interface virtual e sem mínimo denominador comum. Se o jogo precisar de algo do Jolt, exponha.
 - O Jolt usa o job system da engine, por um adaptador de `JobSystemWithBarrier`. Um só pool de threads no processo.
-- Personagens usam `CharacterVirtual` com corpo interno, para que sensores e raycasts os enxerguem.
+- Personagens usam `CharacterVirtual` com corpo interno, para que sensores, raycasts e os outros personagens os enxerguem. O componente é `character`: o jogo escreve nele a velocidade desejada, e o passo da física resolve gravidade, degraus, rampas, paredes e empurrão em caixas, antes do passo do Jolt. Ele não combina com `rigid_body` na mesma entidade.
 - Camadas de colisão em uma tabela única (`engine/physics/physics.cpp`): `static`, `dynamic`, `character`, `projectile`, `sensor`, `debris`. Na cena, `rigid_body.layer` vale `default` (static ou dynamic, conforme o movimento), `character`, `projectile`, `sensor` ou `debris`.
 - Entidade com `rigid_body`, `collider` e `transform` ganha corpo no passo seguinte. Corpo dinâmico escreve posição e rotação no `Transform`; o cinemático segue o `Transform`.
 - Os contatos viram `CollisionBegan` e `CollisionEnded` por par de corpos, em ordem fixa. O Jolt informa como removido o contato de corpo que adormece; para o jogo, ele continua encostado até acordar sem retomar o contato ou sumir.
@@ -277,7 +292,7 @@ Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa
 - **Forward+ em clusters** com pré-passo de profundidade e MSAA.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
 - Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.
-- As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro.
+- As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro. Com mais de uma view, uma linha preta de 2 pixels as separa; com 3 jogadores, o quarto que sobra fica preto.
 - Renderiza sem janela, o que torna `near shot` possível.
 - Mesh shaders e ray tracing são opcionais e futuros. A máquina de referência não os oferece em hardware.
 

@@ -1,0 +1,308 @@
+{
+  "version": 1,
+  "entities": {
+    "button_in": {
+      "prefab": "prefabs/button.json",
+      "transform": {
+        "position": [-3, 0.05, -12.5]
+      },
+      "floor_button": {
+        "door": "door"
+      }
+    },
+    "button_out": {
+      "prefab": "prefabs/button.json",
+      "transform": {
+        "position": [3, 0.05, -7.5]
+      },
+      "floor_button": {
+        "door": "door"
+      }
+    },
+    "camera": {
+      "transform": {
+        "position": [0, 17, 24]
+      },
+      "viewpoint": {
+        "fov_y_deg": 50
+      }
+    },
+    "crate_01": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-8, 0.5, 9]
+      },
+      "home": {}
+    },
+    "crate_02": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-7, 0.5, 9]
+      },
+      "home": {}
+    },
+    "crate_03": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-7.5, 1.5, 9]
+      },
+      "home": {}
+    },
+    "crate_04": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [8, 0.5, 9]
+      },
+      "home": {}
+    },
+    "crate_05": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [7, 0.5, -4]
+      },
+      "home": {}
+    },
+    "crate_06": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [-9, 0.5, -6]
+      },
+      "home": {}
+    },
+    "crate_07": {
+      "prefab": "prefabs/crate.json",
+      "transform": {
+        "position": [9.5, 0.5, 1]
+      },
+      "home": {}
+    },
+    "crown": {
+      "prefab": "prefabs/crown.json",
+      "transform": {
+        "position": [0, 1.4, 0]
+      }
+    },
+    "dais": {
+      "transform": {
+        "position": [0, 0.6, 0]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [3, 0.6, 3]
+      },
+      "visual": {
+        "color": [0.6, 0.58, 0.5]
+      }
+    },
+    "door": {
+      "prefab": "prefabs/door.json",
+      "transform": {
+        "position": [0, 1, -10]
+      }
+    },
+    "floor": {
+      "transform": {
+        "position": [0, -0.5, 0]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [15, 0.5, 15]
+      },
+      "visual": {
+        "color": [0.45, 0.5, 0.55]
+      }
+    },
+    "match": {
+      "match": {}
+    },
+    "ramp_east": {
+      "transform": {
+        "position": [4.9713, 0.5042, 0],
+        "rotation": [0, 0, -0.145213, 0.9894]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [2.0881, 0.1, 1.5]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "ramp_west": {
+      "transform": {
+        "position": [-4.9713, 0.5042, 0],
+        "rotation": [0, 0, 0.145213, 0.9894]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [2.0881, 0.1, 1.5]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "start_0": {
+      "transform": {
+        "position": [-12, 0.95, 5],
+        "rotation": [0, -0.5547, 0, 0.83205]
+      },
+      "player_start": {
+        "prefab": "prefabs/player.json",
+        "color": [0.3, 0.55, 0.9]
+      }
+    },
+    "start_1": {
+      "transform": {
+        "position": [12, 0.95, -5],
+        "rotation": [0, 0.83205, 0, 0.5547]
+      },
+      "player_start": {
+        "slot": 1,
+        "prefab": "prefabs/player.json",
+        "color": [0.9, 0.55, 0.3]
+      }
+    },
+    "start_2": {
+      "transform": {
+        "position": [12, 0.95, 5],
+        "rotation": [0, 0.5547, 0, 0.83205]
+      },
+      "player_start": {
+        "slot": 2,
+        "prefab": "prefabs/player.json",
+        "color": [0.35, 0.75, 0.4]
+      }
+    },
+    "start_3": {
+      "transform": {
+        "position": [-12, 0.95, -5],
+        "rotation": [0, -0.83205, 0, 0.5547]
+      },
+      "player_start": {
+        "slot": 3,
+        "prefab": "prefabs/player.json",
+        "color": [0.85, 0.4, 0.7]
+      }
+    },
+    "step_north_1": {
+      "transform": {
+        "position": [0, 0.45, -3.4]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1.5, 0.45, 0.4]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "step_north_2": {
+      "transform": {
+        "position": [0, 0.3, -4.2]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1.5, 0.3, 0.4]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "step_north_3": {
+      "transform": {
+        "position": [0, 0.15, -5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1.5, 0.15, 0.4]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "step_south_1": {
+      "transform": {
+        "position": [0, 0.45, 3.4]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1.5, 0.45, 0.4]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "step_south_2": {
+      "transform": {
+        "position": [0, 0.3, 4.2]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1.5, 0.3, 0.4]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "step_south_3": {
+      "transform": {
+        "position": [0, 0.15, 5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [1.5, 0.15, 0.4]
+      },
+      "visual": {
+        "color": [0.5, 0.56, 0.42]
+      }
+    },
+    "wall_left": {
+      "transform": {
+        "position": [-5.25, 1, -10]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [3.75, 1, 0.15]
+      },
+      "visual": {
+        "color": [0.38, 0.36, 0.42]
+      }
+    },
+    "wall_right": {
+      "transform": {
+        "position": [5.25, 1, -10]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [3.75, 1, 0.15]
+      },
+      "visual": {
+        "color": [0.38, 0.36, 0.42]
+      }
+    }
+  }
+}

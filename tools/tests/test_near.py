@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import build, check, cli, common, diff, doctor, tidy_cache, toolchain  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, sim, tidy_cache, toolchain  # noqa: E402
 
 
 def call(*argv):
@@ -144,6 +144,54 @@ class DiffStateTest(unittest.TestCase):
                                  "gone: only in A"])
         self.assertEqual(components, {"transform", "mover"})
         self.assertEqual(diff.compare(a, a), ([], set()))
+
+
+class BenchTest(unittest.TestCase):
+    def test_only_what_got_clearly_worse_is_reported(self):
+        before = {"tick": {"p50": 1.0, "p99": 2.0, "max": 3.0}, "hud": {"p50": 0.002, "p99": 0.01, "max": 1.0}}
+        same = {"tick": {"p50": 1.09, "p99": 2.19, "max": 9.0}, "hud": {"p50": 0.004, "p99": 0.02, "max": 9.0}}
+        self.assertEqual(bench.compare(same, before), [])
+        slow = {"tick": {"p50": 1.2, "p99": 2.0, "max": 3.0}, "hud": before["hud"]}
+        self.assertEqual(bench.compare(slow, before), ["tick p50: 1.000 -> 1.200 ms (+20%)"])
+        self.assertEqual(len(bench.compare({"tick": before["tick"]}, before)), 1)
+
+    def test_the_fastest_run_counts(self):
+        runs = [{"ms": {"tick": {"p50": p50, "p99": p99}}} for p50, p99 in ((2.0, 3.0), (1.0, 5.0))]
+        self.assertEqual(bench.best(runs), {"tick": {"p50": 1.0, "p99": 3.0}})
+
+    def test_machine_is_named_by_its_models(self):
+        self.assertEqual(bench.machine("Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz", "NVIDIA GeForce GTX 1060 6GB"),
+                         "intel_xeon_e5_2680_v4_nvidia_geforce_gtx_1060_6gb")
+
+    def test_unknown_name_lists_the_ones_that_exist(self):
+        code, out = call("bench", "nothing")
+        self.assertEqual(code, 1)
+        self.assertIn("many_bodies, split_4", out)
+
+
+class ReportTest(unittest.TestCase):
+    def test_a_report_folder_gives_its_state_and_scene(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "info.json").write_text('{"scene": "assets/scenes/sandbox.json"}', encoding="utf-8")
+            with self.assertRaisesRegex(common.NearError, "a crash leaves no state"):
+                sim.resolve_state(folder)
+            state = Path(folder) / "now.state"
+            state.write_bytes(b"x")
+            self.assertEqual(sim.resolve_state(folder), (state.resolve(), "assets/scenes/sandbox.json"))
+            self.assertEqual(sim.resolve_state(str(state)), (state.resolve(), None))
+
+    def test_last_is_the_newest_report(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sim, "NEAR_DIR", Path(folder)):
+            with self.assertRaisesRegex(common.NearError, "press F8"):
+                sim.report_or_path("last")
+            for i, name in enumerate(("b", "a")):
+                path = Path(folder) / "reports" / name
+                path.mkdir(parents=True)
+                os.utime(path, (1000 + i, 1000 + i))
+            self.assertEqual(sim.report_or_path("last").name, "a")
 
 
 class LayerTest(unittest.TestCase):

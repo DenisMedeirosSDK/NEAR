@@ -54,12 +54,16 @@ public:
     void resize(platform::Extent size);
 
     // Starts a frame of the debug interface: until the next draw() or capture(), which shows it, call ImGui
-    // directly. Without this call there is none, and it costs nothing.
+    // directly. Without this call there is none, and it costs nothing. The first font is the one of tools;
+    // the last has 64 pixels, for text over the game.
     void begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds);
 
     // What each pass took on the GPU in the last frame it finished, "frame" being the whole. Empty before
     // that.
     std::vector<GpuTime> gpu_times() const;
+
+    // What the CPU took to cull and record the last frame, without waiting for the GPU or the window.
+    double record_milliseconds() const;
 
     // Draws to the window. False when there was nothing to draw to, such as in a minimized window.
     Result<bool> draw(const Frame& frame);

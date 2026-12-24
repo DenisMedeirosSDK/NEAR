@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "components": {
+    "transform": {},
+    "crown": {},
+    "home": {},
+    "rigid_body": {
+      "layer": "debris",
+      "mass": 2
+    },
+    "collider": {
+      "half_extents": [0.25, 0.18, 0.25]
+    },
+    "visual": {
+      "model": "models/crown.glb"
+    }
+  }
+}

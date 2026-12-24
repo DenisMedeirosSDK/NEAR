@@ -1,8 +1,11 @@
 add_executable(near_headless near_headless/main.cpp)
-target_link_libraries(near_headless PRIVATE near_options near::assets near::game_sim)
+target_link_libraries(near_headless PRIVATE near_options near::assets near::game_input near::game_sim)
 
 add_executable(near_game near_game/main.cpp)
-target_link_libraries(near_game PRIVATE near_options near::game_present near::platform)
+target_link_libraries(near_game PRIVATE near_options near::game_input near::game_present near::platform)
 
 add_executable(near_shot near_shot/main.cpp)
 target_link_libraries(near_shot PRIVATE near_options near::game_present)
+
+add_executable(near_bench near_bench/main.cpp)
+target_link_libraries(near_bench PRIVATE near_options near::game_present)

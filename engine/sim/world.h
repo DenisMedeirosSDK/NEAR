@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <span>
@@ -105,6 +106,8 @@ public:
     // `components` is an object as in scene files: {"transform": {...}, "mover": {...}}. The entity is named
     // "<prefix>_<n>", with n counting every spawn of the World.
     void spawn_later(std::string_view prefix, json::Value components);
+    // With exactly this name, which no entity left by this flush's destructions may have.
+    void spawn_named_later(std::string_view name, json::Value components);
     void flush();
 
     // Number of spawns so far; part of the state, because it picks the next name.
@@ -127,8 +130,9 @@ private:
     };
 
     struct PendingSpawn {
-        std::string prefix;
+        std::string name;
         json::Value components;
+        bool numbered = true; // the name is a prefix
     };
 
     void clear_events();
@@ -167,6 +171,10 @@ const std::vector<Event<T>>& events(const World& world) {
 // All events of the current tick as JSON lines: {"tick":5,"seq":0,"type":"expired","data":{...}}, in emission
 // order. What --dump-events writes.
 std::string write_events(const World& world);
+
+// The whole state in a file, for the same build to continue from: --save-state and --load-state.
+Result<void> save_state(const World& world, const std::filesystem::path& path);
+Result<void> load_state(World& world, const std::filesystem::path& path);
 
 uint64_t hash_snapshot(const Snapshot& snapshot);
 uint64_t hash_section(const Snapshot& snapshot, const SnapshotSection& section);

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "components": {
+    "transform": {},
+    "floor_button": {},
+    "rigid_body": {
+      "motion": "static",
+      "layer": "sensor"
+    },
+    "collider": {
+      "half_extents": [0.6, 0.05, 0.6]
+    },
+    "visual": {
+      "color": [0.9, 0.25, 0.2]
+    }
+  }
+}

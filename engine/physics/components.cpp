@@ -42,4 +42,22 @@ Result<void> nr_validate(const RigidBody& body) {
     return {};
 }
 
+Result<void> nr_validate(const Character& character) {
+    if (!(character.radius > 0.f && character.height > 2.f * character.radius)) {
+        return fail("a character needs radius above 0 and height above twice the radius, got {} and {}",
+                    character.radius, character.height);
+    }
+    if (!(character.mass > 0.f && character.strength >= 0.f)) {
+        return fail("a character needs mass above 0 and strength of 0 or more, got {} and {}", character.mass,
+                    character.strength);
+    }
+    if (!(character.max_slope_deg > 0.f && character.max_slope_deg < 90.f)) {
+        return fail("max_slope_deg must be between 0 and 90, got {}", character.max_slope_deg);
+    }
+    if (!(character.step_height >= 0.f)) {
+        return fail("step_height must be 0 or more, got {}", character.step_height);
+    }
+    return {};
+}
+
 } // namespace nr::physics

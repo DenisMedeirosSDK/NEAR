@@ -7,6 +7,7 @@ near_module(sim
         components.cpp
         events.cpp
         input.cpp
+        recorder.cpp
         replay.cpp
         rng.cpp
         scene.cpp

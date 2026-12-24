@@ -1,0 +1,4 @@
+# The analyzer does not follow Jolt's reference counts (JPH::Ref), so it reports shapes that are still held as
+# used after free, at lines inside Jolt's headers, where NOLINT cannot go. ASan covers this module instead.
+InheritParentConfig: true
+Checks: '-clang-analyzer-cplusplus.NewDelete'

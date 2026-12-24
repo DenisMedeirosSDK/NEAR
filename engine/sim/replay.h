@@ -25,15 +25,18 @@ struct SectionHash {
 struct ReplayTick {
     uint64_t tick = 0;
     std::vector<SlotCommand> commands;
-    uint64_t hash = 0;
-    std::vector<SectionHash> sections;
+    // Of the state after the tick. A recording may leave it out of most ticks; then nothing is compared.
+    std::optional<uint64_t> hash{};
+    std::vector<SectionHash> sections{};
 };
 
 struct Replay {
     std::string scene;       // as given when recorded, relative to the repository
     uint64_t scene_hash = 0; // of the scene file, to catch a scene edited since
     uint64_t seed = 1;
-    std::vector<ReplayTick> ticks;
+    std::vector<ReplayTick> ticks; // from 1, or from any other when there is a `state`; consecutive
+    // File with the state it starts from, next to the replay. Empty: the scene as loaded.
+    std::string state{};
 };
 
 std::string write_replay(const Replay& replay);

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
 from pathlib import Path
 
 from . import build
@@ -23,6 +25,31 @@ def resolve_scene(name: str) -> Path:
             return candidate.resolve()
     scenes = sorted(p.relative_to(ASSETS).as_posix() for p in (ASSETS / "scenes").glob("*.json"))
     raise NearError(f"scene '{name}' not found; scenes in assets/: {', '.join(scenes) or 'none'}")
+
+
+def report_or_path(name: str) -> Path:
+    """`last` is the newest report made with F8 or by a crash."""
+    if name != "last":
+        return Path(name)
+    reports = [path for path in (NEAR_DIR / "reports").glob("*") if path.is_dir()]
+    if not reports:
+        raise NearError("no report in .near/reports/ yet; press F8 while playing (near run)")
+    return max(reports, key=lambda path: path.stat().st_mtime)
+
+
+def resolve_state(name: str) -> tuple[Path, str | None]:
+    """A state file, or a report folder. Also returns the scene the report was about."""
+    path = report_or_path(name)
+    scene = None
+    if path.is_dir():
+        info = path / "info.json"
+        if info.is_file():
+            scene = json.loads(info.read_text(encoding="utf-8")).get("scene")
+        path = path / "now.state"
+    if not path.is_file():
+        raise NearError(f"state '{name}' not found; give a file from near sim --save-state or a report folder "
+                        "made with F8 (a crash leaves no state, only the replay)")
+    return path.resolve(), scene
 
 
 def run_headless(preset: str, arguments: list[str], log_name: str, timeout: float) -> tuple[Result | None, str]:
@@ -55,6 +82,8 @@ def shot(args) -> Result:
                   "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
                   *(["--camera", args.camera] if args.camera else []),
                   *(["--players", str(args.players)] if args.players else []),
+                  *(["--load-state", str(resolve_state(args.load_state)[0])] if args.load_state else []),
+                  *(["--bots"] if args.bots else []),
                   *(["--physics"] if args.physics else [])],
                  env=env, log=log, timeout=args.timeout, cwd=ROOT)
     if result.timed_out:
@@ -83,6 +112,12 @@ def sim(args) -> Result:
         details.append(f"replay: {rel(record)}")
     if args.threads is not None:
         arguments += ["--threads", str(args.threads)]
+    if args.load_state:
+        arguments += ["--load-state", str(resolve_state(args.load_state)[0])]
+    if args.save_state:
+        state = Path(args.save_state).resolve()
+        arguments += ["--save-state", str(state)]
+        details.append(f"state: {rel(state)}")
     if args.dump_events:
         events = Path(args.dump_events).resolve()
         arguments += ["--dump-events", str(events)]
@@ -95,10 +130,13 @@ def sim(args) -> Result:
 
 
 def replay(args) -> Result:
-    path = Path(args.file).resolve()
+    path = report_or_path(args.file).resolve()
+    if path.is_dir():  # a report
+        path = path / "input.replay"
     if not path.is_file():
         raise NearError(f"replay '{args.file}' not found")
-    dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "replay" / f"{path.stem}.json"
+    name = path.parent.name if path.name == "input.replay" else path.stem
+    dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "replay" / f"{name}.json"
     arguments = ["--replay", str(path), "--dump", str(dump)]
     if args.verify:
         arguments.append("--verify")
@@ -117,12 +155,18 @@ def replay(args) -> Result:
 
 def run_game(args) -> Result:
     """near run: opens the game. Without --frames it runs until the window closes, with no time limit."""
-    scene = resolve_scene(args.scene)
+    state, state_scene = resolve_state(args.load_state) if args.load_state else (None, None)
+    scene = resolve_scene(args.scene or state_scene or "arena")
     env = build.environment()
     built = build.build_preset(args.preset, env)
     if not built.ok:
         return built
-    arguments = ["--scene", rel(scene), "--size", args.size, "--cache", rel(NEAR_DIR / "cache")]
+    arguments = ["--scene", rel(scene), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
+                 "--reports", rel(NEAR_DIR / "reports"), "--bots", str(args.bots)]
+    if state:
+        arguments += ["--load-state", str(state)]
+    if args.report:
+        arguments.append("--report")
     if args.frames is not None:
         arguments += ["--frames", str(args.frames)]
     if args.video_driver:
@@ -137,10 +181,23 @@ def run_game(args) -> Result:
         arguments += ["--fps", str(args.fps)]
     log = new_log("run")
     timeout = args.timeout if args.frames is not None else None
+    env = {**env, "NEAR_COMMIT": _commit(), "NEAR_PRESET": args.preset}  # for reports
     result = run([str(app_exe("near_game", args.preset)), *arguments], env=env, log=log, timeout=timeout, cwd=ROOT)
     lines = [line for line in result.output.strip().splitlines() if line.strip()]
+    reports = [line for line in lines if line.startswith("report: ")]
     if result.timed_out:
         return Result(False, f"near_game timed out after {result.seconds:.0f} s", log=log)
     if not result.ok:
         return Result(False, f"near_game failed with code {result.code}", lines[-30:], log=log)
-    return Result(True, f"{rel(scene)}: {_last_line(result.output)}", log=log)
+    return Result(True, f"{rel(scene)}: {_last_line(result.output)}", reports,
+                  {"reports": [line.removeprefix("report: ") for line in reports]}, log=log)
+
+
+def _commit() -> str:
+    """What the sources are now, with -dirty when something is not committed."""
+    try:
+        done = subprocess.run(["git", "describe", "--always", "--dirty", "--exclude=*"], cwd=ROOT,
+                              capture_output=True, text=True, timeout=20, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip()

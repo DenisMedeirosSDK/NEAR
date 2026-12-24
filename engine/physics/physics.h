@@ -33,8 +33,8 @@ struct Limits {
 void attach(World& world, JobSystem& jobs, const Limits& limits = {});
 
 // One fixed step: creates bodies for new entities (in entity order) and removes those of destroyed ones,
-// moves kinematic bodies to their Transform, steps Jolt, writes dynamic bodies back to their Transform, and
-// emits CollisionBegan and CollisionEnded in a fixed order.
+// moves kinematic bodies to their Transform and characters by their velocity, steps Jolt, writes dynamic
+// bodies back to their Transform, and emits CollisionBegan and CollisionEnded in a fixed order.
 void step(World& world);
 
 // The colliders as Jolt has them, as the edges of their triangles: what `near shot --physics` draws.
@@ -48,6 +48,15 @@ struct DebugLine {
 
 // Adds to `lines`. Bodies exist after the first step.
 void debug_lines(const World& world, std::vector<DebugLine>& lines);
+
+// Puts an entity somewhere else at once, with this velocity, whatever it was doing: its Transform, and its
+// body or character if it has one. Not in the middle of step().
+void place(World& world, Entity entity, const Vec3& position, const Quat& rotation,
+           const Vec3& velocity = Vec3(0.f));
+
+// How far a ball gets from `from` towards `to` before it touches a static body: 1 when nothing is in the way,
+// 0 when it already touches at the start.
+float free_path(const World& world, const Vec3& from, const Vec3& to, float radius);
 
 // Bodies in the World, for tests and dumps.
 uint32_t body_count(const World& world);

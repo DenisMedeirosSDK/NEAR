@@ -17,7 +17,14 @@ add_executable(near_tests
     core/time_test.cpp
     data/json_test.cpp
     data/serialize_test.cpp
+    game/character_test.cpp
+    game/door_test.cpp
     game/extract_test.cpp
+    game/match_test.cpp
+    game/players_test.cpp
+    game/report_test.cpp
+    game/split_screen_test.cpp
+    input/devices_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
     render/frame_test.cpp
@@ -26,6 +33,7 @@ add_executable(near_tests
     rhi/device_test.cpp
     rhi/frames_test.cpp
     sim/events_test.cpp
+    sim/fsm_test.cpp
     sim/replay_test.cpp
     sim/scene_test.cpp
     sim/snapshot_test.cpp
@@ -37,6 +45,6 @@ add_executable(near_tests
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_tests PRIVATE near_options near::assets near::core near::data near::game_sim near::game_present near::platform near::render near::rhi doctest::doctest imgui::imgui)
+target_link_libraries(near_tests PRIVATE near_options near::assets near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
 
 add_test(NAME near_tests COMMAND near_tests)

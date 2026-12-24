@@ -2,8 +2,12 @@
 
 #include "core/arena.h"
 #include "core/assert.h"
+#include "core/file.h"
 #include "core/log.h"
+#include "game/present/report.h"
+#include "game/sim/schema.h"
 #include "rhi/device.h"
+#include "sim/recorder.h"
 #include "support/temp_dir.h"
 
 #include <cstdio>
@@ -14,6 +18,8 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <stdexcept>
+#include <string>
 #include <thread>
 
 #ifndef _WIN32
@@ -91,10 +97,54 @@ void vulkan_validation_error() {
     vkDestroyBuffer(handle, buffer, nullptr);
 }
 
+// Fails in the middle of its third tick. Prints where the report is.
+void crash_report() {
+    nr::Recorder recorder({"none.json", 0, 1, {}});
+    nr::on_crash([&](const std::string& what) {
+        const auto folder =
+            std::filesystem::temp_directory_path() /
+            std::format("near_crash_{}", std::hash<std::thread::id>{}(std::this_thread::get_id()));
+        const auto written = game::write_report(folder, {.replay = &recorder.replay(), .crash = what});
+        std::fprintf(stderr, "report: %s\n",
+                     written ? nr::path_to_utf8(*written).c_str() : written.error().to_string().c_str());
+    });
+    nr::World world(game::make_schema());
+    for (int i = 0; i < 3; ++i) {
+        recorder.before_tick(world, {});
+        world.begin_tick({});
+#if NR_ASSERTS
+        NR_ASSERT(world.tick < 3, "planted in tick {}", world.tick);
+#else
+        // ship has no asserts, but what still breaks there has to leave a report too.
+        if (world.tick == 3) {
+            throw std::runtime_error(std::format("planted in tick {}", world.tick));
+        }
+#endif
+        world.flush();
+        recorder.after_tick(world);
+    }
+}
+
+void invalid_access() {
+    nr::on_crash([](const std::string&) { std::fprintf(stderr, "handler ran\n"); });
+    int* volatile nowhere = nullptr;
+    *nowhere = 1; // NOLINT(clang-analyzer-core.NullDereference)
+}
+
+void uncaught_exception() {
+    std::thread([] { throw std::runtime_error("planted"); }).join();
+}
+
 const std::map<std::string_view, void (*)()> kCases = {
-    {"heap_overflow", heap_overflow},   {"signed_overflow", signed_overflow},
-    {"data_race", data_race},           {"assert_with_queued_log", assert_with_queued_log},
-    {"arena_overflow", arena_overflow}, {"vulkan_validation_error", vulkan_validation_error},
+    {"heap_overflow", heap_overflow},
+    {"signed_overflow", signed_overflow},
+    {"data_race", data_race},
+    {"assert_with_queued_log", assert_with_queued_log},
+    {"arena_overflow", arena_overflow},
+    {"vulkan_validation_error", vulkan_validation_error},
+    {"crash_report", crash_report},
+    {"invalid_access", invalid_access},
+    {"uncaught_exception", uncaught_exception},
 };
 
 } // namespace

@@ -2,7 +2,9 @@
   "version": 1,
   "components": {
     "transform": {},
-    "rigid_body": {},
+    "rigid_body": {
+      "mass": 40
+    },
     "collider": {},
     "visual": {
       "model": "models/crate.glb"

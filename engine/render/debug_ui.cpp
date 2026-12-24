@@ -49,6 +49,11 @@ Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& sce
     io.BackendRendererName = "near";
     io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
     ImGui::StyleColorsDark();
+    io.Fonts->AddFontDefault();
+    // For text over the game, drawn at any size up to this one: the last of the list.
+    ImFontConfig big;
+    big.SizePixels = 64.f;
+    io.Fonts->AddFontDefaultVector(&big);
     unsigned char* texels = nullptr;
     int width = 0;
     int height = 0;

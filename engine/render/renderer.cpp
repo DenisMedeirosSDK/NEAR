@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "core/assert.h"
+#include "core/time.h"
 #include "render/debug_ui.h"
 #include "render/lines.h"
 #include "render/scene.h"
@@ -20,7 +21,6 @@ namespace {
 
 constexpr VkFormat kColorFormat = VK_FORMAT_R8G8B8A8_SRGB;
 constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
-constexpr VkClearColorValue kBackground{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
 // First use of a swapchain image as the target of a copy.
 constexpr rhi::ImageUse kAcquiredForCopy{.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT};
 
@@ -42,6 +42,7 @@ struct Renderer::Impl {
     rhi::ImageHandle color;
     rhi::ImageHandle depth;
     VkExtent2D extent{};
+    double record_milliseconds = 0.0;
 
     Result<void> size_targets(VkExtent2D size);
     // Writes the frame's data where the GPU reads it.
@@ -107,7 +108,7 @@ void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
                                                  .imageLayout = rhi::use::kColorTarget.layout,
                                                  .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
                                                  .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-                                                 .clearValue = {.color = kBackground}};
+                                                 .clearValue = {.color = scene->background()}};
     // Reverse-Z: the far plane is 0.
     const VkRenderingAttachmentInfo depth_target{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
                                                  .imageView = depth_image.view,
@@ -271,6 +272,10 @@ std::vector<GpuTime> Renderer::gpu_times() const {
     return times;
 }
 
+double Renderer::record_milliseconds() const {
+    return impl_->record_milliseconds;
+}
+
 Result<bool> Renderer::draw(const Frame& frame) {
     NR_ASSERT(impl_->swapchain != nullptr, "this renderer has no window; use capture()");
     rhi::Frames& frames = *impl_->frames;
@@ -282,11 +287,13 @@ Result<bool> Renderer::draw(const Frame& frame) {
     if (Result<void> sized = impl_->size_targets(target->extent); !sized) {
         return std::unexpected(std::move(sized).error());
     }
+    const Stopwatch recording;
     if (Result<void> ready = impl_->prepare(frame, target->extent); !ready) {
         return std::unexpected(std::move(ready).error());
     }
     frames.timer().begin(commands, "frame");
     impl_->draw_scene(commands);
+    impl_->record_milliseconds = recording.milliseconds();
 
     frames.timer().begin(commands, "copy");
     rhi::barrier(commands, target->image, kAcquiredForCopy, rhi::use::kCopyTarget);
@@ -326,11 +333,13 @@ Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent s
         return std::unexpected(readback.error());
     }
     VkCommandBuffer commands = impl_->frames->begin();
+    const Stopwatch recording;
     if (Result<void> ready = impl_->prepare(frame, extent); !ready) {
         return std::unexpected(std::move(ready).error());
     }
     impl_->frames->timer().begin(commands, "frame");
     impl_->draw_scene(commands);
+    impl_->record_milliseconds = recording.milliseconds();
     impl_->frames->timer().end(commands);
     const VkBufferImageCopy region{.imageSubresource = color_layer(),
                                    .imageExtent = {.width = size.width, .height = size.height, .depth = 1}};

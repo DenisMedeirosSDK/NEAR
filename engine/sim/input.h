@@ -46,6 +46,9 @@ float pitch_of(const PlayerCommand& command);
 struct PlayerCommands {
     std::array<PlayerCommand, kMaxPlayers> current{};
     std::array<PlayerCommand, kMaxPlayers> previous{};
+    uint32_t active = 0; // one bit per slot that sent a command for this tick: who is playing
+
+    bool plays(uint8_t slot) const { return ((active >> slot) & 1u) != 0; }
 
     bool pressed(uint8_t slot, uint32_t button_mask) const {
         return (current[slot].buttons & button_mask) != 0 && (previous[slot].buttons & button_mask) == 0;

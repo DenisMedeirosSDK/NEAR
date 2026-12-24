@@ -1,4 +1,5 @@
 #include "core/assert.h"
+#include "core/file.h"
 #include "core/hash.h"
 #include "data/binary.h"
 #include "sim/world.h"
@@ -11,7 +12,7 @@ namespace nr {
 namespace {
 
 constexpr uint32_t kMagic = 0x4E534E52; // "RNSN"
-constexpr uint32_t kVersion = 3;
+constexpr uint32_t kVersion = 4;
 
 // Layout of the whole table, so a snapshot from another build is refused instead of misread.
 uint64_t schema_hash(const ComponentTable& table, const std::vector<StatePart>& parts) {
@@ -56,6 +57,7 @@ void World::save(Snapshot& out) const {
         for (const PlayerCommand& command : players.previous) {
             data::save(writer, command);
         }
+        writer.pod(players.active);
     });
     // Every identifier ever made, live ones first, then the free list with its versions: restoring it makes
     // the next created entity the same as in the original.
@@ -98,6 +100,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     for (PlayerCommand& command : saved_players.previous) {
         data::load(reader, command);
     }
+    saved_players.active = reader.pod<uint32_t>();
 
     registry.clear();
     auto& entities = registry.storage<Entity>();
@@ -154,6 +157,23 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     }
     if (reader.failed() || reader.remaining() != 0) {
         return fail("snapshot is damaged: {} of {} bytes read", reader.position(), bytes.size());
+    }
+    return {};
+}
+
+Result<void> save_state(const World& world, const std::filesystem::path& path) {
+    Snapshot snapshot;
+    world.save(snapshot);
+    return write_atomic(path, snapshot.bytes);
+}
+
+Result<void> load_state(World& world, const std::filesystem::path& path) {
+    const Result<std::vector<std::byte>> bytes = read_bytes(path);
+    if (!bytes) {
+        return std::unexpected(bytes.error());
+    }
+    if (Result<void> restored = world.restore(*bytes); !restored) {
+        return std::unexpected(std::move(restored).error().with("in " + path_to_utf8(path)));
     }
     return {};
 }

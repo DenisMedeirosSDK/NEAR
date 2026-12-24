@@ -33,6 +33,8 @@ public:
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
 
     // Inside vkCmdBeginRendering: every view, each on its own rectangle.
+    // What the target must be cleared to: with several views, the black line between them.
+    VkClearColorValue background() const;
     void draw(VkCommandBuffer commands) const;
 
 private:

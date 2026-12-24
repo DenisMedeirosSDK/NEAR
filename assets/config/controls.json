@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "keyboard": {
+    "forward": ["w"],
+    "back": ["s"],
+    "left": ["a"],
+    "right": ["d"],
+    "jump": ["space"],
+    "push": ["mouse_left"],
+    "run": ["left_shift"],
+    "start": ["enter"],
+    "look_deg_per_pixel": 0.1
+  },
+  "gamepad": {
+    "move": "left",
+    "look": "right",
+    "jump": ["south"],
+    "push": ["west"],
+    "run": ["east"],
+    "start": ["start"],
+    "look_deg_per_second": 200,
+    "dead_zone": 0.2
+  }
+}

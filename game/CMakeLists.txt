@@ -1,5 +1,10 @@
 # Game rules: what the simulation does. Knows nothing about screens or sound (docs/ARQUITETURA.md, section 2.2).
 add_library(near_game_sim STATIC
+    sim/components.cpp
+    sim/bot.cpp
+    sim/doors.cpp
+    sim/match.cpp
+    sim/players.cpp
     sim/schema.cpp
     sim/tick.cpp
 )
@@ -7,11 +12,23 @@ add_library(near::game_sim ALIAS near_game_sim)
 target_include_directories(near_game_sim PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(near_game_sim PUBLIC near::sim near::physics PRIVATE near_options)
 
+# How local devices become commands. Apart from presentation, so that near_headless can check the control file.
+add_library(near_game_input STATIC
+    input/controls.cpp
+    input/players.cpp
+)
+add_library(near::game_input ALIAS near_game_input)
+target_include_directories(near_game_input PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(near_game_input PUBLIC near::game_sim near::input PRIVATE near_options)
+
 # What the player sees and hears: reads the simulation and never writes to it.
 find_package(imgui CONFIG REQUIRED)
 add_library(near_game_present STATIC
+    present/camera.cpp
     present/debug.cpp
     present/extract.cpp
+    present/hud.cpp
+    present/report.cpp
 )
 add_library(near::game_present ALIAS near_game_present)
 target_include_directories(near_game_present PUBLIC "${PROJECT_SOURCE_DIR}")

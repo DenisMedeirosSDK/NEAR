@@ -220,20 +220,17 @@ nr::Result<nr::render::Camera> Extractor::camera(std::string_view name) const {
                     known.empty() ? "none" : known);
 }
 
-nr::Result<nr::render::Camera> Extractor::follow(uint8_t slot, float alpha) const {
+nr::Result<nr::Transform> Extractor::player(uint8_t slot, float alpha) const {
     for (const Player& now : current_.players) {
         if (now.slot != slot) {
             continue;
         }
-        nr::Transform transform = now.transform;
         for (const Player& before : previous_.players) {
             if (before.entity == now.entity) {
-                transform = interpolate(before.transform, now.transform, alpha);
+                return interpolate(before.transform, now.transform, alpha);
             }
         }
-        const nr::Vec3 back = transform.rotation * nr::Vec3(0.f, 0.f, 1.f);
-        const nr::Vec3 head = transform.position + nr::Vec3(0.f, 0.8f, 0.f);
-        return nr::render::look_from(head + back * 5.f + nr::Vec3(0.f, 1.6f, 0.f), head - back * 2.f);
+        return now.transform;
     }
     return nr::fail("no entity is controlled by player slot {}", slot);
 }

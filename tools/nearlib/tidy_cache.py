@@ -45,7 +45,7 @@ class TidyCache:
         commands = json.loads((database / "compile_commands.json").read_text(encoding="utf-8"))
         self._units = {Path(c["file"]).resolve(): c for c in commands}
         # ninja leaves system headers out; INCLUDE names their folders, with the toolset's version in them.
-        self._common = self._digest(str(tool)) + self._digest(str(ROOT / ".clang-tidy")) + env.get("INCLUDE", "")
+        self._common = self._digest(str(tool)) + env.get("INCLUDE", "")
         self._used: set[str] = set()
 
     def _digest(self, name: str) -> str:
@@ -71,6 +71,9 @@ class TidyCache:
         if not deps:
             return None
         text = [self._common, command["command"], str(unit), self._digest(str(unit.resolve()))]
+        # The nearest .clang-tidy, and those above it, which it may inherit from.
+        text += [self._digest(str(folder / ".clang-tidy")) for folder in unit.resolve().parents
+                 if folder == ROOT or ROOT in folder.parents]
         text += [f"{name}={self._digest(name)}" for name in sorted(deps)]
         return hashlib.sha256("\n".join(text).encode("utf-8")).hexdigest()
 

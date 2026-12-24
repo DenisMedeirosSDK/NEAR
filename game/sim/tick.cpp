@@ -2,31 +2,20 @@
 
 #include "data/serialize.h"
 #include "game/sim/components.h"
+#include "game/sim/doors.h"
 #include "game/sim/events.h"
+#include "game/sim/match.h"
+#include "game/sim/players.h"
 #include "physics/physics.h"
 
+#include <algorithm>
 #include <cmath>
+#include <format>
+#include <utility>
 
 namespace game {
 
 namespace {
-
-void apply_commands(nr::World& world) {
-    for (const auto [entity, player, transform] :
-         world.registry.view<PlayerControlled, nr::Transform>().each()) {
-        const nr::PlayerCommand& command = world.players.current[player.slot % nr::kMaxPlayers];
-        const float yaw = nr::yaw_of(command);
-        const nr::Vec2 move = nr::move_of(command);
-        // Yaw turns counterclockwise around +Y, starting at -Z (forward).
-        const nr::Vec3 forward{-std::sin(yaw), 0.f, -std::cos(yaw)};
-        const nr::Vec3 right{std::cos(yaw), 0.f, -std::sin(yaw)};
-        transform.position += (right * move.x + forward * move.y) * player.speed * nr::kTickSeconds;
-        transform.rotation = nr::quat_from_axis_angle(nr::kUp, yaw);
-        if (world.players.pressed(player.slot % nr::kMaxPlayers, 1u)) {
-            nr::emit(world, PlayerAction{player.slot, entity});
-        }
-    }
-}
 
 void run_spawners(nr::World& world) {
     for (const auto [entity, spawner, transform] : world.registry.view<Spawner, nr::Transform>().each()) {
@@ -64,25 +53,22 @@ void expire(nr::World& world) {
     }
 }
 
-// Consumer: reads this tick's actions, never reacts in the middle of another system.
-void count_actions(nr::World& world) {
-    for (const nr::Event<PlayerAction>& action : nr::events<PlayerAction>(world)) {
-        if (auto* score = world.registry.try_get<Score>(action.data.player)) {
-            score->actions += 1;
-        }
-    }
-}
-
 } // namespace
 
 void tick(nr::World& world, std::span<const nr::SlotCommand> commands) {
     world.begin_tick(commands);
-    apply_commands(world);
+    spawn_players(world);
+    update_match(world);
+    walk_players(world);
+    push_players(world);
     run_spawners(world);
     move(world);
     nr::physics::step(world);
+    press_buttons(world);
+    update_doors(world);
+    update_falls(world);
+    update_crown(world);
     expire(world);
-    count_actions(world);
     world.flush();
 }
 

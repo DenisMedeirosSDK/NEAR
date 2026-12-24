@@ -1,15 +1,17 @@
 #pragma once
 
-// Window and operating system events, through SDL3. SDL's headers stay in platform.cpp (docs/ARQUITETURA.md,
-// section 2.2): the rest of the engine sees only these types.
+// Windows, input devices and operating system events, through SDL3. SDL's headers stay in this module
+// (docs/ARQUITETURA.md, section 2.2): the rest of the engine sees only these types.
 //
 //   nr::Result<nr::platform::Platform> platform = nr::platform::Platform::create();
 //   nr::Result<nr::platform::Window> window = nr::platform::Window::create(*platform, {.title = "NEAR"});
 //   while (!platform->poll().quit) { ... }
 
 #include "core/error.h"
+#include "input/devices.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,6 +31,8 @@ struct PlatformDesc {
     // Empty: SDL's choice, or the SDL_VIDEO_DRIVER environment variable. "offscreen" needs no display, so
     // tests and CI use it.
     std::string video_driver;
+    // Without gamepads the game still runs: when they cannot be read, the log says why.
+    bool gamepads = true;
 };
 
 struct WindowDesc {
@@ -56,7 +60,8 @@ struct Events {
     bool quit = false;          // a window was closed, Alt+F4, or Ctrl+C on the console
     bool resized = false;       // a window's pixel size changed: whatever is sized to it must follow
     uint32_t function_keys = 0; // bit 0 is F1, bit 11 is F12: pressed since the last poll
-    Mouse mouse;                // for tools; the game's input goes through PlayerCommand
+    bool escape = false;        // Esc went down
+    Mouse mouse;                // for tools; players use devices()
 };
 
 // Owns SDL's video subsystem. Create one per process, before any window, and destroy it after the last one.
@@ -76,6 +81,9 @@ public:
     // Reads every pending event. Call once per frame, on the thread that created the Platform.
     Events poll();
 
+    // Keyboard, mouse and connected gamepads as the last poll() found them.
+    const input::Devices& devices() const;
+
     // Precise sleep, for pacing frames when nothing else waits (vsync, for example).
     static void sleep(double seconds);
 
@@ -86,8 +94,10 @@ public:
     std::vector<std::string> vulkan_instance_extensions() const;
 
 private:
-    Platform() = default;
-    bool owner_ = false;
+    struct State;
+
+    Platform();
+    std::unique_ptr<State> state_; // null after a move
 };
 
 class Window {
@@ -108,6 +118,8 @@ public:
     // poll() already reflect it.
     void set_size(Extent size);
     void set_title(std::string_view title);
+    // Hides the pointer and keeps it in the window, so that the mouse can turn a camera without end.
+    void capture_mouse(bool capture);
     // Of the display the window is on, in Hz; 60 when it is unknown.
     double refresh_rate() const;
 
