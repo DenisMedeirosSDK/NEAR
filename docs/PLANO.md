@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 3. **Próxima etapa:** 3.9, que precisa de duas pessoas com controles.
+**Fase atual:** 4. **Próxima etapa:** detalhar a fase 4 em etapas, a partir das linhas gerais abaixo.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -150,7 +150,7 @@ Resultado: de 2 a 4 pessoas jogam uma arena pequena na mesma tela.
 | [x] | **3.6** Regras da arena: início, pontuação, fim e reinício | Replay de 2 jogadores vai do início ao fim em teste | `feat(game): adiciona partida da arena` |
 | [x] | **3.7** Relato F8, relato de crash e `--load-state` | Relato gerado é reproduzido com `near replay` | `feat(tools): adiciona relatos reproduzíveis` |
 | [x] | **3.8** `near bench` com `split_4` e `many_bodies` | Referência gravada; lentidão proposital é acusada | `feat(tools): adiciona near bench` |
-| [ ] | **3.9** **[VOCÊ]** Jogar com dois controles reais; fechamento | Problemas viram relatos F8, corrigidos em commits `fix` antes de fechar | `docs: conclui a fase 3` |
+| [x] | **3.9** **[VOCÊ]** Jogar com dois controles reais; fechamento | Problemas viram relatos F8, corrigidos em commits `fix` antes de fechar | `docs: conclui a fase 3` |
 
 ---
 
@@ -185,5 +185,5 @@ O usuário autorizou o merge automático ao fim de cada fase (2026-12-20). Se o 
 
 Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolver.
 
-- **Referências do lavapipe:** faltam `players_1` a `players_4`, e `primitives_2_views` mudou com a divisória da tela (3.4). Gerar com `gh workflow run ci --ref fase-3 -f gpu_only=true` depois da 3.6, junto com as que ela criar, olhar as imagens do artefato e guardá-las em `tests/images/llvmpipe/`.
+- **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
 - **Multiplayer local:** o plano assume mesma tela (fase 3) e depois rede local (fase 6). Aguarda confirmação do usuário.

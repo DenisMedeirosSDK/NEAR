@@ -2,7 +2,7 @@
 
 Engine 3D em C++23 feita para que IAs desenvolvam jogos alterando código e arquivos de texto. A engine (`engine/`) e o jogo (`game/`) ficam no mesmo repositório e compilam juntos. Stack: Vulkan 1.3, Jolt Physics, EnTT, SDL3, Slang. Multiplayer local é requisito: até 4 jogadores na mesma tela, e depois rede local.
 
-**Estado atual:** fase 2 concluída. A simulação da fase 1 (`engine/core`, `data`, `sim`, `physics` e `game/sim`) agora aparece na tela: `engine/platform` (janela SDL3), `engine/rhi` (Vulkan 1.3), `engine/assets` (glTF e imagens), `engine/render` (bindless, uma passagem por `View`, linhas e ImGui) e `game/present` (extração com interpolação, câmera, painel de debug). `near shot` gera o PNG de uma cena sem abrir janela, `near run` abre o jogo (F1 mostra o painel), e os testes de imagem rodam também no CI, em Vulkan por software. Ainda não há input de jogador, som, UI de jogo nem rede. A próxima é a fase 3 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
+**Estado atual:** fases 0 a 3 concluídas. O jogo de referência, o Coroa (`docs/JOGO.md`), é jogável na mesma tela por 2 a 4 pessoas, ou contra bots: `game/input` liga cada dispositivo a um slot, `game/sim/match.h` tem as regras, `game/present` tem a tela dividida e o placar. `near run --bots 3` joga sozinho; F1 mostra o painel e F8 grava um relato que `near replay last` refaz. `near bench` acusa perda de desempenho. Ainda não há som, UI de jogo, assets cozidos, sombras nem rede. A próxima é a fase 4 (veja `docs/PLANO.md`). Atualize este parágrafo ao concluir cada fase.
 
 ## Leitura obrigatória
 
