@@ -15,6 +15,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <memory_resource>
 #include <mutex>
 #include <set>
 #include <span>
@@ -127,12 +128,13 @@ public:
 
     void OnContactRemoved(const JPH::SubShapeIDPair& pair) override { record(pair, false); }
 
-    // This step's changes, sorted, so the result does not depend on which thread ran first.
-    std::vector<Change> take() {
-        std::vector<Change> taken;
-        taken.swap(changes_);
-        std::ranges::sort(taken);
-        return taken;
+    // This step's changes, sorted, so the result does not depend on which thread ran first. Valid until the
+    // next call.
+    std::span<const Change> take() {
+        taken_.clear();
+        taken_.swap(changes_);
+        std::ranges::sort(taken_);
+        return taken_;
     }
 
 private:
@@ -148,6 +150,7 @@ private:
 
     std::mutex mutex_;
     std::vector<Change> changes_;
+    std::vector<Change> taken_; // keeps its memory for the next step
 };
 
 JPH::Vec3 to_jolt(const Vec3& v) {
@@ -281,12 +284,14 @@ struct PhysicsWorld { // NOLINT(clang-analyzer-optin.performance.Padding)
     // freed first) and the sequence number each index is at.
     std::vector<JPH::uint32> free_indices;
     std::vector<JPH::uint8> sequences;
+    // Contacts come and go every step: their nodes are reused instead of going back to the heap.
+    std::pmr::unsynchronized_pool_resource contact_nodes;
     // Touching sub-shape pairs, and how many per body pair: a body pair begins at 1 and ends at 0. Jolt
     // reports contacts of bodies that fall asleep as removed; those stay in `touching` and also go to
     // `dormant` until the body wakes up (the contact comes back) or is removed.
-    std::set<SubPair> touching;
-    std::set<SubPair> dormant;
-    std::map<BodyPair, int> counts;
+    std::pmr::set<SubPair> touching{&contact_nodes};
+    std::pmr::set<SubPair> dormant{&contact_nodes};
+    std::pmr::map<BodyPair, int> counts{&contact_nodes};
     // Equal shapes are shared (docs/OTIMIZACOES.md, section 4).
     std::map<std::array<float, 8>, JPH::RefConst<JPH::Shape>> shapes;
     StandStill stand_still;
@@ -579,7 +584,7 @@ void emit_contacts(World& world, PhysicsWorld& physics) {
         return exists(pair.body1) && exists(pair.body2) && !awake(pair.body1) && !awake(pair.body2);
     };
 
-    std::map<BodyPair, int> before; // counts of the body pairs this step changed
+    std::pmr::map<BodyPair, int> before(&physics.contact_nodes); // counts of the body pairs this step changed
     const auto count = [&](BodyPair pair) {
         const auto it = physics.counts.find(pair);
         return it != physics.counts.end() ? it->second : 0;
@@ -597,7 +602,7 @@ void emit_contacts(World& world, PhysicsWorld& physics) {
         }
     };
 
-    std::set<SubPair> added;
+    std::pmr::set<SubPair> added(&physics.contact_nodes);
     for (const ContactRecorder::Change& change : physics.contacts.take()) {
         if (change.added) {
             insert(change.pair);
@@ -710,7 +715,7 @@ void save_part(const World& world, data::BinaryWriter& out) {
     }
     out.pod(static_cast<uint32_t>(physics.sequences.size()));
     out.raw(physics.sequences.data(), physics.sequences.size());
-    for (const std::set<SubPair>* pairs : {&physics.touching, &physics.dormant}) {
+    for (const std::pmr::set<SubPair>* pairs : {&physics.touching, &physics.dormant}) {
         out.pod(static_cast<uint32_t>(pairs->size()));
         for (const SubPair& pair : *pairs) {
             save_pair(out, pair);
@@ -769,7 +774,7 @@ Result<void> load_part(World& world, data::BinaryReader& in) {
     }
     physics->sequences.resize(sequence_count);
     in.raw(physics->sequences.data(), sequence_count);
-    for (std::set<SubPair>* pairs : {&physics->touching, &physics->dormant}) {
+    for (std::pmr::set<SubPair>* pairs : {&physics->touching, &physics->dormant}) {
         const auto pair_count = in.pod<uint32_t>();
         for (uint32_t i = 0; i < pair_count && !in.failed(); ++i) {
             pairs->insert(load_pair(in));

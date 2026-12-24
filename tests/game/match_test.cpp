@@ -1,5 +1,6 @@
 // The rules of docs/JOGO.md, on a small arena and on the real one.
 
+#include "core/allocation_counter.h"
 #include "core/file.h"
 #include "core/jobs.h"
 #include "game/sim/bot.h"
@@ -299,3 +300,28 @@ TEST_CASE("replay: a whole match of two players in the arena, from joining to pl
         play_replay(again.world, game::tick, replay, replay.ticks.size(), true);
     CHECK_MESSAGE(!divergence, (divergence ? divergence->describe() : ""));
 }
+
+#if NR_ALLOCATION_COUNTER
+TEST_CASE("match: in the middle of the game, a tick does not touch the heap") {
+    const Result<std::string> scene =
+        read_text(std::filesystem::path(NEAR_SOURCE_DIR) / "assets/scenes/arena.json");
+    REQUIRE(scene);
+    Arena arena(*scene, 4);
+    uint64_t allocations = 0;
+    int ticks = 0;
+    uint64_t first = 0;
+    // The first minute fills the containers that are kept between ticks.
+    for (int i = 0; i < 7200; ++i) {
+        for (SlotCommand& command : arena.commands) {
+            command.command = game::bot_command(arena.world, command.slot, command.slot == 0);
+        }
+        const AllocationCounter counter;
+        game::tick(arena.world, arena.commands);
+        if (i >= 3600 && counter.count() > 0) {
+            first = ticks++ == 0 ? arena.world.tick : first;
+            allocations += counter.count();
+        }
+    }
+    CHECK_MESSAGE(allocations == 0, allocations, " allocations in ", ticks, " ticks, the first at ", first);
+}
+#endif

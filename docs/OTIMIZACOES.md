@@ -78,16 +78,21 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 
 Se as regras do jogo mudam, os bots fazem outra coisa. O `near bench` avisa quando o estado final não é o da referência.
 
-Medido na fase 3, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99):
+Medido na fase 4, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99). A arena é o `split_4` com 4 bots, vista por 1, 2 e 4 jogadores; as outras cenas estão em `tests/bench/`.
 
-| | `many_bodies`, 1 câmera | `split_4`, 4 jogadores |
-| --- | --- | --- |
-| Tick | 0,85 / 1,03 | 0,10 / 0,16 |
-| Extração | 0,08 / 0,10 | 0,01 / 0,02 |
-| Placar (ImGui) | – | 0,04 / 0,05 |
-| Culling e gravação de comandos | 0,05 / 0,08 | 0,04 / 0,08 |
-| **CPU** | **0,99 / 1,17** | **0,20 / 0,28** |
-| **GPU** | **0,17 / 0,28** | **0,15 / 0,23** |
+| | Arena, 4 jogadores | `many_lights`, 4 jogadores | `many_bodies`, 1 câmera |
+| --- | --- | --- | --- |
+| Tick | 0,08 / 0,14 | 0,08 / 0,13 | 0,84 / 0,99 |
+| Extração | 0,02 / 0,02 | 0,06 / 0,07 | 0,08 / 0,09 |
+| Culling e gravação de comandos | 0,43 / 0,62 | 1,61 / 2,06 | 0,10 / 0,13 |
+| **CPU** | **0,59 / 0,82** | **1,76 / 2,21** | **1,03 / 1,20** |
+| Sombras (sol e lâmpadas) | 0,08 / 0,09 | 0,05 / 0,05 | 0,09 / 0,10 |
+| Pré-passo | 0,04 / 0,05 | 0,03 / 0,04 | 0,07 / 0,07 |
+| Iluminação e opacos | 0,98 / 1,13 | 0,90 / 1,08 | 0,43 / 0,43 |
+| Tone mapping e UI | 0,13 / 0,13 | 0,11 / 0,12 | 0,18 / 0,19 |
+| **GPU** | **1,24 / 1,39** | **1,10 / 1,29** | **0,78 / 0,80** |
+
+Na arena, com outro programa usando a GPU, 1 jogador custou 1,31 ms de GPU no p50 e 2 jogadores, 1,40. Cinco minutos de partida com 4: pior quadro de 2,7 ms de CPU e 6,8 de GPU. Abrir o processo, carregar a cena e desenhar um quadro leva 0,53 s. A memória de vídeo fica em 193 MiB com 4 jogadores e 270 com 1. No meio da partida o tick não aloca, e um teste garante.
 
 ---
 
