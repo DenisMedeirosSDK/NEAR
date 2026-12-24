@@ -45,6 +45,7 @@ THIRD_PARTY = {
     "volk.h": {"engine/rhi"},
     "vk_mem_alloc.h": {"engine/rhi"},
     "stb_": {"engine/assets"},
+    "basisu/": {"engine/cook"},
     "fastgltf/": {"engine/cook"},
     "imgui": {"engine/render", "game/present", "tests"},
     "SDL3/": {"engine/platform", "apps"},

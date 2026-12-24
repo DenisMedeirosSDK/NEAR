@@ -4,6 +4,7 @@
 
 #include "assets/mesh.h"
 #include "assets/picture.h"
+#include "assets/texture.h"
 #include "render/frame.h"
 #include "render/frame_data.h"
 #include "rhi/device.h"
@@ -26,6 +27,7 @@ public:
 
     Result<MeshId> add_mesh(std::string_view name, const assets::MeshData& mesh);
     Result<TextureId> add_texture(std::string_view name, const assets::Picture& picture);
+    Result<TextureId> add_texture(std::string_view name, const assets::Texture& texture);
     Result<MaterialId> add_material(const Material& material);
 
     // Writes the frame's data to the copy that belongs to `slot` (Frames::slot), and decides what each view

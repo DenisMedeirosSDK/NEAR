@@ -99,13 +99,15 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
     for (const ModelMaterial& material : model.materials) {
         body.string(material.name);
         data::save(body, material.base_color);
-        body.pod(material.picture);
+        body.pod(material.texture);
     }
-    body.pod(static_cast<uint32_t>(model.pictures.size()));
-    for (const Picture& picture : model.pictures) {
-        body.pod(picture.width);
-        body.pod(picture.height);
-        write_array(body, picture.rgba);
+    body.pod(static_cast<uint32_t>(model.textures.size()));
+    for (const Texture& texture : model.textures) {
+        body.pod(texture.width);
+        body.pod(texture.height);
+        body.pod(texture.mips);
+        body.pod(texture.format);
+        write_array(body, texture.bytes);
     }
 
     data::BinaryWriter out;
@@ -141,13 +143,15 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
     for (ModelMaterial& material : model.materials) {
         material.name = in.string();
         data::load(in, material.base_color);
-        material.picture = in.pod<uint32_t>();
+        material.texture = in.pod<uint32_t>();
     }
-    model.pictures.resize(read_count(in));
-    for (Picture& picture : model.pictures) {
-        picture.width = in.pod<uint32_t>();
-        picture.height = in.pod<uint32_t>();
-        picture.rgba = read_array<uint8_t>(in);
+    model.textures.resize(read_count(in));
+    for (Texture& texture : model.textures) {
+        texture.width = in.pod<uint32_t>();
+        texture.height = in.pod<uint32_t>();
+        texture.mips = in.pod<uint32_t>();
+        texture.format = in.pod<TextureFormat>();
+        texture.bytes = read_array<std::byte>(in);
     }
     if (in.failed() || in.remaining() != 0) {
         return fail("its content does not match its format; was kCookedFormat changed with it?");

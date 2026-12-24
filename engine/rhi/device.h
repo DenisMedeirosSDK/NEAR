@@ -58,6 +58,7 @@ struct FeatureSupport {
     bool multi_draw_indirect = false;
     bool draw_indirect_first_instance = false;
     bool sampler_anisotropy = false;
+    bool texture_compression_bc = false;
     bool shader_draw_parameters = false;
     bool swapchain = false; // the extension; required only with DeviceDesc::presentation
 };
@@ -131,6 +132,8 @@ public:
     // needs TRANSFER_DST and TRANSFER_SRC, and ends ready to be sampled, with every mip made from the first.
     Result<void> upload(BufferHandle buffer, VkDeviceSize offset, std::span<const std::byte> bytes);
     Result<void> upload(ImageHandle image, std::span<const std::byte> texels);
+    // The same with every mip given, from the largest on; TRANSFER_SRC is not needed.
+    Result<void> upload(ImageHandle image, std::span<const std::span<const std::byte>> mips);
 
     // Everything the game needs is loaded: the pipeline cache is saved, and creating another pipeline is
     // logged as an error, because it stalls the frame.
@@ -141,6 +144,9 @@ public:
     void destroy(BufferHandle handle);
     void destroy(ImageHandle handle);
     void destroy(VkPipeline pipeline);
+
+    // Taken from the GPU's own memory.
+    uint64_t gpu_memory_bytes() const;
 
     // Destroyed but not yet freed.
     size_t pending_destruction() const { return retired_.size(); }

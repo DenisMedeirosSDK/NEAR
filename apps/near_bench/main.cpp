@@ -260,6 +260,8 @@ int run(const Options& options) {
     nr::json::Value result = nr::json::Value::object();
     result.add("gpu", nr::json::Value::from_string(std::string(renderer->gpu())));
     result.add("hash", nr::json::Value::from_string(std::format("{:016x}", nr::hash_snapshot(snapshot))));
+    result.add("memory_mib",
+               nr::json::Value::from_int(static_cast<int64_t>(renderer->gpu_memory_bytes() >> 20)));
     result.add("ms", times.summary());
     if (!report(nr::write_text_atomic(nr::path_from_utf8(options.output), nr::json::write(result)))) {
         return 1;

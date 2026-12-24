@@ -7,6 +7,7 @@ add_executable(near_tests
     assets/picture_test.cpp
     cook/cook_test.cpp
     cook/gltf_test.cpp
+    cook/texture_test.cpp
     core/error_test.cpp
     core/file_test.cpp
     core/id_hash_test.cpp

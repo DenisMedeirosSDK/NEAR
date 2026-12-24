@@ -30,6 +30,7 @@ FeatureSupport everything() {
             .multi_draw_indirect = true,
             .draw_indirect_first_instance = true,
             .sampler_anisotropy = true,
+            .texture_compression_bc = true,
             .shader_draw_parameters = true,
             .swapchain = true};
 }

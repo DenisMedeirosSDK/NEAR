@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets/model.h"
+#include "assets/picture.h"
 #include "core/error.h"
 
 #include <filesystem>
@@ -9,6 +10,11 @@
 
 namespace nr::cook {
 
+// A model before its pictures are compressed: they go to `textures`, in the same order.
+struct ImportedModel : assets::Model {
+    std::vector<assets::Picture> pictures;
+};
+
 // Reads .gltf or .glb. Both sides use meters, +Y up and counterclockwise triangles, so nothing is converted;
 // an entity faces -Z, so build models with their front to -Z.
 //
@@ -16,7 +22,7 @@ namespace nr::cook {
 // one part. Read: positions, normals (flat when missing), the texture coordinates of the base color, its
 // factor and its PNG or JPEG. Not read yet: skins, animations, other textures, transparency, vertex colors,
 // samplers.
-Result<assets::Model> read_gltf(const std::filesystem::path& path);
+Result<ImportedModel> read_gltf(const std::filesystem::path& path);
 
 // The other files it is made of, relative to its folder: buffers and pictures next to a .gltf.
 Result<std::vector<std::string>> gltf_files(const std::filesystem::path& path);

@@ -17,6 +17,7 @@ WORSE = 0.10
 # build: p50 moved up to 2.5% and p99 up to 8%, always less than this in the short times.
 FLOOR = {"p50": 0.01, "p99": 0.05}
 # Per frame at 60 FPS, in milliseconds.
+MEMORY_MIB = 4608  # docs/OTIMIZACOES.md, section 2
 BUDGET = {"tick": 4.0, "extract": 0.5, "record": 3.0, "cpu": 9.0, "gpu frame": 14.7}
 
 
@@ -119,11 +120,14 @@ def bench(args) -> Result:
     details, worse, new = [], 0, []
     measured = {}
     for name in names:
-        now = {"preset": args.preset, "hash": runs[name][0]["hash"], "ms": best(runs[name])}
+        now = {"preset": args.preset, "hash": runs[name][0]["hash"],
+               "memory_mib": runs[name][0]["memory_mib"], "ms": best(runs[name])}
         measured[name] = now
         before = kept.get(name)
         details.append(f"{name}:")
         details += table(now["ms"], before["ms"] if before else None)
+        was = f", {before['memory_mib']} before" if before and "memory_mib" in before else ""
+        details.append(f"  video memory: {now['memory_mib']} MiB of {MEMORY_MIB}{was}")
         if before is None:
             new.append(name)
             continue

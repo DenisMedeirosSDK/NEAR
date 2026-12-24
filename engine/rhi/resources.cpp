@@ -76,6 +76,20 @@ Result<BufferHandle> Device::create_buffer(const BufferDesc& desc) {
     return buffers_.add(buffer);
 }
 
+uint64_t Device::gpu_memory_bytes() const {
+    const VkPhysicalDeviceMemoryProperties* properties = nullptr;
+    vmaGetMemoryProperties(allocator_, &properties);
+    std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
+    vmaGetHeapBudgets(allocator_, budgets.data());
+    uint64_t bytes = 0;
+    for (uint32_t i = 0; i < properties->memoryHeapCount; ++i) {
+        if ((properties->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) {
+            bytes += budgets[i].statistics.allocationBytes;
+        }
+    }
+    return bytes;
+}
+
 Result<ImageHandle> Device::create_image(const ImageDesc& desc) {
     const VkImageCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,

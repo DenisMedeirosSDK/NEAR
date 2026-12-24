@@ -2,6 +2,7 @@
 
 #include "assets/cooked.h"
 #include "cook/gltf.h"
+#include "cook/texture.h"
 #include "core/file.h"
 #include "core/hash.h"
 
@@ -17,7 +18,7 @@ namespace {
 
 // Change it when the same source has to give another result. tests/cook/cook_test.cpp notices when it was
 // forgotten.
-constexpr uint32_t kCookVersion = 1;
+constexpr uint32_t kCookVersion = 2;
 
 bool is_model(const std::filesystem::path& path) {
     return path.extension() == ".glb" || path.extension() == ".gltf";
@@ -65,9 +66,13 @@ Result<void> cook_model(const std::filesystem::path& source, const std::filesyst
     if (!key) {
         return forward_error(std::move(key), "used by {}", path_to_utf8(source));
     }
-    const Result<assets::Model> model = read_gltf(source);
+    Result<ImportedModel> model = read_gltf(source);
     if (!model) {
         return std::unexpected(model.error());
+    }
+    model->textures.reserve(model->pictures.size());
+    for (const assets::Picture& picture : model->pictures) {
+        model->textures.push_back(make_texture(picture, assets::TextureFormat::Color));
     }
     Result<void> written =
         write_atomic(target, assets::write_cooked(*model, {.key = *key, .files = std::move(*files)}));

@@ -213,16 +213,20 @@ Result<TextureId> Renderer::add_texture(std::string_view name, const assets::Pic
     return impl_->scene->add_texture(name, picture);
 }
 
+Result<TextureId> Renderer::add_texture(std::string_view name, const assets::Texture& texture) {
+    return impl_->scene->add_texture(name, texture);
+}
+
 Result<MaterialId> Renderer::add_material(const Material& material) {
     return impl_->scene->add_material(material);
 }
 
 Result<std::vector<Part>> Renderer::add_model(std::string_view name, const assets::Model& model) {
     std::vector<TextureId> textures;
-    textures.reserve(model.pictures.size());
-    for (const assets::Picture& picture : model.pictures) {
+    textures.reserve(model.textures.size());
+    for (const assets::Texture& source : model.textures) {
         const Result<TextureId> texture =
-            add_texture(std::format("{} picture {}", name, textures.size()), picture);
+            add_texture(std::format("{} texture {}", name, textures.size()), source);
         if (!texture) {
             return std::unexpected(texture.error());
         }
@@ -232,8 +236,8 @@ Result<std::vector<Part>> Renderer::add_model(std::string_view name, const asset
     materials.reserve(model.materials.size());
     for (const assets::ModelMaterial& source : model.materials) {
         Material material{.base_color = source.base_color, .base_texture = {}};
-        if (source.picture != assets::kNone) {
-            material.base_texture = textures[source.picture];
+        if (source.texture != assets::kNone) {
+            material.base_texture = textures[source.texture];
         }
         const Result<MaterialId> id = add_material(material);
         if (!id) {
@@ -270,6 +274,10 @@ std::vector<GpuTime> Renderer::gpu_times() const {
         times.push_back({.pass = time.name, .milliseconds = time.milliseconds});
     }
     return times;
+}
+
+uint64_t Renderer::gpu_memory_bytes() const {
+    return impl_->device->gpu_memory_bytes();
 }
 
 double Renderer::record_milliseconds() const {

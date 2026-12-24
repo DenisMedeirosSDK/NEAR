@@ -58,19 +58,19 @@ std::string triangle_file(std::string_view nodes,
                        nodes, primitive, count, more);
 }
 
-Result<Model> read(const TempDir& dir, std::string_view text) {
+Result<cook::ImportedModel> read(const TempDir& dir, std::string_view text) {
     REQUIRE(write_text_atomic(dir / "test.gltf", text));
     return read_gltf(dir / "test.gltf");
 }
 
-std::string error_of(const Result<Model>& model) {
+std::string error_of(const Result<cook::ImportedModel>& model) {
     return model ? std::string("no error") : model.error().to_string();
 }
 
 } // namespace
 
 TEST_CASE("gltf: the axes model has the right orientation and scale") {
-    const Result<Model> model = read_gltf(kModels / "axes.glb");
+    const Result<cook::ImportedModel> model = read_gltf(kModels / "axes.glb");
     REQUIRE_MESSAGE(model, error_of(model));
     REQUIRE(model->parts.size() == 4);
     const auto part = [&](std::string_view name) -> const MeshData& {
@@ -88,11 +88,11 @@ TEST_CASE("gltf: the axes model has the right orientation and scale") {
 }
 
 TEST_CASE("gltf: the crate brings its picture, upright on the sides") {
-    const Result<Model> model = read_gltf(kModels / "crate.glb");
+    const Result<cook::ImportedModel> model = read_gltf(kModels / "crate.glb");
     REQUIRE_MESSAGE(model, error_of(model));
     REQUIRE(model->parts.size() == 1);
     REQUIRE(model->pictures.size() == 1);
-    CHECK(model->materials.at(0).picture == 0);
+    CHECK(model->materials.at(0).texture == 0);
     CHECK(model->pictures[0].width == 128);
     const MeshData& mesh = model->parts[0].mesh;
     CHECK(faces_out(mesh));
@@ -108,7 +108,7 @@ TEST_CASE("gltf: the crate brings its picture, upright on the sides") {
 TEST_CASE("gltf: nodes place the mesh, and a mirrored one still faces out") {
     const TempDir dir;
     // The child is 2 m up, and the parent turns it 90 degrees around +Z: up becomes -X.
-    const Result<Model> turned = read(
+    const Result<cook::ImportedModel> turned = read(
         dir,
         triangle_file(
             R"({"children":[1],"rotation":[0,0,0.70710678,0.70710678]},{"mesh":0,"translation":[0,2,0]})"));
@@ -121,7 +121,7 @@ TEST_CASE("gltf: nodes place the mesh, and a mirrored one still faces out") {
           doctest::Approx(1.f)); // made here: the file has none
     CHECK(faces_out(turned->parts[0].mesh));
 
-    const Result<Model> mirrored = read(dir, triangle_file(R"({"mesh":0,"scale":[-1,1,1]})"));
+    const Result<cook::ImportedModel> mirrored = read(dir, triangle_file(R"({"mesh":0,"scale":[-1,1,1]})"));
     REQUIRE_MESSAGE(mirrored, error_of(mirrored));
     CHECK(bounds_of(mirrored->parts[0].mesh).low.x == -1.f);
     CHECK(mirrored->parts[0].mesh.vertices.at(0).normal.z == doctest::Approx(1.f));

@@ -182,11 +182,11 @@ Result<Picture> read_image(const fastgltf::Asset& asset, const fastgltf::Image& 
     return decode_picture(bytes, name);
 }
 
-Result<Model> convert(const fastgltf::Asset& asset) {
+Result<ImportedModel> convert(const fastgltf::Asset& asset) {
     if (asset.scenes.empty()) {
         return fail("it has no scene");
     }
-    Model model;
+    ImportedModel model;
     std::vector<uint32_t> picture_of_image(asset.images.size(), kNone);
     for (const fastgltf::Material& source : asset.materials) {
         const auto& factor = source.pbrData.baseColorFactor;
@@ -210,7 +210,7 @@ Result<Model> convert(const fastgltf::Asset& asset) {
                 picture = static_cast<uint32_t>(model.pictures.size());
                 model.pictures.push_back(std::move(*read));
             }
-            material.picture = picture;
+            material.texture = picture;
         }
         model.materials.push_back(std::move(material));
     }
@@ -281,7 +281,7 @@ Result<fastgltf::Asset> parse(const std::filesystem::path& path, fastgltf::Optio
 
 } // namespace
 
-Result<Model> read_gltf(const std::filesystem::path& path) {
+Result<ImportedModel> read_gltf(const std::filesystem::path& path) {
     // The library's operator| does the same, where the analyzer's complaint about flags could not be
     // silenced.
     constexpr auto kLoadExternal =
@@ -292,7 +292,7 @@ Result<Model> read_gltf(const std::filesystem::path& path) {
     if (!asset) {
         return std::unexpected(asset.error());
     }
-    Result<Model> model = convert(*asset);
+    Result<ImportedModel> model = convert(*asset);
     if (!model) {
         return forward_error(std::move(model), "in {}", path_to_utf8(path));
     }

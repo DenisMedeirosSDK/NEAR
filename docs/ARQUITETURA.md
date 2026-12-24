@@ -304,6 +304,7 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - Fonte em `assets/`, resultado cozido em `.near/cooked/`. O runtime carrega só o cozido, e os importadores (glTF) ficam em `engine/cook`, que o jogo não inclui.
 - Cozinha incremental, como biblioteca (`cook::cook`) e como CLI (`near cook`). Cada arquivo cozido guarda o hash da fonte, dos arquivos que ela usa e da versão da cozinha (`kCookVersion`, `kCookedFormat`); não há um índice à parte. Um teste acusa mudança no resultado sem versão nova.
 - O arquivo cozido leva o hash do próprio conteúdo. Danificado ou de outra versão, o jogo diz qual é e manda rodar `near cook`, que o refaz.
+- Textura cozida é BC7 (cor em sRGB, ou dados) ou BC5 (normais), com todos os mipmaps: um quarto da memória do original. A média dos mipmaps é feita em luz, e a das normais, em direção.
 - `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
 - Hot reload de shaders, texturas, materiais, malhas e JSON enquanto o jogo roda.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.

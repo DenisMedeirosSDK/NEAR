@@ -56,8 +56,7 @@ struct Kitchen {
 };
 
 bool same(const assets::Model& a, const assets::Model& b) {
-    if (a.parts.size() != b.parts.size() || a.materials.size() != b.materials.size() ||
-        a.pictures.size() != b.pictures.size()) {
+    if (a.parts.size() != b.parts.size() || a.materials.size() != b.materials.size()) {
         return false;
     }
     for (size_t i = 0; i < a.parts.size(); ++i) {
@@ -72,12 +71,7 @@ bool same(const assets::Model& a, const assets::Model& b) {
     for (size_t i = 0; i < a.materials.size(); ++i) {
         if (a.materials[i].name != b.materials[i].name ||
             a.materials[i].base_color != b.materials[i].base_color ||
-            a.materials[i].picture != b.materials[i].picture) {
-            return false;
-        }
-    }
-    for (size_t i = 0; i < a.pictures.size(); ++i) {
-        if (a.pictures[i].width != b.pictures[i].width || a.pictures[i].rgba != b.pictures[i].rgba) {
+            a.materials[i].texture != b.materials[i].texture) {
             return false;
         }
     }
@@ -95,11 +89,12 @@ TEST_CASE("cook: the cooked model is the one in the source") {
     kitchen.run();
     for (const char* name : {"models/axes.glb", "models/crate.glb", "models/flag.gltf"}) {
         CAPTURE(name);
-        const Result<assets::Model> source = cook::read_gltf(kitchen.assets / name);
+        const Result<cook::ImportedModel> source = cook::read_gltf(kitchen.assets / name);
         const Result<assets::Model> cooked = assets::load_model(kitchen.output, name);
         REQUIRE(source);
         REQUIRE_MESSAGE(cooked, error_of(cooked));
         CHECK(same(*source, *cooked));
+        CHECK(cooked->textures.size() == source->pictures.size());
     }
 }
 
@@ -160,11 +155,16 @@ TEST_CASE("cook: one bad source does not stop the others, and keeps what was coo
     CHECK_FALSE(cook::cook(kitchen.temp / "nothing", kitchen.output));
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+// One compiler is enough: the encoder may round differently in another one.
 TEST_CASE("cook: a change in what is cooked comes with a new version") {
     // When this fails, the same source gives another result. If that is on purpose, change kCookVersion in
     // engine/cook/cook.cpp, or kCookedFormat when the layout changed, so that nobody keeps the old files;
     // then write the new hash here.
-    const Result<assets::Model> model = cook::read_gltf(kModels / "crate.glb");
+    const Kitchen kitchen;
+    kitchen.run();
+    const Result<assets::Model> model = assets::load_model(kitchen.output, "models/crate.glb");
     REQUIRE(model);
-    CHECK(hash_bytes(assets::write_cooked(*model, {})) == 5704621229802628963u);
+    CHECK(hash_bytes(assets::write_cooked(*model, {})) == 17615067397303806434u);
 }
+#endif

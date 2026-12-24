@@ -1,9 +1,9 @@
 #pragma once
 
-// A model as the renderer needs it: triangles already in place, with their materials and pictures.
+// A model as the renderer needs it: triangles already in place, with their materials and textures.
 
 #include "assets/mesh.h"
-#include "assets/picture.h"
+#include "assets/texture.h"
 #include "core/math.h"
 
 #include <cstdint>
@@ -16,8 +16,8 @@ inline constexpr uint32_t kNone = UINT32_MAX;
 
 struct ModelMaterial {
     std::string name;
-    Vec4 base_color{1.f};     // linear; multiplies the picture
-    uint32_t picture = kNone; // index in Model::pictures
+    Vec4 base_color{1.f};     // linear; multiplies the texture
+    uint32_t texture = kNone; // index in Model::textures
 };
 
 struct ModelPart {
@@ -28,7 +28,7 @@ struct ModelPart {
 struct Model {
     std::vector<ModelPart> parts; // one per material
     std::vector<ModelMaterial> materials;
-    std::vector<Picture> pictures;
+    std::vector<Texture> textures;
 };
 
 } // namespace nr::assets

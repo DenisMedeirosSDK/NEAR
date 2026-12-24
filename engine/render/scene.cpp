@@ -56,6 +56,18 @@ constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
 constexpr VkClearColorValue kSky{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
 
+VkFormat format_of(assets::TextureFormat format) {
+    switch (format) {
+    case assets::TextureFormat::Color:
+        return VK_FORMAT_BC7_SRGB_BLOCK;
+    case assets::TextureFormat::Data:
+        return VK_FORMAT_BC7_UNORM_BLOCK;
+    case assets::TextureFormat::Normal:
+        return VK_FORMAT_BC5_UNORM_BLOCK;
+    }
+    return VK_FORMAT_UNDEFINED;
+}
+
 } // namespace
 
 Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color, VkFormat depth) {
@@ -161,6 +173,26 @@ Result<TextureId> Scene::add_texture(std::string_view name, const assets::Pictur
         return std::unexpected(image.error());
     }
     if (Result<void> sent = device_.upload(*image, std::as_bytes(std::span(picture.rgba))); !sent) {
+        return std::unexpected(std::move(sent).error());
+    }
+    const Result<uint32_t> index = device_.bind_texture(*image);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    return TextureId{*index};
+}
+
+Result<TextureId> Scene::add_texture(std::string_view name, const assets::Texture& texture) {
+    const Result<rhi::ImageHandle> image =
+        device_.create_image({.name = name,
+                              .extent = {.width = texture.width, .height = texture.height},
+                              .format = format_of(texture.format),
+                              .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                              .mips = texture.mips});
+    if (!image) {
+        return std::unexpected(image.error());
+    }
+    if (Result<void> sent = device_.upload(*image, assets::mips_of(texture)); !sent) {
         return std::unexpected(std::move(sent).error());
     }
     const Result<uint32_t> index = device_.bind_texture(*image);

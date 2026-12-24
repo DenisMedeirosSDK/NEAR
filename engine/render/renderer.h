@@ -6,6 +6,7 @@
 #include "assets/mesh.h"
 #include "assets/model.h"
 #include "assets/picture.h"
+#include "assets/texture.h"
 #include "core/error.h"
 #include "platform/platform.h"
 #include "render/frame.h"
@@ -46,8 +47,10 @@ public:
     Result<MeshId> add_mesh(std::string_view name, const assets::MeshData& mesh);
     // sRGB color; the smaller mips are made here.
     Result<TextureId> add_texture(std::string_view name, const assets::Picture& picture);
+    // Compressed by engine/cook, with its mips.
+    Result<TextureId> add_texture(std::string_view name, const assets::Texture& texture);
     Result<MaterialId> add_material(const Material& material);
-    // Its meshes, pictures and materials.
+    // Its meshes, textures and materials.
     Result<std::vector<Part>> add_model(std::string_view name, const assets::Model& model);
 
     // The window's size in pixels changed.
@@ -61,6 +64,9 @@ public:
     // What each pass took on the GPU in the last frame it finished, "frame" being the whole. Empty before
     // that.
     std::vector<GpuTime> gpu_times() const;
+
+    // Video memory taken by the engine: textures, meshes, targets and buffers.
+    uint64_t gpu_memory_bytes() const;
 
     // What the CPU took to cull and record the last frame, without waiting for the GPU or the window.
     double record_milliseconds() const;
