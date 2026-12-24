@@ -318,9 +318,17 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - Textura cozida é BC7 (cor em sRGB, ou dados) ou BC5 (normais), com todos os mipmaps: um quarto da memória do original. A média dos mipmaps é feita em luz, e a das normais, em direção.
 - `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
 - **Hot reload** de shader, textura, material, malha, cena, prefab e controles com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
+- **Som** é `.wav` na fonte, de qualquer taxa, e cozido em 48 kHz e 16 bits. Com um canal, o mixer o põe no lado certo.
 - Mudar a cena ou um prefab que ela usa começa outra partida: o replay precisa partir de uma cena só. Os jogadores continuam nos seus slots.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
 - Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.
+
+### Áudio
+
+- `engine/audio` tem um mixer próprio, sem thread, dispositivo nem relógio: as mesmas chamadas dão as mesmas amostras, e os testes o escutam assim. O miniaudio só abre a saída e lê arquivos.
+- São até 64 vozes. Cheio, sai a de menor prioridade e, entre iguais, a mais baixa.
+- O jogo manda ordens (`audio::Sounds`) por uma fila sem trava à thread de áudio. Nenhuma espera a outra, e um som trocado só é destruído quando a thread de áudio já não o usa.
+- Sem placa de som, `Output::open` falha e o jogo segue em silêncio, com aviso.
 
 ## 10. Erros, memória e threads
 

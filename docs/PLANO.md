@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 5. **Próxima etapa:** 5.2.
+**Fase atual:** 5. **Próxima etapa:** 5.3.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 5 estão detalhadas. As fases 6 e 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -194,7 +194,7 @@ Resultado: o Coroa tem som, menus, personagens animados e partículas, e vai do 
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
 | [x] | **5.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 5` |
-| [ ] | **5.2** Módulo `audio`: cozinha de `.wav`, mixer próprio com até 64 vozes e prioridade, e miniaudio como saída. Sem placa de som, o jogo segue mudo e avisa | O mixer é função pura: testes conferem amostras, volume, vozes cheias e fim do som, sem dispositivo; mixar não aloca | `feat(audio): adiciona o mixer` |
+| [x] | **5.2** Módulo `audio`: cozinha de `.wav`, mixer próprio com até 64 vozes e prioridade, e miniaudio como saída. Sem placa de som, o jogo segue mudo e avisa | O mixer é função pura: testes conferem amostras, volume, vozes cheias e fim do som, sem dispositivo; mixar não aloca | `feat(audio): adiciona o mixer` |
 | [ ] | **5.3** Sons do jogo: `assets/config/sounds.json` liga evento a som, e cada som toca uma vez, pelo ouvinte mais próximo. `near listen <cena>` grava em WAV o que se ouviria e lista em texto cada som, com tick, volume e lado | Com 4 jogadores, um som não toca 4 vezes; o mesmo replay dá o mesmo WAV; evento ou arquivo errado é acusado pelo `near check` | `feat(game): adiciona sons` |
 | [ ] | **5.4** Música por streaming e volumes (geral, efeitos, música) | A música repete sem emenda; a leitura do disco fica fora da thread de áudio e da principal | `feat(audio): adiciona música` |
 | [ ] | **5.5** Módulo `ui` com RmlUi, desenhado pelo `render`, com fonte de licença livre em `assets/` | Imagem de referência de um documento; `.rml` errado diz arquivo e linha; sem mudança de dado, o layout não é refeito | `feat(ui): adiciona RmlUi` |

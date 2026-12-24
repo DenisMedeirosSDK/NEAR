@@ -42,7 +42,19 @@ uint32_t read_count(data::BinaryReader& in) {
     return count;
 }
 
-enum class Content : uint32_t { Model, Texture };
+enum class Content : uint32_t { Model, Texture, Sound };
+
+std::string_view name_of(Content kind) {
+    switch (kind) {
+    case Content::Model:
+        return "model";
+    case Content::Texture:
+        return "texture";
+    case Content::Sound:
+        return "sound";
+    }
+    return "file of an unknown kind";
+}
 
 struct Opened {
     CookedSource source;
@@ -84,7 +96,7 @@ Result<data::BinaryReader> open_as(std::span<const std::byte> file, Content kind
         return std::unexpected(opened.error());
     }
     if (opened->kind != kind) {
-        return fail("it is a {}", opened->kind == Content::Model ? "model" : "texture");
+        return fail("it is a {}", name_of(opened->kind));
     }
     return data::BinaryReader(opened->content);
 }
@@ -194,6 +206,13 @@ std::vector<std::byte> write_cooked(const Texture& texture, const CookedSource& 
     return finish(body);
 }
 
+std::vector<std::byte> write_cooked(const Sound& sound, const CookedSource& source) {
+    data::BinaryWriter body = start(source, Content::Sound);
+    body.pod(sound.channels);
+    write_array(body, sound.samples);
+    return finish(body);
+}
+
 Result<CookedSource> cooked_source(std::span<const std::byte> file) {
     Result<Opened> opened = open(file);
     if (!opened) {
@@ -254,12 +273,33 @@ Result<Texture> read_cooked_texture(std::span<const std::byte> file) {
     return texture;
 }
 
+Result<Sound> read_cooked_sound(std::span<const std::byte> file) {
+    Result<data::BinaryReader> opened = open_as(file, Content::Sound);
+    if (!opened) {
+        return std::unexpected(std::move(opened).error());
+    }
+    Sound sound;
+    sound.channels = opened->pod<uint32_t>();
+    sound.samples = read_array<int16_t>(*opened);
+    if (Result<void> ended = check_end(*opened); !ended) {
+        return std::unexpected(std::move(ended).error());
+    }
+    if (sound.channels < 1 || sound.channels > 2 || sound.samples.size() % sound.channels != 0) {
+        return fail("it has {} channels and {} samples", sound.channels, sound.samples.size());
+    }
+    return sound;
+}
+
 Result<Model> load_model(const std::filesystem::path& folder, std::string_view asset) {
     return load<Model>(folder, asset, read_cooked_model);
 }
 
 Result<Texture> load_texture(const std::filesystem::path& folder, std::string_view asset) {
     return load<Texture>(folder, asset, read_cooked_texture);
+}
+
+Result<Sound> load_sound(const std::filesystem::path& folder, std::string_view asset) {
+    return load<Sound>(folder, asset, read_cooked_sound);
 }
 
 } // namespace nr::assets

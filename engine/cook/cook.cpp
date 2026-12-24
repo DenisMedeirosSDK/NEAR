@@ -3,6 +3,7 @@
 #include "assets/cooked.h"
 #include "cook/gltf.h"
 #include "cook/mesh.h"
+#include "cook/sound.h"
 #include "cook/texture.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -27,6 +28,10 @@ bool is_model(const std::filesystem::path& path) {
 
 bool is_picture(const std::filesystem::path& path) {
     return path.extension() == ".png" || path.extension() == ".jpg" || path.extension() == ".jpeg";
+}
+
+bool is_sound(const std::filesystem::path& path) {
+    return path.extension() == ".wav";
 }
 
 // Hash of everything the cooked file depends on.
@@ -101,6 +106,19 @@ Result<std::vector<std::byte>> cooked_texture(const std::filesystem::path& sourc
     return assets::write_cooked(make_texture(*picture, assets::texture_format(name)), made_from);
 }
 
+Result<std::vector<std::byte>> cooked_sound(const std::filesystem::path& source,
+                                            const assets::CookedSource& made_from) {
+    const Result<std::vector<std::byte>> file = read_bytes(source);
+    if (!file) {
+        return std::unexpected(file.error());
+    }
+    Result<assets::Sound> sound = read_sound(*file);
+    if (!sound) {
+        return forward_error(std::move(sound), "cooking {}", path_to_utf8(source));
+    }
+    return assets::write_cooked(*sound, made_from);
+}
+
 Result<void> cook_file(const std::filesystem::path& source, const std::filesystem::path& target) {
     Result<std::vector<std::string>> files =
         is_model(source) ? gltf_files(source) : Result<std::vector<std::string>>();
@@ -113,8 +131,9 @@ Result<void> cook_file(const std::filesystem::path& source, const std::filesyste
         return forward_error(std::move(key), "used by {}", path_to_utf8(source));
     }
     const assets::CookedSource made_from{.key = *key, .files = std::move(*files)};
-    const Result<std::vector<std::byte>> content =
-        is_model(source) ? cooked_model(source, made_from) : cooked_texture(source, made_from);
+    const Result<std::vector<std::byte>> content = is_model(source)   ? cooked_model(source, made_from)
+                                                   : is_sound(source) ? cooked_sound(source, made_from)
+                                                                      : cooked_texture(source, made_from);
     if (!content) {
         return std::unexpected(content.error());
     }
@@ -136,7 +155,8 @@ Result<Report> cook(const std::filesystem::path& assets, const std::filesystem::
          it.increment(error)) {
         if (it->is_directory() && path_to_utf8(it->path().filename()).starts_with('_')) {
             it.disable_recursion_pending();
-        } else if (it->is_regular_file() && (is_model(it->path()) || is_picture(it->path()))) {
+        } else if (it->is_regular_file() &&
+                   (is_model(it->path()) || is_picture(it->path()) || is_sound(it->path()))) {
             sources.push_back(it->path());
         }
     }

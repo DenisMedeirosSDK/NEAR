@@ -13,7 +13,7 @@ ENGINE = {
     "physics": {"core", "data", "sim"},
     "net": {"core", "data", "sim"},
     "render": {"core", "data", "assets", "rhi", "platform"},
-    "audio": {"core", "data", "assets", "platform"},
+    "audio": {"core", "assets"},
     "ui": {"core", "data", "assets", "render", "platform"},
 }
 
@@ -48,6 +48,7 @@ THIRD_PARTY = {
     "basisu/": {"engine/cook"},
     "fastgltf/": {"engine/cook"},
     "meshoptimizer": {"engine/cook"},
+    "miniaudio.h": {"engine/audio", "engine/cook"},
     "imgui": {"engine/render", "game/present", "tests"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},

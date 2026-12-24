@@ -287,6 +287,6 @@ TEST_CASE("cook: a change in what is cooked comes with a new version") {
     kitchen.run();
     const Result<assets::Model> model = assets::load_model(kitchen.output, "models/crate.glb");
     REQUIRE(model);
-    CHECK(hash_bytes(assets::write_cooked(*model, {})) == 9311823784155058555u);
+    CHECK(hash_bytes(assets::write_cooked(*model, {})) == 288321947065654730u);
 }
 #endif

@@ -5,8 +5,10 @@ add_executable(near_tests
     main.cpp
     toolchain_test.cpp
     assets/picture_test.cpp
+    audio/mixer_test.cpp
     cook/cook_test.cpp
     cook/gltf_test.cpp
+    cook/sound_test.cpp
     cook/texture_test.cpp
     core/error_test.cpp
     core/file_test.cpp
@@ -58,7 +60,7 @@ add_executable(near_tests
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_tests PRIVATE near_options near::assets near::cook near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
+target_link_libraries(near_tests PRIVATE near_options near::assets near::audio near::cook near::core near::data near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi doctest::doctest imgui::imgui)
 
 near_shaders(near_tests
     render/every_light.slang
