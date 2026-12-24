@@ -74,7 +74,7 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 
 ### Proteção contra regressão
 
-`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. Existem `many_bodies`, `many_meshes` (400 modelos de 16 mil triângulos), `many_lights` (300 lâmpadas com 1 câmera; `many_lights_4`, com 4 jogadores) e `split_4`; `fx_heavy` chega com o que ela mede.
+`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. O `near_bench` desenha com dois quadros em voo, como o jogo: se a GPU espera entre um quadro e outro, o driver baixa o clock e tudo parece até 24% mais lento. Se até o `tonemap` piorou, que não depende da cena, outro programa está usando a GPU: meça de novo. Existem `many_bodies`, `many_meshes` (400 modelos de 16 mil triângulos), `many_lights` (300 lâmpadas com 1 câmera; `many_lights_4`, com 4 jogadores) e `split_4`; `fx_heavy` chega com o que ela mede.
 
 Se as regras do jogo mudam, os bots fazem outra coisa. O `near bench` avisa quando o estado final não é o da referência.
 

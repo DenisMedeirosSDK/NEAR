@@ -21,7 +21,7 @@ namespace nr::render {
 
 struct RendererDesc {
     // Both or neither. The window must have been created with WindowDesc::vulkan, and outlive the renderer.
-    // Without them there is only capture().
+    // Without them there are only capture() and draw_unseen().
     const platform::Platform* platform = nullptr;
     const platform::Window* window = nullptr;
     // Where the driver's compiled pipelines are kept between runs. Empty: nowhere.
@@ -88,6 +88,10 @@ public:
 
     // Draws to the window. False when there was nothing to draw to, such as in a minimized window.
     Result<bool> draw(const Frame& frame);
+
+    // Draws what nobody sees, with frames in flight as in a window: to measure. A GPU that waits between
+    // frames, as with capture(), lowers its clock, and the times say more about that than about the frame.
+    Result<void> draw_unseen(const Frame& frame, platform::Extent size);
 
     // Draws to a picture and waits for it.
     Result<assets::Picture> capture(const Frame& frame, platform::Extent size);

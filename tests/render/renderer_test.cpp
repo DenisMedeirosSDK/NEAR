@@ -53,6 +53,31 @@ TEST_CASE("render: many frames with a growing number of instances") {
     }
 }
 
+TEST_CASE("render: frames that nobody sees are timed and leave the next picture as it would be") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const nr::Result<MeshId> box = renderer->add_mesh("box", pack(make_box(nr::Vec3(0.5f))));
+    REQUIRE(box);
+    Frame frame{.views = {{.camera = look_from({1.f, 2.f, 5.f}, {0.f, 0.f, 0.f})}}};
+    frame.instances = {{.mesh = *box}};
+    const nr::Result<Picture> before = renderer->capture(frame, {.width = 64, .height = 64});
+    REQUIRE(before);
+    // More than the frames in flight, and each different: what one draws must not reach another.
+    for (int i = 0; i < 7; ++i) {
+        Frame other = frame;
+        other.instances.resize(static_cast<size_t>(i) * 200 + 1, {.mesh = *box});
+        REQUIRE(renderer->draw_unseen(other, {.width = 64, .height = 64}));
+        CHECK(renderer->record_milliseconds() > 0.0);
+    }
+    CHECK_FALSE(renderer->gpu_times().empty());
+    REQUIRE(renderer->draw_unseen(frame, {.width = 80, .height = 48})); // rebuilds the images in use
+    const nr::Result<Picture> after = renderer->capture(frame, {.width = 64, .height = 64});
+    REQUIRE(after);
+    CHECK(after->rgba == before->rgba);
+}
+
 TEST_CASE("render: a mesh that does not make sense is refused") {
     std::optional<Renderer> renderer = gpu::renderer_or_skip();
     if (!renderer) {

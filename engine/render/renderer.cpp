@@ -70,6 +70,8 @@ struct Renderer::Impl {
     Result<void> prepare(const Frame& frame, VkExtent2D size);
     // Every pass, in order, until `color` has the frame.
     void record(Passes& passes, const Frame& frame);
+    // Prepares and records a whole frame, and takes the time of it.
+    Result<void> record_frame(VkCommandBuffer commands, Passes& passes, const Frame& frame, VkExtent2D size);
 };
 
 Result<Renderer::Impl::Owned> Renderer::Impl::create_target(std::string_view name, VkExtent2D size,
@@ -234,6 +236,18 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
             {.name = "ui", .extent = extent, .color = {.target = &color.target}, .depth = {}, .uses = {}},
             [&](VkCommandBuffer commands) { ui->draw(commands, extent); });
     }
+}
+
+Result<void> Renderer::Impl::record_frame(VkCommandBuffer commands, Passes& passes, const Frame& frame,
+                                          VkExtent2D size) {
+    const Stopwatch recording;
+    if (Result<void> ready = prepare(frame, size); !ready) {
+        return ready;
+    }
+    frames->timer().begin(commands, "frame");
+    record(passes, frame);
+    record_milliseconds = recording.milliseconds();
+    return {};
 }
 
 Renderer::Renderer(std::unique_ptr<Impl> impl)
@@ -461,14 +475,10 @@ Result<bool> Renderer::draw(const Frame& frame) {
     if (Result<void> sized = impl_->size_targets(target->extent, frame.quality); !sized) {
         return std::unexpected(std::move(sized).error());
     }
-    const Stopwatch recording;
-    if (Result<void> ready = impl_->prepare(frame, target->extent); !ready) {
-        return std::unexpected(std::move(ready).error());
-    }
-    frames.timer().begin(commands, "frame");
     Passes passes(commands, frames.timer());
-    impl_->record(passes, frame);
-    impl_->record_milliseconds = recording.milliseconds();
+    if (Result<void> recorded = impl_->record_frame(commands, passes, frame, target->extent); !recorded) {
+        return std::unexpected(std::move(recorded).error());
+    }
 
     Target window{.image = target->image, .view = target->view, .last = kAcquiredForCopy};
     passes.run({.name = "copy",
@@ -497,6 +507,22 @@ Result<bool> Renderer::draw(const Frame& frame) {
     return true;
 }
 
+Result<void> Renderer::draw_unseen(const Frame& frame, platform::Extent size) {
+    const VkExtent2D extent{.width = size.width, .height = size.height};
+    if (Result<void> sized = impl_->size_targets(extent, frame.quality); !sized) {
+        return sized;
+    }
+    rhi::Frames& frames = *impl_->frames;
+    VkCommandBuffer commands = frames.begin();
+    Passes passes(commands, frames.timer());
+    if (Result<void> recorded = impl_->record_frame(commands, passes, frame, extent); !recorded) {
+        return recorded;
+    }
+    frames.timer().end(commands);
+    frames.end();
+    return {};
+}
+
 Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent size) {
     const VkExtent2D extent{.width = size.width, .height = size.height};
     if (Result<void> sized = impl_->size_targets(extent, frame.quality); !sized) {
@@ -514,14 +540,10 @@ Result<assets::Picture> Renderer::capture(const Frame& frame, platform::Extent s
         return std::unexpected(readback.error());
     }
     VkCommandBuffer commands = impl_->frames->begin();
-    const Stopwatch recording;
-    if (Result<void> ready = impl_->prepare(frame, extent); !ready) {
-        return std::unexpected(std::move(ready).error());
-    }
-    impl_->frames->timer().begin(commands, "frame");
     Passes passes(commands, impl_->frames->timer());
-    impl_->record(passes, frame);
-    impl_->record_milliseconds = recording.milliseconds();
+    if (Result<void> recorded = impl_->record_frame(commands, passes, frame, extent); !recorded) {
+        return std::unexpected(std::move(recorded).error());
+    }
     impl_->frames->timer().end(commands); // the copy below is not part of a frame
     passes.run({.name = "copy",
                 .extent = extent,

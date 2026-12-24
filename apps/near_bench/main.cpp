@@ -237,7 +237,7 @@ int run(const Options& options) {
         const double hud = drawing.milliseconds();
 
         frame.quality = extractor.quality(frame.views.size());
-        if (!report(renderer->capture(frame, options.size))) {
+        if (!report(renderer->draw_unseen(frame, options.size))) {
             return 1;
         }
         if (i < options.warmup) {
@@ -249,9 +249,6 @@ int run(const Options& options) {
         times.add("record", renderer->record_milliseconds());
         times.add("cpu", tick + extract + hud + renderer->record_milliseconds());
         for (const nr::render::GpuTime& time : renderer->gpu_times()) {
-            if (time.pass == std::string_view("copy")) {
-                continue; // brings the picture to the CPU, which the game does not do
-            }
             times.add(std::format("gpu {}", time.pass), time.milliseconds);
         }
     }
