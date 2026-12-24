@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "color_texture": "textures/bricks.png",
+  "metallic": 1,
+  "roughness": 1,
+  "surface_texture": "textures/bricks_surface.png",
+  "normal_texture": "textures/bricks_normal.png",
+  "tile_meters": 1.5
+}

@@ -174,7 +174,8 @@ nr::Result<nr::render::Material> Extractor::read_material(const std::string& pat
     nr::render::Material material{.base_color = linear(file->color),
                                   .emission = nr::Vec3(linear(file->emission)) * file->emission_strength,
                                   .metallic = file->metallic,
-                                  .roughness = file->roughness};
+                                  .roughness = file->roughness,
+                                  .tile_meters = file->tile_meters};
 
     struct Slot {
         const std::string& path;
@@ -344,6 +345,13 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
     for (const auto [entity, light, transform] : world.registry.view<nr::Light, nr::Transform>().each()) {
         current_.lamps.push_back({.entity = entity, .transform = transform, .light = light});
     }
+    current_.environment.reset();
+    for (const auto [entity, environment] : world.registry.view<nr::Environment>().each()) {
+        if (current_.environment) {
+            return nr::fail("a scene has one environment, and '{}' has another", world.name_of(entity));
+        }
+        current_.environment = environment;
+    }
     for (const auto [entity, player, transform] :
          world.registry.view<PlayerControlled, nr::Transform>().each()) {
         current_.players.push_back({.entity = entity, .transform = transform, .slot = player.slot});
@@ -386,6 +394,18 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
                                        .material = now.material.value_or(part.material),
                                        .shadow = !now.lamp});
         }
+    }
+    const nr::render::Frame defaults;
+    frame.sun = defaults.sun;
+    frame.sky = defaults.sky;
+    frame.exposure = defaults.exposure;
+    if (current_.environment) {
+        const nr::Environment& environment = *current_.environment;
+        frame.sun = {.direction = environment.sun_direction,
+                     .color = nr::Vec3(linear(environment.sun_color)) * environment.sun_strength,
+                     .ambient = nr::Vec3(linear(environment.ambient_color)) * environment.ambient_strength};
+        frame.sky = nr::Vec3(linear(environment.sky_color));
+        frame.exposure = environment.exposure;
     }
     frame.lights.clear();
     for (size_t i = 0; i < current_.lamps.size(); ++i) {

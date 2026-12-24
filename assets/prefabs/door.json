@@ -12,7 +12,8 @@
       "half_extents": [1.5, 1, 0.15]
     },
     "visual": {
-      "color": [0.55, 0.35, 0.2]
+      "color": [0.85, 0.7, 0.55],
+      "material": "materials/wood.json"
     }
   }
 }

@@ -54,6 +54,28 @@ Result<void> nr_validate(const Light& light) {
     return {};
 }
 
+Result<void> nr_validate(const Environment& environment) {
+    for (const Vec3& color : {environment.sun_color, environment.ambient_color, environment.sky_color}) {
+        for (int i = 0; i < 3; ++i) {
+            if (!(color[i] >= 0.f && color[i] <= 1.f)) {
+                return fail("colors go from 0 to 1 in each channel; use the strengths for more");
+            }
+        }
+    }
+    if (!(glm::length(environment.sun_direction) > 1e-3f)) {
+        return fail("sun_direction has no length");
+    }
+    if (!(environment.sun_strength >= 0.f && environment.sun_strength <= 100.f) ||
+        !(environment.ambient_strength >= 0.f && environment.ambient_strength <= 100.f)) {
+        return fail("sun_strength and ambient_strength go from 0 to 100, got {} and {}",
+                    environment.sun_strength, environment.ambient_strength);
+    }
+    if (!(environment.exposure > 0.f && environment.exposure <= 100.f)) {
+        return fail("exposure is above 0 and up to 100, got {}", environment.exposure);
+    }
+    return {};
+}
+
 Result<void> nr_validate(const Viewpoint& viewpoint) {
     if (!(viewpoint.fov_y_deg >= 1.f && viewpoint.fov_y_deg <= 170.f)) {
         return fail("fov_y_deg must be between 1 and 170, got {}", viewpoint.fov_y_deg);

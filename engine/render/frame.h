@@ -42,6 +42,8 @@ struct Material {
     TextureId surface_texture; // red: occlusion; green: roughness; blue: metallic
     TextureId normal_texture;
     TextureId emission_texture;
+    // Meters for each repetition of the textures on a box; 0 for where the mesh puts them.
+    float tile_meters = 0.f;
 };
 
 // What a loaded model is drawn with: one instance for each part, at the same place.
@@ -119,6 +121,7 @@ struct Frame {
     std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;
+    Vec3 sky{0.0566f, 0.0666f, 0.0866f}; // linear; what is behind everything
     // Multiplies the light before it is fit into what a screen shows.
     float exposure = 1.f;
     assets::Quality quality; // by the number of views: assets::QualityProfile

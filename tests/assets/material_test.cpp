@@ -43,6 +43,7 @@ TEST_CASE("material: mistakes say where they are and what is accepted") {
     says(R"({"version": 1,
              "roughness": 1.5})",
          "roughness goes from 0 to 1");
+    says(R"({"version": 1, "tile_meters": -1})", "tile_meters goes from 0 to 1000");
     says(R"({"version": 2})", "version 1");
     says(R"({"version": 1, "color": [1, 2, 0]})", "0 to 1");
     says(R"({"version": 1, "color_texture": "textures/none.png"})", "not found");

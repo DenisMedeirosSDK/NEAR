@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "color_texture": "textures/tiles.png",
+  "metallic": 1,
+  "roughness": 1,
+  "surface_texture": "textures/tiles_surface.png",
+  "normal_texture": "textures/tiles_normal.png",
+  "tile_meters": 2
+}

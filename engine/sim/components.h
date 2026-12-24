@@ -88,6 +88,20 @@ struct Light {
 NR_REFLECT(Light, shape, color, intensity, range, direction, angle_deg, inner_angle_deg, shadow)
 Result<void> nr_validate(const Light& light);
 
+// The light that is everywhere. One per scene; without it, a plain day.
+struct Environment {
+    Vec3 sun_direction{-0.4f, -1.f, -0.6f}; // of the light, from the sun
+    Vec3 sun_color{1.f, 0.98f, 0.95f};      // sRGB, 0..1, like the other colors
+    float sun_strength = 2.6f;              // 0 for no sun
+    Vec3 ambient_color{0.88f, 0.93f, 1.f};  // comes from the whole sky, more from above
+    float ambient_strength = 0.33f;
+    Vec3 sky_color{0.26f, 0.29f, 0.33f}; // behind everything
+    float exposure = 1.f;                // multiplies all the light, like the exposure of a photograph
+};
+NR_REFLECT(Environment, sun_direction, sun_color, sun_strength, ambient_color, ambient_strength, sky_color,
+           exposure)
+Result<void> nr_validate(const Environment& environment);
+
 // A camera of the scene: at the entity's position, looking at `target`. `near shot --camera <entity>` uses
 // one by name, and the first one by name is the scene's default.
 struct Viewpoint {

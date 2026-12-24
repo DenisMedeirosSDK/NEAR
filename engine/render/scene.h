@@ -149,6 +149,7 @@ private:
     uint32_t sun_atlas_ = 0;
     ShadowCache shadows_;
     uint32_t atlas_ = 0;
+    VkClearColorValue sky_{};
     uint64_t geometry_ = 0; // changes with the meshes and the shader
     VkBuffer frame_buffer_ = VK_NULL_HANDLE;
     VkDeviceAddress instances_ = 0;

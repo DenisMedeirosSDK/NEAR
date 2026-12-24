@@ -259,6 +259,43 @@ TEST_CASE("extract: lights follow the entity, and a spot turns with it") {
     CHECK(f.frame.lights[0].cos_inner < -1.f); // everywhere
 }
 
+TEST_CASE("extract: the environment of the scene, or a plain day without one") {
+    Fixture f;
+    const render::Frame plain;
+    REQUIRE(f.extractor.capture(f.world));
+    f.extractor.extract(1.f, f.frame);
+    CHECK(f.frame.sun.color == plain.sun.color);
+
+    const Entity evening = f.world.create("evening");
+    f.world.registry.emplace<Environment>(evening, Environment{.sun_direction = {0.f, -1.f, 0.f},
+                                                               .sun_color = {1.f, 0.f, 0.f},
+                                                               .sun_strength = 3.f,
+                                                               .ambient_color = {0.f, 0.f, 1.f},
+                                                               .ambient_strength = 0.5f,
+                                                               .sky_color = {0.f, 1.f, 0.f},
+                                                               .exposure = 2.f});
+    REQUIRE(f.extractor.capture(f.world));
+    f.extractor.extract(1.f, f.frame);
+    CHECK(f.frame.sun.direction == Vec3(0.f, -1.f, 0.f));
+    CHECK(f.frame.sun.color == Vec3(3.f, 0.f, 0.f));
+    CHECK(f.frame.sun.ambient == Vec3(0.f, 0.f, 0.5f));
+    CHECK(f.frame.sky == Vec3(0.f, 1.f, 0.f));
+    CHECK(f.frame.exposure == 2.f);
+
+    f.world.registry.remove<Environment>(evening);
+    REQUIRE(f.extractor.capture(f.world));
+    f.extractor.extract(1.f, f.frame);
+    CHECK(f.frame.sun.color == plain.sun.color);
+    CHECK(f.frame.sky == plain.sky);
+    CHECK(f.frame.exposure == plain.exposure);
+
+    f.world.registry.emplace<Environment>(evening);
+    f.world.registry.emplace<Environment>(f.world.create("morning"));
+    const Result<void> two = f.extractor.capture(f.world);
+    REQUIRE_FALSE(two);
+    CHECK(two.error().to_string().contains("a scene has one environment"));
+}
+
 TEST_CASE("extract: lights, visuals and viewpoints are validated") {
     Assets assets(std::filesystem::path(NEAR_SOURCE_DIR) / "assets");
     const auto error = [&](std::string_view visual, std::string_view component = "visual") {
@@ -273,6 +310,11 @@ TEST_CASE("extract: lights, visuals and viewpoints are validated") {
     CHECK(error("{}", "light").find("a light needs range") != std::string::npos);
     CHECK(error(R"({"range": 5, "angle_deg": 20})", "light").find("inner_angle_deg up to angle_deg") !=
           std::string::npos);
+    CHECK(error("{}", "environment") == "no error");
+    CHECK(error(R"({"sky_color": [0, 0, 3]})", "environment").contains("colors go from 0 to 1"));
+    CHECK(error(R"({"sun_direction": [0, 0, 0]})", "environment").contains("has no length"));
+    CHECK(error(R"({"sun_strength": -1})", "environment").contains("go from 0 to 100"));
+    CHECK(error(R"({"exposure": 0})", "environment").contains("exposure is above 0"));
     CHECK(error(R"({"color": [2, 0, 0]})").find("color goes from 0 to 1") != std::string::npos);
     CHECK(error(R"({"model": "models/crate.glb"})") == "no error");
     CHECK(error(R"({"model": "models/none.glb"})")

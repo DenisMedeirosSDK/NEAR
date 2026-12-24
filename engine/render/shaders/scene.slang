@@ -17,7 +17,8 @@ struct SceneMaterial
     uint surface_texture;
     uint normal_texture;
     uint emission_texture;
-    uint3 unused;
+    float tiles_per_meter; // 0 to lay the textures as the mesh says
+    uint2 unused;
 };
 
 struct SceneView
@@ -67,7 +68,9 @@ Varyings vertex_main(uint vertex_index : SV_VulkanVertexID, uint instance_index 
     result.world = world_position(vertex, instance);
     result.position = mul(constants.view.world_to_clip, float4(result.world, 1.0));
     result.normal = world_normal(vertex, instance);
-    result.uv = texture_position(vertex, instance);
+    float tiles_per_meter = constants.materials[instance.material].tiles_per_meter;
+    result.uv = tiles_per_meter > 0.0 ? meters_on_face(vertex, instance) * tiles_per_meter
+                                      : texture_position(vertex, instance);
     result.tint = instance.tint;
     result.material = instance.material;
     return result;

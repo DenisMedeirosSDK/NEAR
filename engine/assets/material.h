@@ -29,9 +29,12 @@ struct MaterialFile {
     Vec3 emission{0.f};            // sRGB, 0..1
     float emission_strength = 1.f; // above 1 is brighter than a white wall in the sun
     std::string emission_texture;
+    // For boxes: the textures repeat every so many meters on each face, whatever its size. 0 lays them as the
+    // model says, once on each face of a box.
+    float tile_meters = 0.f;
 };
 NR_REFLECT(MaterialFile, version, color, color_texture, metallic, roughness, surface_texture, normal_texture,
-           emission, emission_strength, emission_texture)
+           emission, emission_strength, emission_texture, tile_meters)
 Result<void> nr_validate(const MaterialFile& material);
 
 // `assets` is the folder where the textures must exist. Errors say the line and what is accepted.

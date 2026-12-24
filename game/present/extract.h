@@ -67,7 +67,8 @@ public:
     void restart();
 
     // The last two captures mixed: alpha 0 is the one before, 1 the last. What did not exist before appears
-    // where it is. Replaces frame.instances and frame.lights.
+    // where it is. Replaces frame.instances, lights, sun, sky
+    // and exposure.
     void extract(float alpha, nr::render::Frame& frame) const;
 
     // A Viewpoint by entity name, or the scene's default when empty. When the scene has none, a camera that
@@ -107,6 +108,7 @@ private:
     struct State {
         std::vector<Drawn> drawn;
         std::vector<Lamp> lamps;
+        std::optional<nr::Environment> environment;
         std::vector<Player> players;
     };
 

@@ -59,6 +59,9 @@ Result<void> nr_validate(const MaterialFile& material) {
     if (!(material.roughness >= 0.f && material.roughness <= 1.f)) {
         return fail("roughness goes from 0 to 1, got {}", material.roughness);
     }
+    if (!(material.tile_meters >= 0.f && material.tile_meters <= 1000.f)) {
+        return fail("tile_meters goes from 0 to 1000, got {}", material.tile_meters);
+    }
     if (!(material.emission_strength >= 0.f && material.emission_strength <= 1000.f)) {
         return fail("emission_strength goes from 0 to 1000, got {}", material.emission_strength);
     }

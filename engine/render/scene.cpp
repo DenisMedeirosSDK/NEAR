@@ -35,7 +35,8 @@ struct GpuMaterial {
     uint32_t surface_texture;
     uint32_t normal_texture;
     uint32_t emission_texture;
-    std::array<uint32_t, 3> unused;
+    float tiles_per_meter;
+    std::array<uint32_t, 2> unused;
 };
 
 static_assert(sizeof(GpuMaterial) == 64);
@@ -122,7 +123,6 @@ VkRect2D place_of(const ShadowTile& tile) {
 }
 
 // Before tone mapping, which darkens it.
-constexpr VkClearColorValue kSky{.float32 = {0.0566f, 0.0666f, 0.0866f, 1.f}};
 
 VkFormat format_of(assets::TextureFormat format) {
     switch (format) {
@@ -367,6 +367,7 @@ Result<void> Scene::write_material(uint32_t index, const Material& material) {
                           .surface_texture = material.surface_texture.index,
                           .normal_texture = material.normal_texture.index,
                           .emission_texture = material.emission_texture.index,
+                          .tiles_per_meter = material.tile_meters > 0.f ? 1.f / material.tile_meters : 0.f,
                           .unused = {}};
     if (Result<void> sent = device_.upload(materials_, VkDeviceSize{index} * sizeof(GpuMaterial),
                                            std::as_bytes(std::span(&gpu, 1)));
@@ -469,6 +470,7 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     const VkDeviceSize visible_bytes = aligned(instance_count * sizeof(uint32_t));
     const VkDeviceSize command_bytes = aligned(lods_.size() * sizeof(VkDrawIndexedIndirectCommand));
     const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) + visible_bytes + command_bytes;
+    sky_ = {.float32 = {frame.sky.x, frame.sky.y, frame.sky.z, 1.f}};
     // Without sunlight there is nothing to hide.
     const uint32_t cascade_count = frame.sun.color == Vec3(0.f) ? 0 : frame.quality.sun_cascades;
     const VkDeviceSize all_views = view_bytes * (frame.views.size() * (size_t{1} + cascade_count) + redrawn);
@@ -718,7 +720,7 @@ std::vector<ViewStats> Scene::stats() const {
 }
 
 VkClearColorValue Scene::background() const {
-    return views_.size() > 1 ? VkClearColorValue{.float32 = {0.f, 0.f, 0.f, 1.f}} : kSky;
+    return views_.size() > 1 ? VkClearColorValue{.float32 = {0.f, 0.f, 0.f, 1.f}} : sky_;
 }
 
 void Scene::draw_shadows(VkCommandBuffer commands) const {
@@ -741,7 +743,7 @@ void Scene::draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) 
 
 void Scene::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
     if (views_.size() > 1) {
-        const VkClearAttachment sky{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .clearValue = {.color = kSky}};
+        const VkClearAttachment sky{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .clearValue = {.color = sky_}};
         for (const ViewDraw& view : views_) {
             const VkClearRect area{.rect = view.rect, .layerCount = 1};
             vkCmdClearAttachments(commands, 1, &sky, 1, &area);

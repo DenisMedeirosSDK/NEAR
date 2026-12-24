@@ -265,3 +265,25 @@ TEST_CASE("image: shadows of a lamp and of a spot") {
     check_reference("shadows", must(renderer->capture(frame, {.width = 480, .height = 270})),
                     renderer->gpu());
 }
+
+TEST_CASE("image: textures laid in meters on boxes of any size") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    // The red square is at the top left of every meter, counted from a corner of the box, and stays square.
+    const TextureId squares = must(renderer->add_texture("squares", checkerboard()));
+    const MaterialId meter =
+        must(renderer->add_material({.roughness = 1.f, .color_texture = squares, .tile_meters = 1.f}));
+    const MeshId box = must(renderer->add_mesh("box", pack(make_box(Vec3(0.5f)))));
+    Frame frame{.sun = {.direction = {-0.3f, -1.f, -0.7f}}, .sky = {0.f, 0.02f, 0.05f}};
+    const auto add = [&](Vec3 at, Vec3 size) {
+        frame.instances.push_back(place(box, meter, at));
+        frame.instances.back().transform = glm::scale(frame.instances.back().transform, size);
+    };
+    add({0.f, -0.1f, 0.f}, {6.f, 0.2f, 4.f});
+    add({-1.5f, 1.f, -0.5f}, {1.f, 2.f, 1.f});
+    add({1.f, 0.5f, -0.5f}, {3.f, 1.f, 0.5f});
+    frame.views = {{.camera = look_from({2.f, 3.f, 5.f}, {0.f, 0.5f, 0.f})}};
+    check_reference("meters", must(renderer->capture(frame, {.width = 480, .height = 270})), renderer->gpu());
+}
