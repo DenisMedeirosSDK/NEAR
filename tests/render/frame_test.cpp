@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <ostream>
 
 using namespace nr;
@@ -91,4 +92,32 @@ TEST_CASE("frame: the split screen covers the picture without overlap") {
         }
         CHECK(area == doctest::Approx(players == 3 ? 0.75f : 1.f));
     }
+}
+
+TEST_CASE("mesh: packed vertices are where they were") {
+    const MeshData capsule = make_capsule(0.3f, 0.5f);
+    const Mesh mesh = pack(capsule);
+    REQUIRE(mesh.vertices.size() == capsule.vertices.size());
+    for (uint32_t i = 0; i < mesh.vertices.size(); ++i) {
+        const Vertex actual = unpack(mesh, i);
+        const Vertex& expected = capsule.vertices[i];
+        CHECK(glm::distance(actual.position, expected.position) < 1.6f / 65535.f);
+        CHECK(glm::distance(actual.normal, expected.normal) < 0.0001f);
+        CHECK(actual.u == doctest::Approx(expected.u).epsilon(0.0001));
+        CHECK(actual.v == doctest::Approx(expected.v).epsilon(0.0001));
+    }
+}
+
+TEST_CASE("mesh: the detail is the simplest that moves less than a pixel") {
+    constexpr std::array<Lod, 3> kLods{Lod{.error = 0.f}, Lod{.error = 0.01f}, Lod{.error = 0.1f}};
+    CHECK(choose_lod(kLods, 1000.f) == 0);
+    CHECK(choose_lod(kLods, 99.f) == 1);
+    CHECK(choose_lod(kLods, 9.f) == 2);
+
+    // Half the height is half the pixels, as in a divided screen.
+    const Camera camera{.position = {0.f, 0.f, 10.f}, .fov_y = deg_to_rad(90.f)};
+    const Sphere sphere{.center = {0.f, 0.f, 0.f}, .radius = 2.f};
+    CHECK(pixels_per_meter(camera, 1080.f, sphere) == doctest::Approx(540.f / 8.f));
+    CHECK(pixels_per_meter(camera, 540.f, sphere) == doctest::Approx(270.f / 8.f));
+    CHECK(pixels_per_meter({.position = {0.f, 0.f, 1.f}}, 1080.f, sphere) > 1000.f); // inside
 }

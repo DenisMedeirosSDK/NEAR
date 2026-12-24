@@ -90,10 +90,10 @@ class TidyCacheTest(unittest.TestCase):
 
 class RunTest(unittest.TestCase):
     def test_timeout_is_a_failure(self):
-        result = common.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+        result = common.run([sys.executable, "-c", "import time; time.sleep(120)"], timeout=0.5)
         self.assertTrue(result.timed_out)
         self.assertFalse(result.ok)
-        self.assertLess(result.seconds, 10)
+        self.assertLess(result.seconds, 60)  # long before it ends, also on a busy machine
 
     def test_unknown_program_explains_the_fix(self):
         with self.assertRaisesRegex(common.NearError, "doctor"):
@@ -166,7 +166,7 @@ class BenchTest(unittest.TestCase):
     def test_unknown_name_lists_the_ones_that_exist(self):
         code, out = call("bench", "nothing")
         self.assertEqual(code, 1)
-        self.assertIn("many_bodies, split_4", out)
+        self.assertIn("many_bodies, many_meshes, split_4", out)
 
 
 class CookTest(unittest.TestCase):

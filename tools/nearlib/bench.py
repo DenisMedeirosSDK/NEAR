@@ -30,6 +30,8 @@ class Bench:
 BENCHES = {
     # 392 boxes and balls, and four players who walk into them.
     "many_bodies": Bench("many_bodies", ("--bots", "4", "--warmup", "60")),
+    # 400 models of 16 thousand triangles, from near to far.
+    "many_meshes": Bench("many_meshes", ("--warmup", "10")),
     # A match of four on a divided screen, from the end of the countdown.
     "split_4": Bench("arena", ("--bots", "4", "--players", "4", "--warmup", "240")),
 }
@@ -121,13 +123,16 @@ def bench(args) -> Result:
     measured = {}
     for name in names:
         now = {"preset": args.preset, "hash": runs[name][0]["hash"],
-               "memory_mib": runs[name][0]["memory_mib"], "ms": best(runs[name])}
+               "memory_mib": runs[name][0]["memory_mib"],
+               "triangles": runs[name][0]["triangles"], "ms": best(runs[name])}
         measured[name] = now
         before = kept.get(name)
         details.append(f"{name}:")
         details += table(now["ms"], before["ms"] if before else None)
         was = f", {before['memory_mib']} before" if before and "memory_mib" in before else ""
         details.append(f"  video memory: {now['memory_mib']} MiB of {MEMORY_MIB}{was}")
+        was = f", {before['triangles']} before" if before and "triangles" in before else ""
+        details.append(f"  triangles: {now['triangles']} in the last frame{was}")
         if before is None:
             new.append(name)
             continue

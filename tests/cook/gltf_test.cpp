@@ -76,7 +76,7 @@ TEST_CASE("gltf: the axes model has the right orientation and scale") {
     const auto part = [&](std::string_view name) -> const MeshData& {
         return std::ranges::find_if(
                    model->parts,
-                   [&](const ModelPart& p) { return model->materials[p.material].name == name; })
+                   [&](const cook::ImportedPart& p) { return model->materials[p.material].name == name; })
             ->mesh;
     };
     CHECK(bounds_of(part("x")).high.x == doctest::Approx(1.f));
@@ -84,7 +84,7 @@ TEST_CASE("gltf: the axes model has the right orientation and scale") {
     CHECK(bounds_of(part("z")).high.z == doctest::Approx(3.f));
     CHECK(bounds_of(part("front")).low.z == doctest::Approx(-0.5f));
     CHECK(model->materials[model->parts[0].material].base_color.x == doctest::Approx(0.8f));
-    CHECK(std::ranges::all_of(model->parts, [](const ModelPart& p) { return faces_out(p.mesh); }));
+    CHECK(std::ranges::all_of(model->parts, [](const cook::ImportedPart& p) { return faces_out(p.mesh); }));
 }
 
 TEST_CASE("gltf: the crate brings its picture, upright on the sides") {

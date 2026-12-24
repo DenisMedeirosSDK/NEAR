@@ -44,7 +44,7 @@ public:
     std::string_view gpu() const;
 
     // While loading. The ids are valid as long as the renderer lives.
-    Result<MeshId> add_mesh(std::string_view name, const assets::MeshData& mesh);
+    Result<MeshId> add_mesh(std::string_view name, const assets::Mesh& mesh);
     // sRGB color; the smaller mips are made here.
     Result<TextureId> add_texture(std::string_view name, const assets::Picture& picture);
     // Compressed by engine/cook, with its mips.
@@ -64,6 +64,9 @@ public:
     // What each pass took on the GPU in the last frame it finished, "frame" being the whole. Empty before
     // that.
     std::vector<GpuTime> gpu_times() const;
+
+    // What each view of the last frame drew.
+    std::vector<ViewStats> view_stats() const;
 
     // Video memory taken by the engine: textures, meshes, targets and buffers.
     uint64_t gpu_memory_bytes() const;

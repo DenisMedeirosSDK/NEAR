@@ -17,6 +17,7 @@
         "rtti"
       ]
     },
+    "meshoptimizer",
     {
       "name": "sdl3",
       "default-features": false,

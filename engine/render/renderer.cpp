@@ -205,7 +205,7 @@ std::string_view Renderer::gpu() const {
     return impl_->device->gpu().name;
 }
 
-Result<MeshId> Renderer::add_mesh(std::string_view name, const assets::MeshData& mesh) {
+Result<MeshId> Renderer::add_mesh(std::string_view name, const assets::Mesh& mesh) {
     return impl_->scene->add_mesh(name, mesh);
 }
 
@@ -274,6 +274,10 @@ std::vector<GpuTime> Renderer::gpu_times() const {
         times.push_back({.pass = time.name, .milliseconds = time.milliseconds});
     }
     return times;
+}
+
+std::vector<ViewStats> Renderer::view_stats() const {
+    return impl_->scene->stats();
 }
 
 uint64_t Renderer::gpu_memory_bytes() const {

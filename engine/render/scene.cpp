@@ -13,10 +13,11 @@ namespace nr::render {
 
 namespace {
 
-// Mirrors of the structures in shaders/scene.slang.
+// Mirrors of the structures in shaders/mesh.slang and shaders/scene.slang.
 struct GpuInstance {
-    Mat4 to_world;
+    std::array<Vec4, 3> to_world; // rows
     Vec4 tint;
+    Vec4 uv_range;
     uint32_t material;
     std::array<uint32_t, 3> unused;
 };
@@ -50,10 +51,11 @@ struct Constants {
 
 static_assert(sizeof(Constants) <= rhi::kPushConstantBytes);
 
-// Fixed until the asset pipeline (phase 4) knows what a level needs. Running out is a visible error.
+// Running out of any of these is a visible error.
 constexpr uint32_t kMaxVertices = 1'000'000;
 constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
+constexpr uint32_t kNotVisible = UINT32_MAX;
 constexpr VkClearColorValue kSky{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
 
 VkFormat format_of(assets::TextureFormat format) {
@@ -89,7 +91,7 @@ Result<std::unique_ptr<Scene>> Scene::create(rhi::Device& device, VkFormat color
          {Wanted{
               scene->vertices_,
               {.name = "vertices",
-               .size = VkDeviceSize{kMaxVertices} * sizeof(assets::Vertex),
+               .size = VkDeviceSize{kMaxVertices} * sizeof(assets::PackedVertex),
                .usage = kByAddress | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT}},
           Wanted{scene->indices_,
                  {.name = "indices",
@@ -126,13 +128,20 @@ Scene::~Scene() {
     }
 }
 
-Result<MeshId> Scene::add_mesh(std::string_view name, const assets::MeshData& mesh) {
-    if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size() % 3 != 0) {
+Result<MeshId> Scene::add_mesh(std::string_view name, const assets::Mesh& mesh) {
+    if (mesh.vertices.empty() || mesh.indices.empty() || mesh.lods.empty() || mesh.indices.size() % 3 != 0) {
         return fail("the mesh '{}' has {} vertices and {} indices; it needs whole triangles", name,
                     mesh.vertices.size(), mesh.indices.size());
     }
     if (const uint32_t last = *std::ranges::max_element(mesh.indices); last >= mesh.vertices.size()) {
         return fail("the mesh '{}' uses vertex {} of {}", name, last, mesh.vertices.size());
+    }
+    for (const assets::Lod& lod : mesh.lods) {
+        if (lod.first_index > mesh.indices.size() ||
+            lod.index_count > mesh.indices.size() - lod.first_index) {
+            return fail("a detail of the mesh '{}' ends at index {} of {}", name,
+                        uint64_t{lod.first_index} + lod.index_count, mesh.indices.size());
+        }
     }
     if (mesh.vertices.size() > kMaxVertices - vertex_count_ ||
         mesh.indices.size() > kMaxIndices - index_count_) {
@@ -142,8 +151,9 @@ Result<MeshId> Scene::add_mesh(std::string_view name, const assets::MeshData& me
             name, mesh.vertices.size(), mesh.indices.size(), vertex_count_, kMaxVertices, index_count_,
             kMaxIndices);
     }
-    if (Result<void> sent = device_.upload(vertices_, VkDeviceSize{vertex_count_} * sizeof(assets::Vertex),
-                                           std::as_bytes(std::span(mesh.vertices)));
+    if (Result<void> sent =
+            device_.upload(vertices_, VkDeviceSize{vertex_count_} * sizeof(assets::PackedVertex),
+                           std::as_bytes(std::span(mesh.vertices)));
         !sent) {
         return std::unexpected(std::move(sent).error());
     }
@@ -152,10 +162,17 @@ Result<MeshId> Scene::add_mesh(std::string_view name, const assets::MeshData& me
         !sent) {
         return std::unexpected(std::move(sent).error());
     }
-    meshes_.push_back({.first_index = index_count_,
-                       .index_count = static_cast<uint32_t>(mesh.indices.size()),
-                       .first_vertex = static_cast<int32_t>(vertex_count_),
-                       .bounds = assets::bounding_sphere(mesh)});
+    meshes_.push_back(
+        {.first_lod = static_cast<uint32_t>(lods_.size()),
+         .lod_count = static_cast<uint32_t>(mesh.lods.size()),
+         .first_vertex = static_cast<int32_t>(vertex_count_),
+         .bounds = mesh.bounds,
+         .from_cube = glm::scale(glm::translate(Mat4(1.f), mesh.cube.origin), Vec3(mesh.cube.size)),
+         .uv_range = Vec4(mesh.uv_low, mesh.uv_high - mesh.uv_low)});
+    for (assets::Lod lod : mesh.lods) {
+        lod.first_index += index_count_;
+        lods_.push_back(lod);
+    }
     vertex_count_ += static_cast<uint32_t>(mesh.vertices.size());
     index_count_ += static_cast<uint32_t>(mesh.indices.size());
     return MeshId{static_cast<uint32_t>(meshes_.size() - 1)};
@@ -220,7 +237,7 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     const size_t instance_count = frame.instances.size();
     const VkDeviceSize instance_bytes = aligned(instance_count * sizeof(GpuInstance));
     const VkDeviceSize visible_bytes = aligned(instance_count * sizeof(uint32_t));
-    const VkDeviceSize command_bytes = aligned(meshes_.size() * sizeof(VkDrawIndexedIndirectCommand));
+    const VkDeviceSize command_bytes = aligned(lods_.size() * sizeof(VkDrawIndexedIndirectCommand));
     const VkDeviceSize view_bytes = aligned(sizeof(GpuView)) + visible_bytes + command_bytes;
     const Result<rhi::Buffer> buffer =
         memory_.reserve(slot, instance_bytes + view_bytes * frame.views.size());
@@ -240,11 +257,14 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
                   instance.mesh.index, meshes_.size());
         NR_ASSERT(instance.material.index < material_count_, "instance {} uses material {} of {}", i,
                   instance.material.index, material_count_);
-        instances[i] = {.to_world = instance.transform,
+        const Mesh& mesh = meshes_[instance.mesh.index];
+        const Mat4 rows = glm::transpose(instance.transform * mesh.from_cube);
+        instances[i] = {.to_world = {rows[0], rows[1], rows[2]},
                         .tint = instance.tint,
+                        .uv_range = mesh.uv_range,
                         .material = instance.material.index,
                         .unused = {}};
-        bounds_.push_back(transformed(meshes_[instance.mesh.index].bounds, instance.transform));
+        bounds_.push_back(transformed(mesh.bounds, instance.transform));
     }
 
     views_.clear();
@@ -267,33 +287,62 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
         auto* commands = reinterpret_cast<VkDrawIndexedIndirectCommand*>(memory + draw.commands);
         offset += view_bytes;
 
-        // Count what each mesh shows, then give each its part of the list: one command per mesh in use.
+        // Choose the detail of what this view shows and count each, then give each its part of the list: one
+        // command per detail in use.
         const Frustum frustum(gpu.world_to_clip);
-        visible_per_mesh_.assign(meshes_.size(), 0);
+        lod_of_instance_.assign(instance_count, kNotVisible);
+        visible_per_lod_.assign(lods_.size(), 0);
         for (size_t i = 0; i < instance_count; ++i) {
-            visible_per_mesh_[frame.instances[i].mesh.index] += frustum.touches(bounds_[i]) ? 1 : 0;
+            if (!frustum.touches(bounds_[i])) {
+                continue;
+            }
+            const Mesh& mesh = meshes_[frame.instances[i].mesh.index];
+            uint32_t lod = mesh.first_lod;
+            if (mesh.lod_count > 1) {
+                const float scale = bounds_[i].radius / mesh.bounds.radius;
+                const float pixels =
+                    pixels_per_meter(view.camera, static_cast<float>(rect.extent.height), bounds_[i]) * scale;
+                lod += static_cast<uint32_t>(
+                    choose_lod(std::span(lods_).subspan(mesh.first_lod, mesh.lod_count), pixels));
+            }
+            lod_of_instance_[i] = lod;
+            ++visible_per_lod_[lod];
         }
         uint32_t first = 0;
-        for (size_t m = 0; m < meshes_.size(); ++m) {
-            const uint32_t count = visible_per_mesh_[m];
-            visible_per_mesh_[m] = first; // from here on, where the mesh's next instance goes
-            if (count > 0) {
-                commands[draw.command_count++] = {.indexCount = meshes_[m].index_count,
-                                                  .instanceCount = count,
-                                                  .firstIndex = meshes_[m].first_index,
-                                                  .vertexOffset = meshes_[m].first_vertex,
-                                                  .firstInstance = first};
+        for (const Mesh& mesh : meshes_) {
+            for (uint32_t lod = mesh.first_lod; lod < mesh.first_lod + mesh.lod_count; ++lod) {
+                const uint32_t count = visible_per_lod_[lod];
+                visible_per_lod_[lod] = first; // from here on, where its next instance goes
+                if (count > 0) {
+                    commands[draw.command_count++] = {.indexCount = lods_[lod].index_count,
+                                                      .instanceCount = count,
+                                                      .firstIndex = lods_[lod].first_index,
+                                                      .vertexOffset = mesh.first_vertex,
+                                                      .firstInstance = first};
+                    draw.stats.triangles += uint64_t{lods_[lod].index_count / 3} * count;
+                }
+                first += count;
             }
-            first += count;
         }
+        draw.stats.instances = first;
+        draw.stats.draws = draw.command_count;
         for (size_t i = 0; i < instance_count; ++i) {
-            if (frustum.touches(bounds_[i])) {
-                visible[visible_per_mesh_[frame.instances[i].mesh.index]++] = static_cast<uint32_t>(i);
+            if (lod_of_instance_[i] != kNotVisible) {
+                visible[visible_per_lod_[lod_of_instance_[i]]++] = static_cast<uint32_t>(i);
             }
         }
         views_.push_back(draw);
     }
     return {};
+}
+
+std::vector<ViewStats> Scene::stats() const {
+    std::vector<ViewStats> stats;
+    stats.reserve(views_.size());
+    for (const ViewDraw& view : views_) {
+        stats.push_back(view.stats);
+    }
+    return stats;
 }
 
 VkClearColorValue Scene::background() const {

@@ -94,6 +94,11 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
         body.pod(part.material);
         write_array(body, part.mesh.vertices);
         write_array(body, part.mesh.indices);
+        write_array(body, part.mesh.lods);
+        body.raw(&part.mesh.cube, sizeof(part.mesh.cube));
+        body.raw(&part.mesh.uv_low, sizeof(part.mesh.uv_low));
+        body.raw(&part.mesh.uv_high, sizeof(part.mesh.uv_high));
+        body.raw(&part.mesh.bounds, sizeof(part.mesh.bounds));
     }
     body.pod(static_cast<uint32_t>(model.materials.size()));
     for (const ModelMaterial& material : model.materials) {
@@ -136,8 +141,13 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
     model.parts.resize(read_count(in));
     for (ModelPart& part : model.parts) {
         part.material = in.pod<uint32_t>();
-        part.mesh.vertices = read_array<Vertex>(in);
+        part.mesh.vertices = read_array<PackedVertex>(in);
         part.mesh.indices = read_array<uint32_t>(in);
+        part.mesh.lods = read_array<Lod>(in);
+        in.raw(&part.mesh.cube, sizeof(part.mesh.cube));
+        in.raw(&part.mesh.uv_low, sizeof(part.mesh.uv_low));
+        in.raw(&part.mesh.uv_high, sizeof(part.mesh.uv_high));
+        in.raw(&part.mesh.bounds, sizeof(part.mesh.bounds));
     }
     model.materials.resize(read_count(in));
     for (ModelMaterial& material : model.materials) {

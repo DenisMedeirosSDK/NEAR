@@ -18,7 +18,7 @@ namespace nr::assets {
 
 // Change it with the layout of anything written below, or of what it contains. It is part of
 // CookedSource::key, so everything is cooked again.
-inline constexpr uint32_t kCookedFormat = 2;
+inline constexpr uint32_t kCookedFormat = 3;
 
 // What a cooked file was made from.
 struct CookedSource {

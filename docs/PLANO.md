@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 4. **Próxima etapa:** 4.4.
+**Fase atual:** 4. **Próxima etapa:** 4.5.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 4 estão detalhadas. As fases 5 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -161,7 +161,7 @@ Resultado: a arena tem materiais, luzes e sombras, tudo editável em texto, dent
 | [x] | **4.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 4` |
 | [x] | **4.2** Cozinha: módulo `cook`, `near cook` e formato cozido dos modelos. `run`, `shot`, `bench` e os testes cozinham antes o que mudou, e o runtime lê só o cozido | Sem mudanças, nada é cozido; mudar um modelo refaz só ele; arquivo cozido danificado gera erro claro; as imagens de referência não mudam | `feat(cook): adiciona a cozinha de assets` |
 | [x] | **4.3** Texturas em BC7 (cor) e BC5 (normais), com mipmaps feitos na cozinha | Diferença para o PNG dentro do limite, em teste; memória de vídeo antes e depois | `feat(cook): comprime texturas` |
-| [ ] | **4.4** Malhas: ordem para o cache, vértice quantizado e LOD escolhido pelo tamanho na tela em pixels; cena `many_meshes` no `near bench` | Erro de posição dentro do limite; com 4 views, menos triângulos por view que com 1 | `feat(render): adiciona LOD e vértice quantizado` |
+| [x] | **4.4** Malhas: ordem para o cache, vértice quantizado e LOD escolhido pelo tamanho na tela em pixels; cena `many_meshes` no `near bench` | Erro de posição dentro do limite; com 4 views, menos triângulos por view que com 1 | `feat(render): adiciona LOD e vértice quantizado` |
 | [ ] | **4.5** Alvo HDR, exposição e tone mapping; passes declaram o que leem e escrevem, e as barreiras saem disso | Validação de sincronização limpa; luz mais forte que 1 não estoura em branco | `feat(render): adiciona HDR e passes declarados` |
 | [ ] | **4.6** Materiais em JSON (`assets/materials/`) com PBR: cor, metal, rugosidade, normal e emissão, também lidos do glTF | Imagem com uma grade de esferas; nenhum material devolve mais luz do que recebe; campo errado é acusado pelo `near check` | `feat(render): adiciona materiais PBR` |
 | [ ] | **4.7** Hot reload de shader, textura, material, malha e cena, com o jogo aberto | Alterar cada tipo muda a imagem sem reiniciar; arquivo inválido mostra o erro e mantém o anterior | `feat(assets): adiciona hot reload` |

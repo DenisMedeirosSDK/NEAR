@@ -2,6 +2,7 @@
 
 #include "assets/cooked.h"
 #include "cook/gltf.h"
+#include "cook/mesh.h"
 #include "cook/texture.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -18,7 +19,7 @@ namespace {
 
 // Change it when the same source has to give another result. tests/cook/cook_test.cpp notices when it was
 // forgotten.
-constexpr uint32_t kCookVersion = 2;
+constexpr uint32_t kCookVersion = 3;
 
 bool is_model(const std::filesystem::path& path) {
     return path.extension() == ".glb" || path.extension() == ".gltf";
@@ -56,7 +57,24 @@ bool is_current(const std::filesystem::path& source, const std::filesystem::path
     return key && *key == made_from->key;
 }
 
-Result<void> cook_model(const std::filesystem::path& source, const std::filesystem::path& target) {
+assets::Model cook_model(const ImportedModel& imported) {
+    assets::Model model{.parts = {}, .materials = imported.materials, .textures = {}};
+    assets::Cube cube = assets::cube_around(imported.parts.front().mesh);
+    for (const ImportedPart& part : imported.parts) {
+        cube = assets::cube_around(cube, assets::cube_around(part.mesh));
+    }
+    model.parts.reserve(imported.parts.size());
+    for (const ImportedPart& part : imported.parts) {
+        model.parts.push_back({.mesh = make_mesh(part.mesh, cube), .material = part.material});
+    }
+    model.textures.reserve(imported.pictures.size());
+    for (const assets::Picture& picture : imported.pictures) {
+        model.textures.push_back(make_texture(picture, assets::TextureFormat::Color));
+    }
+    return model;
+}
+
+Result<void> cook_file(const std::filesystem::path& source, const std::filesystem::path& target) {
     Result<std::vector<std::string>> files = gltf_files(source);
     if (!files) {
         return std::unexpected(std::move(files).error());
@@ -66,16 +84,13 @@ Result<void> cook_model(const std::filesystem::path& source, const std::filesyst
     if (!key) {
         return forward_error(std::move(key), "used by {}", path_to_utf8(source));
     }
-    Result<ImportedModel> model = read_gltf(source);
-    if (!model) {
-        return std::unexpected(model.error());
+    const Result<ImportedModel> imported = read_gltf(source);
+    if (!imported) {
+        return std::unexpected(imported.error());
     }
-    model->textures.reserve(model->pictures.size());
-    for (const assets::Picture& picture : model->pictures) {
-        model->textures.push_back(make_texture(picture, assets::TextureFormat::Color));
-    }
+    const assets::Model model = cook_model(*imported);
     Result<void> written =
-        write_atomic(target, assets::write_cooked(*model, {.key = *key, .files = std::move(*files)}));
+        write_atomic(target, assets::write_cooked(model, {.key = *key, .files = std::move(*files)}));
     // On Windows a file cannot be replaced while another process reads it, such as a second cook that has
     // just written the same.
     if (!written && is_current(source, target)) {
@@ -110,7 +125,7 @@ Result<Report> cook(const std::filesystem::path& assets, const std::filesystem::
         const std::filesystem::path& target = targets.emplace_back(assets::cooked_path(output, name));
         if (!force && is_current(source, target)) {
             ++report.current;
-        } else if (Result<void> cooked = cook_model(source, target); cooked) {
+        } else if (Result<void> cooked = cook_file(source, target); cooked) {
             report.cooked.push_back(name);
         } else {
             report.errors.push_back(std::move(cooked).error());

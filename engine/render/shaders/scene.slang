@@ -1,19 +1,7 @@
 // Opaque meshes with one directional light. Everything is read by address or by index: no per-draw bindings.
 // The structures mirror the ones in engine/render/scene.cpp.
 
-struct SceneVertex
-{
-    float4 position_u;
-    float4 normal_v;
-};
-
-struct SceneInstance
-{
-    float4x4 to_world;
-    float4 tint;
-    uint material;
-    uint3 unused;
-};
+#include "mesh.slang"
 
 struct SceneMaterial
 {
@@ -33,8 +21,8 @@ struct SceneView
 struct Constants
 {
     SceneView* view;
-    SceneVertex* vertices;
-    SceneInstance* instances;
+    MeshVertex* vertices;
+    MeshInstance* instances;
     uint* visible; // instances that this view draws, grouped by mesh
     SceneMaterial* materials;
 };
@@ -55,20 +43,13 @@ struct Varyings
 [shader("vertex")]
 Varyings vertex_main(uint vertex_index : SV_VulkanVertexID, uint instance_index : SV_VulkanInstanceID)
 {
-    SceneVertex vertex = constants.vertices[vertex_index];
-    SceneInstance instance = constants.instances[constants.visible[instance_index]];
-    float3x3 basis = float3x3(instance.to_world);
-    // The cofactors turn normals right under any scale, also a different one per axis.
-    float3 x = float3(basis[0][0], basis[1][0], basis[2][0]);
-    float3 y = float3(basis[0][1], basis[1][1], basis[2][1]);
-    float3 z = float3(basis[0][2], basis[1][2], basis[2][2]);
-    float3 n = vertex.normal_v.xyz;
+    MeshVertex vertex = constants.vertices[vertex_index];
+    MeshInstance instance = constants.instances[constants.visible[instance_index]];
 
     Varyings result;
-    float4 world = mul(instance.to_world, float4(vertex.position_u.xyz, 1.0));
-    result.position = mul(constants.view.world_to_clip, world);
-    result.normal = cross(y, z) * n.x + cross(z, x) * n.y + cross(x, y) * n.z;
-    result.uv = float2(vertex.position_u.w, vertex.normal_v.w);
+    result.position = mul(constants.view.world_to_clip, float4(world_position(vertex, instance), 1.0));
+    result.normal = world_normal(vertex, instance);
+    result.uv = texture_position(vertex, instance);
     result.tint = instance.tint;
     result.material = instance.material;
     return result;

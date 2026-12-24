@@ -47,6 +47,7 @@ THIRD_PARTY = {
     "stb_": {"engine/assets"},
     "basisu/": {"engine/cook"},
     "fastgltf/": {"engine/cook"},
+    "meshoptimizer": {"engine/cook"},
     "imgui": {"engine/render", "game/present", "tests"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},

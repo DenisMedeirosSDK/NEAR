@@ -1,5 +1,7 @@
+#include "assets/cooked.h"
 #include "core/file.h"
 #include "render/renderer.h"
+#include "support/cooked.h"
 #include "support/gpu.h"
 #include "support/temp_dir.h"
 
@@ -35,7 +37,7 @@ TEST_CASE("render: many frames with a growing number of instances") {
     if (!renderer) {
         return;
     }
-    const nr::Result<MeshId> box = renderer->add_mesh("box", make_box(nr::Vec3(0.5f)));
+    const nr::Result<MeshId> box = renderer->add_mesh("box", pack(make_box(nr::Vec3(0.5f))));
     REQUIRE(box);
     // Past the first size of the per-frame buffer (1 MiB) and past the frames in flight.
     Frame frame{.views = {{.camera = look_from({0.f, 0.f, 5.f}, {0.f, 0.f, 0.f})}}};
@@ -54,7 +56,7 @@ TEST_CASE("render: a mesh that does not make sense is refused") {
     }
     CHECK_FALSE(renderer->add_mesh("empty", {}));
     const nr::Result<MeshId> bad =
-        renderer->add_mesh("bad", {.vertices = {{}, {}, {}}, .indices = {0, 1, 7}});
+        renderer->add_mesh("bad", pack({.vertices = {{}, {}, {}}, .indices = {0, 1, 7}}));
     REQUIRE_FALSE(bad);
     CHECK(bad.error().message.find("vertex 7 of 3") != std::string::npos);
 }
@@ -77,4 +79,30 @@ TEST_CASE("render: the pipeline cache is written, reused, and ignored when damag
     const nr::Result<std::vector<std::byte>> repaired = nr::read_bytes(path);
     REQUIRE(repaired);
     CHECK(*repaired != damaged);
+}
+
+TEST_CASE("render: a divided screen draws fewer triangles in each view") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const nr::Result<Model> knot = load_model(cooked_assets(), "models/knot.glb");
+    REQUIRE(knot);
+    const nr::Result<std::vector<Part>> parts = renderer->add_model("knot", *knot);
+    REQUIRE(parts);
+    Frame frame{.instances = {{.mesh = parts->at(0).mesh}}};
+    const auto triangles = [&](uint32_t players, float distance) {
+        frame.views.clear();
+        for (const Rect& rect : split_screen(players)) {
+            frame.views.push_back({.camera = look_from({0.f, 0.f, distance}, {0.f, 0.f, 0.f}), .rect = rect});
+        }
+        REQUIRE(renderer->capture(frame, {.width = 1920, .height = 1080}));
+        const std::vector<ViewStats> stats = renderer->view_stats();
+        REQUIRE(stats.size() == players);
+        CHECK(stats.back().instances == 1);
+        return stats.back().triangles;
+    };
+    CHECK(triangles(1, 1.f) == 16384);
+    CHECK(triangles(4, 3.f) < triangles(1, 3.f));
+    CHECK(triangles(1, 40.f) < 1500);
 }

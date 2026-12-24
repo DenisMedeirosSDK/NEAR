@@ -79,7 +79,7 @@ private:
     };
 
     nr::Result<uint32_t> load(std::string_view name, const nr::assets::Model& model);
-    nr::Result<uint32_t> load_shape(std::string_view name, nr::assets::MeshData mesh);
+    nr::Result<uint32_t> load_shape(std::string_view name, nr::assets::Mesh mesh);
     nr::Result<uint32_t> box();
     nr::Result<uint32_t> sphere();
     nr::Result<uint32_t> capsule(float radius, float half_height);

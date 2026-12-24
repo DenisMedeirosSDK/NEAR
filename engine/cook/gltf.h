@@ -10,8 +10,15 @@
 
 namespace nr::cook {
 
-// A model before its pictures are compressed: they go to `textures`, in the same order.
-struct ImportedModel : assets::Model {
+struct ImportedPart {
+    assets::MeshData mesh;
+    uint32_t material = assets::kNone; // index in ImportedModel::materials
+};
+
+// A model before cooking: the pictures become textures, in the same order.
+struct ImportedModel {
+    std::vector<ImportedPart> parts; // one per material
+    std::vector<assets::ModelMaterial> materials;
     std::vector<assets::Picture> pictures;
 };
 

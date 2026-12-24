@@ -56,9 +56,9 @@ TEST_CASE("image: primitives with one and two views") {
     if (!renderer) {
         return;
     }
-    const MeshId box = must(renderer->add_mesh("box", make_box(Vec3(0.5f))));
-    const MeshId sphere = must(renderer->add_mesh("sphere", make_sphere(0.5f)));
-    const MeshId capsule = must(renderer->add_mesh("capsule", make_capsule(0.3f, 0.5f)));
+    const MeshId box = must(renderer->add_mesh("box", pack(make_box(Vec3(0.5f)))));
+    const MeshId sphere = must(renderer->add_mesh("sphere", pack(make_sphere(0.5f))));
+    const MeshId capsule = must(renderer->add_mesh("capsule", pack(make_capsule(0.3f, 0.5f))));
     const TextureId checker = must(renderer->add_texture("checker", checkerboard()));
     const MaterialId textured = must(renderer->add_material({.base_texture = checker}));
     const MaterialId green = must(renderer->add_material({.base_color = {0.1f, 0.5f, 0.15f, 1.f}}));
@@ -107,7 +107,7 @@ TEST_CASE("image: debug lines and interface over the scene") {
     if (!renderer) {
         return;
     }
-    const MeshId box = must(renderer->add_mesh("box", make_box(Vec3(0.5f))));
+    const MeshId box = must(renderer->add_mesh("box", pack(make_box(Vec3(0.5f)))));
     Frame frame{.views = {{.camera = look_from({2.f, 1.5f, 3.f}, {0.f, 0.f, 0.f})}}};
     frame.instances.push_back(place(box, {}, {0.f, 0.f, 0.f}, {0.5f, 0.5f, 0.5f, 1.f}));
     // The edges of the box: the three behind it are darker.

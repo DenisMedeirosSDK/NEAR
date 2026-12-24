@@ -7,7 +7,9 @@
 #include "core/math.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace nr::render {
@@ -92,6 +94,13 @@ struct Frame {
     Sun sun;
 };
 
+// What one view of the last frame drew.
+struct ViewStats {
+    uint32_t instances = 0;
+    uint32_t draws = 0;
+    uint64_t triangles = 0;
+};
+
 // The planes of a view, normals inward. There is no far plane.
 struct Frustum {
     std::array<Vec4, 5> planes;
@@ -101,6 +110,12 @@ struct Frustum {
     // False only when nothing of the sphere is inside.
     bool touches(const assets::Sphere& sphere) const;
 };
+
+// How many pixels one meter covers at the nearest point of the sphere, in a view `height` pixels high.
+float pixels_per_meter(const Camera& camera, float height, const assets::Sphere& sphere);
+
+// The simplest detail whose surface moves less than one pixel. `pixels_per_unit` is in the mesh's units.
+size_t choose_lod(std::span<const assets::Lod> lods, float pixels_per_unit);
 
 // The sphere after a transform with any scale.
 assets::Sphere transformed(const assets::Sphere& sphere, const Mat4& transform);

@@ -21,7 +21,7 @@ struct ModelMaterial {
 };
 
 struct ModelPart {
-    MeshData mesh;
+    Mesh mesh;
     uint32_t material = kNone; // index in Model::materials; kNone is plain white
 };
 

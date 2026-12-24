@@ -236,7 +236,7 @@ Result<ImportedModel> convert(const fastgltf::Asset& asset) {
             }
             const uint32_t material =
                 primitive.materialIndex ? static_cast<uint32_t>(*primitive.materialIndex) : kNone;
-            auto part = std::ranges::find(model.parts, material, &ModelPart::material);
+            auto part = std::ranges::find(model.parts, material, &ImportedPart::material);
             if (part == model.parts.end()) {
                 part = model.parts.insert(part, {.mesh = {}, .material = material});
             }

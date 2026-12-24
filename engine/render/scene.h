@@ -25,7 +25,7 @@ public:
     Scene& operator=(const Scene&) = delete;
     ~Scene();
 
-    Result<MeshId> add_mesh(std::string_view name, const assets::MeshData& mesh);
+    Result<MeshId> add_mesh(std::string_view name, const assets::Mesh& mesh);
     Result<TextureId> add_texture(std::string_view name, const assets::Picture& picture);
     Result<TextureId> add_texture(std::string_view name, const assets::Texture& texture);
     Result<MaterialId> add_material(const Material& material);
@@ -39,12 +39,17 @@ public:
     VkClearColorValue background() const;
     void draw(VkCommandBuffer commands) const;
 
+    // Of the last prepare().
+    std::vector<ViewStats> stats() const;
+
 private:
     struct Mesh {
-        uint32_t first_index = 0;
-        uint32_t index_count = 0;
+        uint32_t first_lod = 0; // in lods_
+        uint32_t lod_count = 0;
         int32_t first_vertex = 0;
         assets::Sphere bounds;
+        Mat4 from_cube{1.f}; // undoes the packing of positions
+        Vec4 uv_range{0.f};  // lowest, then size
     };
 
     struct ViewDraw {
@@ -53,6 +58,7 @@ private:
         VkDeviceAddress visible = 0;
         VkDeviceSize commands = 0; // offset in the frame's buffer
         uint32_t command_count = 0;
+        ViewStats stats;
     };
 
     explicit Scene(rhi::Device& device)
@@ -68,6 +74,7 @@ private:
     uint32_t index_count_ = 0;
     uint32_t material_count_ = 0;
     std::vector<Mesh> meshes_;
+    std::vector<assets::Lod> lods_; // of every mesh; the ranges are in indices_
 
     // Instances, and per view its constants, visible list and commands.
     FrameMemory memory_;
@@ -77,7 +84,8 @@ private:
     VkDeviceAddress instances_ = 0;
     // Reused between frames.
     std::vector<assets::Sphere> bounds_;
-    std::vector<uint32_t> visible_per_mesh_;
+    std::vector<uint32_t> lod_of_instance_; // in lods_, or none when the view does not show it
+    std::vector<uint32_t> visible_per_lod_;
 };
 
 } // namespace nr::render

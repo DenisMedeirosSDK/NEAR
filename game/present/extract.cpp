@@ -47,7 +47,7 @@ nr::Result<uint32_t> Extractor::load(std::string_view name, const nr::assets::Mo
     return static_cast<uint32_t>(models_.size() - 1);
 }
 
-nr::Result<uint32_t> Extractor::load_shape(std::string_view name, nr::assets::MeshData mesh) {
+nr::Result<uint32_t> Extractor::load_shape(std::string_view name, nr::assets::Mesh mesh) {
     nr::assets::Model model;
     model.parts.push_back({.mesh = std::move(mesh)});
     return load(name, model);
@@ -55,7 +55,8 @@ nr::Result<uint32_t> Extractor::load_shape(std::string_view name, nr::assets::Me
 
 nr::Result<uint32_t> Extractor::box() {
     if (box_ == kNoModel) {
-        const nr::Result<uint32_t> loaded = load_shape("box", nr::assets::make_box(nr::Vec3(0.5f)));
+        const nr::Result<uint32_t> loaded =
+            load_shape("box", nr::assets::pack(nr::assets::make_box(nr::Vec3(0.5f))));
         if (!loaded) {
             return loaded;
         }
@@ -66,7 +67,7 @@ nr::Result<uint32_t> Extractor::box() {
 
 nr::Result<uint32_t> Extractor::sphere() {
     if (sphere_ == kNoModel) {
-        const nr::Result<uint32_t> loaded = load_shape("sphere", nr::assets::make_sphere(0.5f));
+        const nr::Result<uint32_t> loaded = load_shape("sphere", nr::assets::make_round(0.5f, 0.f));
         if (!loaded) {
             return loaded;
         }
@@ -82,7 +83,7 @@ nr::Result<uint32_t> Extractor::capsule(float radius, float half_height) {
         }
     }
     const nr::Result<uint32_t> loaded = load_shape(std::format("capsule {}x{}", radius, half_height),
-                                                   nr::assets::make_capsule(radius, half_height));
+                                                   nr::assets::make_round(radius, half_height));
     if (loaded) {
         capsules_.push_back({.radius = radius, .half_height = half_height, .model = *loaded});
     }

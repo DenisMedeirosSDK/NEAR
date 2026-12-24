@@ -260,6 +260,11 @@ int run(const Options& options) {
     nr::json::Value result = nr::json::Value::object();
     result.add("gpu", nr::json::Value::from_string(std::string(renderer->gpu())));
     result.add("hash", nr::json::Value::from_string(std::format("{:016x}", nr::hash_snapshot(snapshot))));
+    uint64_t triangles = 0;
+    for (const nr::render::ViewStats& view : renderer->view_stats()) {
+        triangles += view.triangles;
+    }
+    result.add("triangles", nr::json::Value::from_int(static_cast<int64_t>(triangles)));
     result.add("memory_mib",
                nr::json::Value::from_int(static_cast<int64_t>(renderer->gpu_memory_bytes() >> 20)));
     result.add("ms", times.summary());
