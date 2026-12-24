@@ -1,12 +1,15 @@
 #include "platform/platform.h"
 
 #include "core/assert.h"
+#include "core/log.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace nr::platform {
@@ -22,7 +25,171 @@ std::string available_drivers() {
     return names.empty() ? "none" : names;
 }
 
+using input::Key;
+using input::Pad;
+
+template <class Code, class Control>
+struct Pair {
+    Code code;
+    Control control;
+};
+
+// Letters and digits are ranges in both SDL and Key; these are the others.
+constexpr std::array kKeys{
+    Pair{SDL_SCANCODE_0, Key::Digit0},
+    Pair{SDL_SCANCODE_SPACE, Key::Space},
+    Pair{SDL_SCANCODE_RETURN, Key::Enter},
+    Pair{SDL_SCANCODE_TAB, Key::Tab},
+    Pair{SDL_SCANCODE_BACKSPACE, Key::Backspace},
+    Pair{SDL_SCANCODE_LSHIFT, Key::LeftShift},
+    Pair{SDL_SCANCODE_RSHIFT, Key::RightShift},
+    Pair{SDL_SCANCODE_LCTRL, Key::LeftCtrl},
+    Pair{SDL_SCANCODE_RCTRL, Key::RightCtrl},
+    Pair{SDL_SCANCODE_LALT, Key::LeftAlt},
+    Pair{SDL_SCANCODE_RALT, Key::RightAlt},
+    Pair{SDL_SCANCODE_UP, Key::Up},
+    Pair{SDL_SCANCODE_DOWN, Key::Down},
+    Pair{SDL_SCANCODE_LEFT, Key::Left},
+    Pair{SDL_SCANCODE_RIGHT, Key::Right},
+};
+
+constexpr std::array kMouseButtons{
+    Pair{SDL_BUTTON_LEFT, Key::MouseLeft},
+    Pair{SDL_BUTTON_RIGHT, Key::MouseRight},
+    Pair{SDL_BUTTON_MIDDLE, Key::MouseMiddle},
+};
+
+constexpr std::array kPads{
+    Pair{SDL_GAMEPAD_BUTTON_SOUTH, Pad::South},
+    Pair{SDL_GAMEPAD_BUTTON_EAST, Pad::East},
+    Pair{SDL_GAMEPAD_BUTTON_WEST, Pad::West},
+    Pair{SDL_GAMEPAD_BUTTON_NORTH, Pad::North},
+    Pair{SDL_GAMEPAD_BUTTON_BACK, Pad::Back},
+    Pair{SDL_GAMEPAD_BUTTON_START, Pad::Start},
+    Pair{SDL_GAMEPAD_BUTTON_LEFT_STICK, Pad::LeftStick},
+    Pair{SDL_GAMEPAD_BUTTON_RIGHT_STICK, Pad::RightStick},
+    Pair{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, Pad::LeftShoulder},
+    Pair{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, Pad::RightShoulder},
+    Pair{SDL_GAMEPAD_BUTTON_DPAD_UP, Pad::DpadUp},
+    Pair{SDL_GAMEPAD_BUTTON_DPAD_DOWN, Pad::DpadDown},
+    Pair{SDL_GAMEPAD_BUTTON_DPAD_LEFT, Pad::DpadLeft},
+    Pair{SDL_GAMEPAD_BUTTON_DPAD_RIGHT, Pad::DpadRight},
+};
+
+constexpr float kTriggerPressed = 0.6f;
+
+template <class Pairs>
+auto find_control(const Pairs& pairs, int code) -> std::optional<decltype(pairs[0].control)> {
+    for (const auto& pair : pairs) {
+        if (static_cast<int>(pair.code) == code) {
+            return pair.control;
+        }
+    }
+    return std::nullopt;
+}
+
+// Takes an int because SDL counts key codes that its enum does not name.
+std::optional<Key> key_of(int code) {
+    if (code >= SDL_SCANCODE_A && code <= SDL_SCANCODE_Z) {
+        return static_cast<Key>(std::to_underlying(Key::A) + (code - SDL_SCANCODE_A));
+    }
+    if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_9) {
+        return static_cast<Key>(std::to_underlying(Key::Digit1) + (code - SDL_SCANCODE_1));
+    }
+    return find_control(kKeys, code);
+}
+
+template <class Control>
+constexpr size_t bit(Control control) {
+    return static_cast<size_t>(control);
+}
+
 } // namespace
+
+struct Platform::State {
+    input::Devices devices;
+    std::vector<SDL_Gamepad*> handles; // of devices.gamepads, in the same order
+    bool gamepads = false;
+
+    void connect(SDL_JoystickID id);
+    void disconnect(SDL_JoystickID id);
+    input::Gamepad* find(SDL_JoystickID id);
+    void read_held(const Mouse& mouse);
+};
+
+void Platform::State::connect(SDL_JoystickID id) {
+    if (find(id) != nullptr) {
+        return;
+    }
+    SDL_Gamepad* handle = SDL_OpenGamepad(id);
+    if (handle == nullptr) {
+        log::warn("platform", "cannot read a gamepad: {}", SDL_GetError());
+        return;
+    }
+    const char* name = SDL_GetGamepadName(handle);
+    input::Gamepad gamepad;
+    gamepad.id = id;
+    gamepad.name = name != nullptr ? name : "gamepad";
+    log::info("platform", "gamepad connected: {}", gamepad.name);
+    devices.gamepads.push_back(std::move(gamepad));
+    handles.push_back(handle);
+}
+
+void Platform::State::disconnect(SDL_JoystickID id) {
+    for (size_t i = 0; i < handles.size(); ++i) {
+        if (devices.gamepads[i].id == id) {
+            log::info("platform", "gamepad disconnected: {}", devices.gamepads[i].name);
+            SDL_CloseGamepad(handles[i]);
+            handles.erase(handles.begin() + static_cast<std::ptrdiff_t>(i));
+            devices.gamepads.erase(devices.gamepads.begin() + static_cast<std::ptrdiff_t>(i));
+            return;
+        }
+    }
+}
+
+input::Gamepad* Platform::State::find(SDL_JoystickID id) {
+    const auto found = std::ranges::find(devices.gamepads, id, &input::Gamepad::id);
+    return found == devices.gamepads.end() ? nullptr : &*found;
+}
+
+void Platform::State::read_held(const Mouse& mouse) {
+    input::Keyboard& keyboard = devices.keyboard;
+    keyboard.held.reset();
+    int count = 0;
+    const bool* keys = SDL_GetKeyboardState(&count);
+    for (int code = 0; code < count; ++code) {
+        if (keys[code]) {
+            if (const std::optional<Key> key = key_of(code)) {
+                keyboard.held.set(bit(*key));
+            }
+        }
+    }
+    keyboard.held.set(bit(Key::MouseLeft), mouse.left);
+    keyboard.held.set(bit(Key::MouseRight), mouse.right);
+    keyboard.held.set(bit(Key::MouseMiddle), mouse.middle);
+
+    for (size_t i = 0; i < handles.size(); ++i) {
+        SDL_Gamepad* handle = handles[i];
+        input::Gamepad& gamepad = devices.gamepads[i];
+        const auto axis = [&](SDL_GamepadAxis which) {
+            return std::max(static_cast<float>(SDL_GetGamepadAxis(handle, which)) / 32767.f, -1.f);
+        };
+        const std::bitset<input::kPadCount> before = gamepad.held;
+        for (const auto& pair : kPads) {
+            gamepad.held.set(bit(pair.control), SDL_GetGamepadButton(handle, pair.code));
+        }
+        for (const auto& [which, control] : {std::pair{SDL_GAMEPAD_AXIS_LEFT_TRIGGER, Pad::LeftTrigger},
+                                             std::pair{SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, Pad::RightTrigger}}) {
+            const bool down = axis(which) > kTriggerPressed;
+            gamepad.held.set(bit(control), down);
+            if (down && !before.test(bit(control))) {
+                gamepad.pressed.set(bit(control));
+            }
+        }
+        gamepad.left_stick = {axis(SDL_GAMEPAD_AXIS_LEFTX), -axis(SDL_GAMEPAD_AXIS_LEFTY)};
+        gamepad.right_stick = {axis(SDL_GAMEPAD_AXIS_RIGHTX), -axis(SDL_GAMEPAD_AXIS_RIGHTY)};
+    }
+}
 
 Result<Platform> Platform::create(const PlatformDesc& desc) {
     // SDL keeps the hint for the whole process, so an earlier Platform's choice must not leak into this one.
@@ -39,29 +206,40 @@ Result<Platform> Platform::create(const PlatformDesc& desc) {
             driver, SDL_GetError(), available_drivers());
     }
     Platform platform;
-    platform.owner_ = true;
+    platform.state_ = std::make_unique<State>();
+    if (desc.gamepads) {
+        platform.state_->gamepads = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+        if (!platform.state_->gamepads) {
+            log::warn("platform", "playing without gamepads: {}", SDL_GetError());
+        }
+    }
     return platform;
 }
 
-Platform::Platform(Platform&& other) noexcept
-    : owner_(std::exchange(other.owner_, false)) {}
+Platform::Platform() = default;
+Platform::Platform(Platform&& other) noexcept = default;
 
 Platform& Platform::operator=(Platform&& other) noexcept {
     Platform old(std::move(other)); // releases what this one owned on the way out
-    std::swap(owner_, old.owner_);
+    std::swap(state_, old.state_);
     return *this;
 }
 
 Platform::~Platform() {
-    if (!owner_) {
+    if (!state_) {
         return;
+    }
+    for (SDL_Gamepad* handle : state_->handles) {
+        SDL_CloseGamepad(handle);
+    }
+    if (state_->gamepads) {
+        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     }
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     // The last user also frees what SDL keeps outside the subsystems (hints, thread storage).
     if (SDL_WasInit(0) == 0) {
         SDL_Quit();
     }
-    owner_ = false;
 }
 
 std::string_view Platform::video_driver() const {
@@ -70,8 +248,14 @@ std::string_view Platform::video_driver() const {
 }
 
 Events Platform::poll() {
-    NR_ASSERT(owner_, "poll() on a Platform that was moved from");
+    NR_ASSERT(state_, "poll() on a Platform that was moved from");
     Events events;
+    input::Keyboard& keyboard = state_->devices.keyboard;
+    keyboard.pressed.reset();
+    keyboard.mouse_motion = Vec2(0.f);
+    for (input::Gamepad& gamepad : state_->devices.gamepads) {
+        gamepad.pressed.reset();
+    }
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
@@ -83,9 +267,36 @@ Events Platform::poll() {
             events.resized = true;
             break;
         case SDL_EVENT_KEY_DOWN:
-            if (!event.key.repeat && event.key.scancode >= SDL_SCANCODE_F1 &&
-                event.key.scancode <= SDL_SCANCODE_F12) {
+            if (event.key.repeat) {
+                break;
+            }
+            if (event.key.scancode >= SDL_SCANCODE_F1 && event.key.scancode <= SDL_SCANCODE_F12) {
                 events.function_keys |= 1u << (event.key.scancode - SDL_SCANCODE_F1);
+            } else if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
+                events.escape = true;
+            } else if (const std::optional<Key> key = key_of(event.key.scancode)) {
+                keyboard.pressed.set(bit(*key));
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (const auto key = find_control(kMouseButtons, event.button.button)) {
+                keyboard.pressed.set(bit(*key));
+            }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            keyboard.mouse_motion += Vec2(event.motion.xrel, event.motion.yrel);
+            break;
+        case SDL_EVENT_GAMEPAD_ADDED:
+            state_->connect(event.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            state_->disconnect(event.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (input::Gamepad* gamepad = state_->find(event.gbutton.which)) {
+                if (const auto pad = find_control(kPads, event.gbutton.button)) {
+                    gamepad->pressed.set(bit(*pad));
+                }
             }
             break;
         case SDL_EVENT_MOUSE_WHEEL:
@@ -104,7 +315,13 @@ Events Platform::poll() {
         events.mouse.right = (buttons & SDL_BUTTON_RMASK) != 0;
         events.mouse.middle = (buttons & SDL_BUTTON_MMASK) != 0;
     }
+    state_->read_held(events.mouse);
     return events;
+}
+
+const input::Devices& Platform::devices() const {
+    NR_ASSERT(state_, "devices() on a Platform that was moved from");
+    return state_->devices;
 }
 
 void Platform::sleep(double seconds) {
@@ -184,6 +401,12 @@ bool Window::minimized() const {
 void Window::set_size(Extent size) {
     SDL_SetWindowSize(window_, static_cast<int>(size.width), static_cast<int>(size.height));
     SDL_SyncWindow(window_);
+}
+
+void Window::capture_mouse(bool capture) {
+    if (SDL_GetWindowRelativeMouseMode(window_) != capture) {
+        SDL_SetWindowRelativeMouseMode(window_, capture);
+    }
 }
 
 double Window::refresh_rate() const {

@@ -4,7 +4,8 @@
 ENGINE = {
     "core": set(),
     "data": {"core"},
-    "platform": {"core"},
+    "input": {"core", "data"},
+    "platform": {"core", "input"},
     "rhi": {"core", "platform"},
     "sim": {"core", "data"},
     "assets": {"core", "data"},
@@ -20,6 +21,7 @@ SIMULATION_SIDE = {"core", "data", "sim", "physics", "net", "assets"}
 # Folder (relative to the repository) -> engine modules it may include.
 OTHER = {
     "game/sim": SIMULATION_SIDE,
+    "game/input": {"core", "data", "sim", "input"},
     "game/present": set(ENGINE),
     "apps": set(ENGINE),
     "tests": set(ENGINE),
@@ -29,9 +31,10 @@ OTHER = {
 # presentation.
 GAME = {
     "game/sim": {"game/sim"},
+    "game/input": {"game/sim", "game/input"},
     "game/present": {"game/sim", "game/present"},
-    "apps": {"game/sim", "game/present"},
-    "tests": {"game/sim", "game/present"},
+    "apps": {"game/sim", "game/input", "game/present"},
+    "tests": {"game/sim", "game/input", "game/present"},
 }
 
 # Third-party include prefix -> folders allowed to include it directly.

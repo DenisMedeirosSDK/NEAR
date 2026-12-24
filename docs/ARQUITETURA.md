@@ -35,7 +35,8 @@ NEAR/
   engine/
     core/                       log, assert, memória, jobs, matemática, ids, arquivos
     data/                       reflexão, JSON, snapshot binário
-    platform/                   SDL3: janela e dispositivos de input
+    input/                      teclado, mouse e controles como dados puros
+    platform/                   SDL3: janela e leitura dos dispositivos
     rhi/                        Vulkan: device, memória, comandos, pipelines
     sim/                        World, tick, comandos, eventos, FSM, cenas
     assets/                     formato cozido, carregamento, hot reload
@@ -45,6 +46,7 @@ NEAR/
     audio/  ui/
   game/
     sim/                        regras do jogo (não conhece tela nem som)
+    input/                      dispositivos → jogadores → PlayerCommand
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
@@ -63,10 +65,10 @@ Cada módulo é uma biblioteca estática do CMake. As dependências só descem, 
 
 ```
 apps                near_game · near_headless · editor
-game                game/present ───────► game/sim
-apresentação        render · audio · ui          │
-simulação           physics · net · sim ◄────────┘
-base                assets · data · platform · rhi
+game                game/present · game/input ─► game/sim
+apresentação        render · audio · ui             │
+simulação           physics · net · sim ◄───────────┘
+base                assets · data · input · platform · rhi
                     core
 ```
 
@@ -243,7 +245,9 @@ A câmera local usa o input bruto do frame, para não acrescentar latência; a s
 
 ### 6.2 Mesma tela
 
-Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa de ação para tecla ou botão é JSON. Teclado e mouse formam um slot; cada controle, outro.
+Cada dispositivo entra em um slot ao apertar um botão (*press to join*). O mapa de ação para tecla ou botão é JSON (`assets/config/controls.json`), com nomes por posição: `w`, `south`. Teclado e mouse formam um slot; cada controle, outro. O botão que entra não age no jogo.
+
+Controle desconectado não tira ninguém da partida: o slot fica parado, e o próximo dispositivo livre que apertar um botão o assume.
 
 ### 6.3 Rede local
 

@@ -8,6 +8,8 @@
 #include "core/log.h"
 #include "core/profile.h"
 #include "core/time.h"
+#include "game/input/controls.h"
+#include "game/input/players.h"
 #include "game/present/debug.h"
 #include "game/present/extract.h"
 #include "game/sim/schema.h"
@@ -158,6 +160,25 @@ bool report(const nr::Result<T>& result) {
     return static_cast<bool>(result);
 }
 
+// The screen divided between the players that have something to follow in the World.
+std::vector<nr::render::View> player_views(const game::LocalPlayers& players,
+                                           const game::Extractor& extractor, float alpha) {
+    std::vector<nr::render::View> views;
+    for (const game::LocalPlayer& player : players.players()) {
+        if (const nr::Result<nr::render::Camera> camera = extractor.follow(player.slot, alpha)) {
+            views.push_back({.camera = *camera, .rect = {}, .slot = player.slot});
+        }
+    }
+    if (!views.empty()) {
+        const std::vector<nr::render::Rect> rects =
+            nr::render::split_screen(static_cast<uint32_t>(views.size()));
+        for (size_t i = 0; i < views.size(); ++i) {
+            views[i].rect = rects[i];
+        }
+    }
+    return views;
+}
+
 int run(const Options& options) {
     nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
     if (!report(scene)) {
@@ -174,6 +195,18 @@ int run(const Options& options) {
     if (!report(nr::load_scene_text(world, *scene, options.scene))) {
         return 1;
     }
+
+    const std::filesystem::path controls_path = assets.root() / nr::path_from_utf8(game::kControlsPath);
+    const nr::Result<std::string> controls_text = nr::read_text(controls_path);
+    if (!report(controls_text)) {
+        return 1;
+    }
+    nr::Result<game::Controls> controls =
+        game::read_controls(*controls_text, nr::path_to_utf8(controls_path));
+    if (!report(controls)) {
+        return 1;
+    }
+    game::LocalPlayers players(std::move(*controls));
 
     nr::Result<nr::platform::Platform> platform =
         nr::platform::Platform::create({.video_driver = options.video_driver});
@@ -210,6 +243,7 @@ int run(const Options& options) {
         },
         assets.root());
     nr::render::Frame frame;
+    std::vector<nr::render::View> scene_view; // until somebody plays
     if (renderer) {
         if (!report(extractor.capture(world))) {
             return 1;
@@ -218,7 +252,7 @@ int run(const Options& options) {
         if (!report(camera)) {
             return 1;
         }
-        frame.views = {{.camera = *camera}};
+        scene_view = {{.camera = *camera}};
     }
     const double frame_seconds_wanted =
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
@@ -227,6 +261,7 @@ int run(const Options& options) {
     nr::FixedStep step;
     nr::Stopwatch frame_clock;
     uint64_t frames = 0;
+    bool mouse_released = false; // with Esc, until the window is clicked again
     double dropped = 0.0;
     while (!options.frames || frames < *options.frames) {
         NR_FRAME_MARK();
@@ -250,6 +285,13 @@ int run(const Options& options) {
         }
         const double frame_seconds = frame_clock.seconds();
         frame_clock.restart();
+        if ((events.function_keys & 1u) != 0) {
+            panel.open = !panel.open;
+        }
+        mouse_released = (mouse_released || events.escape) && !events.mouse.left;
+        const bool mouse_busy = panel.open || mouse_released;
+        players.update(platform->devices(), static_cast<float>(frame_seconds), mouse_busy);
+        window->capture_mouse(players.uses_mouse() && !mouse_busy);
         const nr::FixedStep::Advance advance = step.advance(frame_seconds);
         if (advance.dropped_seconds > 0.0) {
             dropped += advance.dropped_seconds;
@@ -258,7 +300,7 @@ int run(const Options& options) {
         }
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             NR_ZONE("tick");
-            game::tick(world); // no commands: input by slot arrives in phase 3
+            game::tick(world, players.commands());
             if (renderer && !report(extractor.capture(world))) {
                 return 1;
             }
@@ -267,12 +309,14 @@ int run(const Options& options) {
             nr::platform::Platform::sleep(step.until_next_tick());
             continue;
         }
-        if ((events.function_keys & 1u) != 0) {
-            panel.open = !panel.open;
-        }
         NR_ZONE("render");
         // The lines are where the bodies are now, so the meshes go there too instead of in between.
-        extractor.extract(panel.colliders ? 1.f : static_cast<float>(step.alpha()), frame);
+        const float alpha = panel.colliders ? 1.f : static_cast<float>(step.alpha());
+        extractor.extract(alpha, frame);
+        frame.views = player_views(players, extractor, alpha);
+        if (frame.views.empty()) {
+            frame.views = scene_view;
+        }
         frame.lines.clear();
         if (panel.colliders) {
             game::add_colliders(world, frame);

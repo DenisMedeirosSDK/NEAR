@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "core/time.h"
 #include "data/json.h"
+#include "game/input/controls.h"
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
@@ -294,6 +295,8 @@ int check_assets(const Options& options) {
             canonical = nr::format_scene(schema, assets, *text, shown);
         } else if (logical.starts_with("prefabs/")) {
             canonical = nr::format_prefab(schema, assets, *text, shown);
+        } else if (logical == game::kControlsPath) {
+            canonical = game::format_controls(*text, shown);
         } else {
             nr::Result<nr::json::Value> parsed = nr::json::parse(*text, shown);
             canonical = parsed ? nr::Result<std::string>(nr::json::write(*parsed))

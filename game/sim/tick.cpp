@@ -1,6 +1,7 @@
 #include "game/sim/tick.h"
 
 #include "data/serialize.h"
+#include "game/sim/buttons.h"
 #include "game/sim/components.h"
 #include "game/sim/events.h"
 #include "physics/physics.h"
@@ -22,7 +23,7 @@ void apply_commands(nr::World& world) {
         const nr::Vec3 right{std::cos(yaw), 0.f, -std::sin(yaw)};
         transform.position += (right * move.x + forward * move.y) * player.speed * nr::kTickSeconds;
         transform.rotation = nr::quat_from_axis_angle(nr::kUp, yaw);
-        if (world.players.pressed(player.slot % nr::kMaxPlayers, 1u)) {
+        if (world.players.pressed(player.slot % nr::kMaxPlayers, kJump)) {
             nr::emit(world, PlayerAction{player.slot, entity});
         }
     }

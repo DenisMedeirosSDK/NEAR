@@ -1,4 +1,5 @@
-// SDL's offscreen video driver needs no display, so these run on CI and with the screen locked.
+// SDL's offscreen video driver needs no display, so these run on CI and with the screen locked. Looking for
+// gamepads takes 0.4 s, and input/devices_test.cpp covers them.
 
 #include "platform/platform.h"
 
@@ -13,7 +14,7 @@ using namespace nr::platform;
 namespace {
 
 Platform offscreen() {
-    nr::Result<Platform> platform = Platform::create({.video_driver = "offscreen"});
+    nr::Result<Platform> platform = Platform::create({.video_driver = "offscreen", .gamepads = false});
     REQUIRE_MESSAGE(platform, (platform ? "" : platform.error().to_string()));
     return std::move(*platform);
 }
@@ -61,7 +62,7 @@ TEST_CASE("platform: errors name the problem and what is accepted") {
     REQUIRE_FALSE(unknown);
     CHECK(unknown.error().message.find("offscreen") != std::string::npos);
     // The bad choice is not remembered. Without a display the default may fail too, but for its own reason.
-    const nr::Result<Platform> fallback = Platform::create({});
+    const nr::Result<Platform> fallback = Platform::create({.gamepads = false});
     if (!fallback) {
         CHECK(fallback.error().message.find("no_such_driver") == std::string::npos);
     }
