@@ -159,20 +159,19 @@ nr::Result<std::vector<nr::render::View>> choose_views(const Options& options, c
                                                        const game::Extractor& extractor) {
     std::vector<nr::render::View> views;
     if (options.players > 0) {
-        const std::vector<nr::render::Rect> rects = nr::render::split_screen(options.players);
+        std::vector<game::PlayerLook> looks;
+        looks.reserve(options.players);
         for (uint32_t i = 0; i < options.players; ++i) {
             const auto slot = static_cast<uint8_t>(i);
-            nr::Result<nr::Transform> body = extractor.player(slot, 1.f);
-            if (!body) {
-                return std::unexpected(std::move(body).error().with(
-                    "players appear at the end of the first tick, where the scene has a player_start for "
-                    "their slot; use --tick 1 or more"));
-            }
-            const nr::PlayerCommand& command = world.players.current[slot];
-            views.push_back(
-                {.camera = game::third_person(world, body->position, nr::yaw_of(command), game::kStartPitch),
-                 .rect = rects[i],
-                 .slot = slot});
+            looks.push_back(
+                {.slot = slot, .yaw = nr::yaw_of(world.players.current[slot]), .pitch = game::kStartPitch});
+        }
+        views = game::player_views(world, extractor, looks, 1.f);
+        if (views.size() < options.players) {
+            return nr::fail(
+                "only {} of {} players are in the scene; they appear at the end of the first tick "
+                "(use --tick 1 or more), where the scene has a player_start for their slot",
+                views.size(), options.players);
         }
         return views;
     }

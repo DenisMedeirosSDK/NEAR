@@ -21,4 +21,25 @@ nr::render::Camera third_person(const nr::World& world, const nr::Vec3& position
     return {.position = glm::mix(head, behind, free), .rotation = rotation};
 }
 
+std::vector<nr::render::View> player_views(const nr::World& world, const Extractor& extractor,
+                                           std::span<const PlayerLook> players, float alpha) {
+    std::vector<nr::render::View> views;
+    views.reserve(players.size());
+    for (const PlayerLook& player : players) {
+        if (const nr::Result<nr::Transform> body = extractor.player(player.slot, alpha)) {
+            views.push_back({.camera = third_person(world, body->position, player.yaw, player.pitch),
+                             .rect = {},
+                             .slot = player.slot});
+        }
+    }
+    if (!views.empty()) {
+        const std::vector<nr::render::Rect> rects =
+            nr::render::split_screen(static_cast<uint32_t>(views.size()));
+        for (size_t i = 0; i < views.size(); ++i) {
+            views[i].rect = rects[i];
+        }
+    }
+    return views;
+}
+
 } // namespace game

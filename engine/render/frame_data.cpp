@@ -34,15 +34,17 @@ Result<rhi::Buffer> FrameMemory::reserve(uint32_t slot, VkDeviceSize bytes) {
 }
 
 VkRect2D pixels(const Rect& rect, VkExtent2D extent) {
-    // Each edge is rounded by itself, so neighbors share it and no pixel is left between them.
-    const auto edge = [](float fraction, uint32_t size) {
-        return std::clamp(static_cast<int32_t>(std::lround(fraction * static_cast<float>(size))), 0,
-                          static_cast<int32_t>(size));
+    // Each edge is rounded by itself, so neighbors agree on where it is. Inside the picture, each gives up
+    // one pixel for the line between them.
+    const auto edge = [](float fraction, uint32_t size, int32_t inwards) {
+        const auto whole = static_cast<int32_t>(size);
+        const auto at = static_cast<int32_t>(std::lround(fraction * static_cast<float>(size)));
+        return at <= 0 ? 0 : at >= whole ? whole : at + inwards;
     };
-    const int32_t left = edge(rect.x, extent.width);
-    const int32_t top = edge(rect.y, extent.height);
-    const int32_t right = edge(rect.x + rect.width, extent.width);
-    const int32_t bottom = edge(rect.y + rect.height, extent.height);
+    const int32_t left = edge(rect.x, extent.width, 1);
+    const int32_t top = edge(rect.y, extent.height, 1);
+    const int32_t right = edge(rect.x + rect.width, extent.width, -1);
+    const int32_t bottom = edge(rect.y + rect.height, extent.height, -1);
     return {.offset = {.x = left, .y = top},
             .extent = {.width = static_cast<uint32_t>(std::max(0, right - left)),
                        .height = static_cast<uint32_t>(std::max(0, bottom - top))}};

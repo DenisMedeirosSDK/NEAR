@@ -20,7 +20,6 @@ namespace {
 
 constexpr VkFormat kColorFormat = VK_FORMAT_R8G8B8A8_SRGB;
 constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
-constexpr VkClearColorValue kBackground{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
 // First use of a swapchain image as the target of a copy.
 constexpr rhi::ImageUse kAcquiredForCopy{.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT};
 
@@ -107,7 +106,7 @@ void Renderer::Impl::draw_scene(VkCommandBuffer commands) {
                                                  .imageLayout = rhi::use::kColorTarget.layout,
                                                  .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
                                                  .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-                                                 .clearValue = {.color = kBackground}};
+                                                 .clearValue = {.color = scene->background()}};
     // Reverse-Z: the far plane is 0.
     const VkRenderingAttachmentInfo depth_target{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
                                                  .imageView = depth_image.view,

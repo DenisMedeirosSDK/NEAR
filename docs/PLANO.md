@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 3. **Próxima etapa:** 3.4.
+**Fase atual:** 3. **Próxima etapa:** 3.5.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 3 estão detalhadas. As fases 4 a 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -145,7 +145,7 @@ Resultado: de 2 a 4 pessoas jogam uma arena pequena na mesma tela.
 | [x] | **3.1** **[VOCÊ]** Definir o jogo da arena: objetivo, vitória e câmera | Meia página em `docs/JOGO.md` | `docs: define o jogo de referência` |
 | [x] | **3.2** Dispositivos por slot, mapa de ações em JSON e entrada por botão | Teste com controles virtuais; desconectar não derruba o jogo | `feat(platform): adiciona input por jogador` |
 | [x] | **3.3** Personagem com `CharacterVirtual` e câmera | Cenário: anda, pula, sobe degrau e não atravessa parede | `feat(game): adiciona personagem e câmera` |
-| [ ] | **3.4** Tela dividida de 2 a 4 | `near shot --players 1`, `2` e `4` com referência | `feat(render): adiciona tela dividida` |
+| [x] | **3.4** Tela dividida de 2 a 4 | `near shot --players 1`, `2` e `4` com referência | `feat(render): adiciona tela dividida` |
 | [ ] | **3.5** FSM por tabela, usada em um objeto do jogo | Cenário percorre todas as transições; o estado entra no replay | `feat(sim): adiciona máquinas de estado` |
 | [ ] | **3.6** Regras da arena: início, pontuação, fim e reinício | Replay de 2 jogadores vai do início ao fim em teste | `feat(game): adiciona partida da arena` |
 | [ ] | **3.7** Relato F8, relato de crash e `--load-state` | Relato gerado é reproduzido com `near replay` | `feat(tools): adiciona relatos reproduzíveis` |
@@ -185,4 +185,5 @@ O usuário autorizou o merge automático ao fim de cada fase (2026-12-20). Se o 
 
 Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolver.
 
+- **Referências do lavapipe:** faltam `players_1` a `players_4`, e `primitives_2_views` mudou com a divisória da tela (3.4). Gerar com `gh workflow run ci --ref fase-3 -f gpu_only=true` depois da 3.6, junto com as que ela criar, olhar as imagens do artefato e guardá-las em `tests/images/llvmpipe/`.
 - **Multiplayer local:** o plano assume mesma tela (fase 3) e depois rede local (fase 6). Aguarda confirmação do usuário.

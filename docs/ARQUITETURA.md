@@ -282,7 +282,7 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 - **Forward+ em clusters** com pré-passo de profundidade e MSAA.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. Um render graph completo só se a lista de passes justificar.
 - Render lê a cópia extraída da simulação, nunca o `World`: um `render::Frame` de dados puros, com instâncias, sol e a lista de `View`.
-- As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro.
+- As views são desenhadas numa imagem da própria engine, depois copiada para a janela ou para o PNG do `near shot`. Os dois mostram o mesmo quadro. Com mais de uma view, uma linha preta de 2 pixels as separa; com 3 jogadores, o quarto que sobra fica preto.
 - Renderiza sem janela, o que torna `near shot` possível.
 - Mesh shaders e ray tracing são opcionais e futuros. A máquina de referência não os oferece em hardware.
 

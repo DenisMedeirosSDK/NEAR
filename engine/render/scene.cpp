@@ -54,6 +54,7 @@ static_assert(sizeof(Constants) <= rhi::kPushConstantBytes);
 constexpr uint32_t kMaxVertices = 1'000'000;
 constexpr uint32_t kMaxIndices = 4'000'000;
 constexpr uint32_t kMaxMaterials = 4096;
+constexpr VkClearColorValue kSky{.float32 = {0.02f, 0.03f, 0.05f, 1.f}};
 
 } // namespace
 
@@ -263,7 +264,18 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
     return {};
 }
 
+VkClearColorValue Scene::background() const {
+    return views_.size() > 1 ? VkClearColorValue{.float32 = {0.f, 0.f, 0.f, 1.f}} : kSky;
+}
+
 void Scene::draw(VkCommandBuffer commands) const {
+    if (views_.size() > 1) {
+        const VkClearAttachment sky{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .clearValue = {.color = kSky}};
+        for (const ViewDraw& view : views_) {
+            const VkClearRect area{.rect = view.rect, .layerCount = 1};
+            vkCmdClearAttachments(commands, 1, &sky, 1, &area);
+        }
+    }
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     device_.bind_globals(commands);
     vkCmdBindIndexBuffer(commands, device_.get(indices_).buffer, 0, VK_INDEX_TYPE_UINT32);

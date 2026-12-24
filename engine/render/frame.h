@@ -68,7 +68,8 @@ struct View {
     uint8_t slot = 0; // the PlayerSlot looking through it
 };
 
-// The screen divided between 1 to 4 players: whole, left and right halves, or quarters.
+// The screen divided between 1 to 4 players: whole, left and right halves, or quarters, with one left black
+// for 3. The renderer draws a thin black line between views.
 std::vector<Rect> split_screen(uint32_t players);
 
 struct Sun {

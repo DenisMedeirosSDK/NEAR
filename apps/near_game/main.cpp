@@ -161,27 +161,6 @@ bool report(const nr::Result<T>& result) {
     return static_cast<bool>(result);
 }
 
-// The screen divided between the players that have something to follow in the World.
-std::vector<nr::render::View> player_views(const nr::World& world, const game::LocalPlayers& players,
-                                           const game::Extractor& extractor, float alpha) {
-    std::vector<nr::render::View> views;
-    for (const game::LocalPlayer& player : players.players()) {
-        if (const nr::Result<nr::Transform> body = extractor.player(player.slot, alpha)) {
-            views.push_back({.camera = game::third_person(world, body->position, player.yaw, player.pitch),
-                             .rect = {},
-                             .slot = player.slot});
-        }
-    }
-    if (!views.empty()) {
-        const std::vector<nr::render::Rect> rects =
-            nr::render::split_screen(static_cast<uint32_t>(views.size()));
-        for (size_t i = 0; i < views.size(); ++i) {
-            views[i].rect = rects[i];
-        }
-    }
-    return views;
-}
-
 int run(const Options& options) {
     nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
     if (!report(scene)) {
@@ -246,6 +225,7 @@ int run(const Options& options) {
         },
         assets.root());
     nr::render::Frame frame;
+    std::vector<game::PlayerLook> looks;
     std::vector<nr::render::View> scene_view; // until somebody plays
     if (renderer) {
         if (!report(extractor.capture(world))) {
@@ -316,7 +296,11 @@ int run(const Options& options) {
         // The lines are where the bodies are now, so the meshes go there too instead of in between.
         const float alpha = panel.colliders ? 1.f : static_cast<float>(step.alpha());
         extractor.extract(alpha, frame);
-        frame.views = player_views(world, players, extractor, alpha);
+        looks.clear();
+        for (const game::LocalPlayer& player : players.players()) {
+            looks.push_back({.slot = player.slot, .yaw = player.yaw, .pitch = player.pitch});
+        }
+        frame.views = game::player_views(world, extractor, looks, alpha);
         if (frame.views.empty()) {
             frame.views = scene_view;
         }
