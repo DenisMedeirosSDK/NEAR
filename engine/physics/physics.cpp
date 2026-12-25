@@ -523,50 +523,60 @@ void move_kinematic(World& world, PhysicsWorld& physics) {
     }
 }
 
+void move_character(World& world, PhysicsWorld& physics, Entity entity, CharacterRecord& record) {
+    const Vec3 fall = from_jolt(physics.system.GetGravity()) * kTickSeconds;
+    JPH::CharacterVirtual& body = *record.character;
+    auto& character = world.registry.get<Character>(entity);
+    auto& transform = world.registry.get<Transform>(entity);
+    const Vec3 start = transform.position;
+    Vec3 ground{0.f};
+    if (from_jolt(body.GetPosition()) != start) {
+        body.SetPosition(to_jolt(start)); // the game put it somewhere else
+    } else if (character.on_ground) {
+        body.UpdateGroundVelocity();
+        ground = from_jolt(body.GetGroundVelocity());
+    }
+    const Vec3 wanted = character.velocity + ground + fall;
+    physics.stand_still.standing = horizontal(character.velocity) == Vec3(0.f);
+
+    JPH::CharacterVirtual::ExtendedUpdateSettings steps;
+    steps.mWalkStairsStepUp = {0.f, record.settings.step_height, 0.f};
+    steps.mStickToFloorStepDown = {0.f, -record.settings.step_height, 0.f};
+    body.SetLinearVelocity(to_jolt(wanted));
+    body.ExtendedUpdate(kTickSeconds, physics.system.GetGravity(), steps,
+                        physics.system.GetDefaultBroadPhaseLayerFilter(LayerCharacter),
+                        physics.system.GetDefaultLayerFilter(LayerCharacter), {}, {}, physics.temp);
+    transform.position = from_jolt(body.GetPosition());
+
+    const bool stood = character.on_ground;
+    const bool rising = wanted.y - ground.y > 0.1f; // a jump still touches the ground in its first tick
+    character.on_ground = !rising && body.GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+    if (character.on_ground) {
+        if (!stood) {
+            character.velocity = wanted - from_jolt(body.GetGroundVelocity());
+        }
+        character.velocity.y = 0.f;
+    } else {
+        character.velocity = wanted;
+        // A ceiling ends a jump, and what slows a fall slows it for good.
+        const float climbed = (transform.position.y - start.y) / kTickSeconds;
+        character.velocity.y =
+            wanted.y > 0.f ? std::clamp(climbed, 0.f, wanted.y) : std::clamp(climbed, wanted.y, 0.f);
+    }
+}
+
 // Before Jolt's step, so that what they push and stand on answers in the same tick.
 void move_characters(World& world, PhysicsWorld& physics) {
-    const Vec3 fall = from_jolt(physics.system.GetGravity()) * kTickSeconds;
     for (auto& [entity, record] : physics.characters) {
-        JPH::CharacterVirtual& body = *record.character;
-        auto& character = world.registry.get<Character>(entity);
-        auto& transform = world.registry.get<Transform>(entity);
-        const Vec3 start = transform.position;
-        Vec3 ground{0.f};
-        if (from_jolt(body.GetPosition()) != start) {
-            body.SetPosition(to_jolt(start)); // the game put it somewhere else
-        } else if (character.on_ground) {
-            body.UpdateGroundVelocity();
-            ground = from_jolt(body.GetGroundVelocity());
-        }
-        const Vec3 wanted = character.velocity + ground + fall;
-        physics.stand_still.standing = horizontal(character.velocity) == Vec3(0.f);
-
-        JPH::CharacterVirtual::ExtendedUpdateSettings steps;
-        steps.mWalkStairsStepUp = {0.f, record.settings.step_height, 0.f};
-        steps.mStickToFloorStepDown = {0.f, -record.settings.step_height, 0.f};
-        body.SetLinearVelocity(to_jolt(wanted));
-        body.ExtendedUpdate(kTickSeconds, physics.system.GetGravity(), steps,
-                            physics.system.GetDefaultBroadPhaseLayerFilter(LayerCharacter),
-                            physics.system.GetDefaultLayerFilter(LayerCharacter), {}, {}, physics.temp);
-        transform.position = from_jolt(body.GetPosition());
-
-        const bool stood = character.on_ground;
-        const bool rising = wanted.y - ground.y > 0.1f; // a jump still touches the ground in its first tick
-        character.on_ground =
-            !rising && body.GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
-        if (character.on_ground) {
-            if (!stood) {
-                character.velocity = wanted - from_jolt(body.GetGroundVelocity());
-            }
-            character.velocity.y = 0.f;
-        } else {
-            character.velocity = wanted;
-            // A ceiling ends a jump, and what slows a fall slows it for good.
-            const float climbed = (transform.position.y - start.y) / kTickSeconds;
-            character.velocity.y =
-                wanted.y > 0.f ? std::clamp(climbed, 0.f, wanted.y) : std::clamp(climbed, wanted.y, 0.f);
-        }
+        move_character(world, physics, entity, record);
     }
+}
+
+void forget_removed(PhysicsWorld& physics) {
+    for (const JPH::uint32 id : physics.removed) {
+        physics.entities.erase(id);
+    }
+    physics.removed.clear();
 }
 
 void write_back(World& world, PhysicsWorld& physics) {
@@ -892,10 +902,45 @@ void step(World& world) {
     write_back(world, *physics);
     emit_contacts(world, *physics);
     // Their lost contacts were reported in this update; nothing refers to them any more.
-    for (const JPH::uint32 id : physics->removed) {
-        physics->entities.erase(id);
+    forget_removed(*physics);
+}
+
+void follow(World& world) {
+    PhysicsWorld* physics = find_physics(world);
+    if (physics == nullptr) {
+        return;
     }
-    physics->removed.clear();
+    remove_gone(world, *physics);
+    add_new(world, *physics);
+    forget_removed(*physics);
+    JPH::BodyInterface& bodies = physics->system.GetBodyInterface();
+    for (const auto& [entity, record] : physics->bodies) {
+        if (record.body.motion != Motion::Static) {
+            const auto& transform = world.registry.get<Transform>(entity);
+            bodies.SetPositionRotationAndVelocity(record.id, to_jolt(transform.position),
+                                                  to_jolt(transform.rotation), JPH::Vec3::sZero(),
+                                                  JPH::Vec3::sZero());
+        }
+    }
+    for (auto& [entity, record] : physics->characters) {
+        record.character->SetPosition(to_jolt(world.registry.get<Transform>(entity).position));
+    }
+    // What each one stands on, which its next move starts from. After all of them are in place.
+    for (auto& [entity, record] : physics->characters) {
+        record.character->RefreshContacts(physics->system.GetDefaultBroadPhaseLayerFilter(LayerCharacter),
+                                          physics->system.GetDefaultLayerFilter(LayerCharacter), {}, {},
+                                          physics->temp);
+    }
+}
+
+void move_alone(World& world, Entity character) {
+    PhysicsWorld* physics = find_physics(world);
+    if (physics == nullptr) {
+        return;
+    }
+    if (const auto found = physics->characters.find(character); found != physics->characters.end()) {
+        move_character(world, *physics, character, found->second);
+    }
 }
 
 void static_triangles(const World& world, std::vector<Vec3>& corners) {

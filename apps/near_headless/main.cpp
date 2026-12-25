@@ -1,4 +1,4 @@
-// Simulation without window or GPU: what `near sim` runs, the base of tests and, later, the dedicated host.
+// Simulation without window or GPU: what `near sim`, `near replay` and `near net` run, and the base of tests.
 // Contract (docs/FERRAMENTAL.md, section 4): summary on stdout, errors on stderr, exit code 0 only on
 // success.
 
@@ -19,6 +19,7 @@
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
+#include "network.h"
 #include "physics/physics.h"
 #include "sim/replay.h"
 #include "sim/scene.h"
@@ -55,6 +56,11 @@ struct Options {
     std::string save_state;
     std::string assets = "assets";
     std::string check_assets;
+    std::optional<uint64_t> clients;
+    std::optional<uint64_t> find_seconds;
+    uint64_t delay_ms = 0;
+    uint64_t jitter_ms = 0;
+    uint64_t loss_percent = 0;
     bool verify = false;
     bool fix = false;
 };
@@ -74,6 +80,12 @@ constexpr std::string_view kUsage =
   --save-state FILE  write the final state, for --load-state
   --verify        with --replay, compare the hashes and stop at the first difference
   --dump-events FILE  write every event of every tick as JSON lines
+  --net N         play the scene as a host with N clients, on a network in memory; --bots are the host's
+                  players (default 1), and each client has one. The next three are of that network:
+  --delay MS      time of each message, one way
+  --jitter MS     up to this much more, drawn for each message
+  --loss PERCENT  messages that do not arrive
+  --find SECONDS  list the games that others host on the local network
   --assets DIR    folder that prefab paths are relative to (default assets)
   --check-assets DIR  load every scene and prefab under DIR and compare each JSON file with its canonical form
   --fix           with --check-assets, rewrite files that load but are not canonical)";
@@ -118,7 +130,9 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.assets = value;
         } else if (arg == "--check-assets") {
             options.check_assets = value;
-        } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots" || arg == "--threads") {
+        } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots" || arg == "--threads" ||
+                   arg == "--net" || arg == "--delay" || arg == "--jitter" || arg == "--loss" ||
+                   arg == "--find") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
                 std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
@@ -130,6 +144,16 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
                 options.seed = number;
             } else if (arg == "--threads") {
                 options.threads = number;
+            } else if (arg == "--net") {
+                options.clients = number;
+            } else if (arg == "--delay") {
+                options.delay_ms = *number;
+            } else if (arg == "--jitter") {
+                options.jitter_ms = *number;
+            } else if (arg == "--loss") {
+                options.loss_percent = *number;
+            } else if (arg == "--find") {
+                options.find_seconds = number;
             } else {
                 options.bots = *number;
             }
@@ -138,7 +162,7 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             return std::nullopt;
         }
     }
-    if (!options.check_assets.empty()) {
+    if (!options.check_assets.empty() || options.find_seconds) {
         return options;
     }
     if (options.scene.empty() == options.replay.empty()) {
@@ -148,6 +172,20 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     if (options.bots > nr::kMaxPlayers || (options.bots > 0 && !options.replay.empty())) {
         std::println(stderr, "error: --bots takes 0..{} and cannot be used with --replay", nr::kMaxPlayers);
         return std::nullopt;
+    }
+    if (options.clients) {
+        options.bots = std::max<uint64_t>(options.bots, 1);
+        if (options.scene.empty() || *options.clients == 0 ||
+            *options.clients + options.bots > nr::kMaxPlayers) {
+            std::println(
+                stderr, "error: --net needs --scene and at least 1 client; with the host's, up to {} players",
+                nr::kMaxPlayers);
+            return std::nullopt;
+        }
+        if (options.loss_percent > 90) {
+            std::println(stderr, "error: --loss goes from 0 to 90, got {}", options.loss_percent);
+            return std::nullopt;
+        }
     }
     if (!options.load_state.empty() && !options.replay.empty()) {
         std::println(stderr,
@@ -375,9 +413,24 @@ int main(int argc, char** argv) {
     nr::log::init({.console_level = nr::log::Level::Warn, .jsonl_path = {}});
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);
-    const int code = !options                        ? kUsageError
-                     : options->check_assets.empty() ? run(*options)
-                                                     : check_assets(*options);
+    int code = kUsageError;
+    if (options && !options->check_assets.empty()) {
+        code = check_assets(*options);
+    } else if (options && options->find_seconds) {
+        code = find_games(options->assets, static_cast<double>(*options->find_seconds));
+    } else if (options && options->clients) {
+        code = run_network({.scene = options->scene,
+                            .assets = options->assets,
+                            .ticks = options->ticks.value_or(1800),
+                            .seed = options->seed.value_or(1),
+                            .clients = *options->clients,
+                            .host_players = options->bots,
+                            .delay_ms = static_cast<double>(options->delay_ms),
+                            .jitter_ms = static_cast<double>(options->jitter_ms),
+                            .loss_percent = static_cast<double>(options->loss_percent)});
+    } else if (options) {
+        code = run(*options);
+    }
     nr::log::shutdown();
     return code;
 }

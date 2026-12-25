@@ -146,6 +146,21 @@ TEST_CASE("report: a game that started from a saved state is replayed from it") 
     CHECK(again.state() == first.state());
 }
 
+TEST_CASE("report: in somebody else's game there is the state, and no replay") {
+    const TempDir temp;
+    Arena played;
+    Recorder ignored({"arena.json", 0, 1, {}});
+    played.play(ignored, 20);
+    const Result<std::filesystem::path> folder =
+        game::write_report(temp / "reports", {.world = &played.world});
+    REQUIRE(folder);
+    CHECK_FALSE(std::filesystem::exists(*folder / "input.replay"));
+    CHECK(read_text(*folder / "info.json")->contains(R"("tick": 20)"));
+    Arena loaded;
+    REQUIRE(load_state(loaded.world, *folder / "now.state"));
+    CHECK(loaded.state() == played.state());
+}
+
 TEST_CASE("report: a damaged or missing state says which file it is") {
     const TempDir temp;
     Arena arena;

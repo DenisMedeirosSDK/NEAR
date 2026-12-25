@@ -2,9 +2,9 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 6. **Próxima etapa:** 6.1, detalhar a fase.
+**Fase atual:** 7. **Próxima etapa:** 7.1, detalhar a fase.
 
-Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 5 estão detalhadas. As fases 6 e 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
+Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 6 estão detalhadas. A 7 está em linhas gerais e é detalhada ao começar, com o que se aprendeu até lá.
 
 ---
 
@@ -223,13 +223,51 @@ Resultado: o Coroa tem som, menus, personagens animados e partículas, e vai do 
 - Mudar os bots muda o hash final do `split_4`. As referências do `near bench` são regravadas na própria etapa.
 - Sons e personagem são gerados por script em `assets/_source/`, como os modelos atuais. Se não agradarem na 5.14, troca-se o arquivo sem mexer no código.
 
+### Fase 6: Rede local
+
+Resultado: até 4 pessoas jogam o Coroa, cada uma no seu PC ou dividindo a tela de algum, na mesma rede. Quem abre a partida joga e é o host: não há servidor à parte (pedido do usuário em 2026-12-25). O jogo em uma só máquina continua sem passar pela rede.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **6.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 6` |
+| [x] | **6.2** Módulo `net` com `ITransport`: mensagens confiáveis em ordem e não confiáveis, até 1200 bytes nestas. `Loopback`, em memória, com atraso, variação e perda sorteados por semente. O tempo entra por parâmetro | Tudo o que é confiável chega uma vez e em ordem com 30% de perda; a mesma semente dá a mesma entrega | `feat(net): adiciona transporte em memória` |
+| [x] | **6.3** ENet como segunda implementação de `ITransport` | Os testes da 6.2 passam nos dois, com o ENet em `127.0.0.1`; host ausente e queda são percebidos dentro do prazo | `feat(net): adiciona ENet` |
+| [x] | **6.4** Conexão: versão do protocolo, hash dos dados e do formato do estado; o host distribui os slots, de 1 a 4 por máquina, e manda o estado completo a quem entra | Versão ou dados diferentes, partida cheia e pacote corrompido são recusados com o motivo em texto; quem entra no meio da partida tem o mesmo hash do host | `feat(net): adiciona conexão` |
+| [x] | **6.5** Comandos do cliente a 60 Hz, repetindo os últimos, e fila por cliente no host. Quem cai deixa o slot parado, e o próximo a entrar o assume | Com 5% de perda, quase nenhum tick do host fica sem comando; o replay gravado no host dá o mesmo hash | `feat(net): envia comandos ao host` |
+| [x] | **6.6** Snapshots em delta a 30 Hz, contra o último que o cliente confirmou, com posição e rotação quantizadas. Vai tudo o que está em componentes, comparado byte a byte: o que não mudou não ocupa nada | Depois de perdas, o estado replicado do cliente é o do host; abaixo de 100 KB/s por cliente, medido na arena com 4 bots | `feat(net): adiciona snapshots em delta` |
+| [x] | **6.7** O `World` do cliente: interpola os outros e repete os eventos do host no tick certo, para que placar, som, animação e partículas funcionem sem mudança. `near net <cena>` roda host e clientes em memória e diz em texto banda, atraso e erro | Com 100 ms e 5% de perda, o movimento não salta e cada evento acontece uma vez | `feat(net): adiciona interpolação e near net` |
+| [x] | **6.8** Predição do próprio personagem: anda na hora e, quando o host responde, refaz os comandos ainda não confirmados | Sem obstáculo, o erro de predição é zero; ao ser empurrado, a correção é suave; o custo cabe no tick | `feat(net): adiciona predição` |
+| [x] | **6.9** O jogo aberto como host ou cliente: `near run --host` e `near run --join <endereço>` | Dois processos do `near run`, sem tela, um host e um cliente, jogam uma partida até o fim, no CI | `feat(game): joga em rede` |
+| [x] | **6.10** Descoberta por broadcast UDP | Um host aparece em menos de 2 s e some quando fecha; pacote estranho é ignorado | `feat(net): descobre partidas na rede` |
+| [x] | **6.11** Menus: criar partida, entrar numa da lista ou por endereço, sala de espera, e os avisos de recusa e de queda. Em rede, o menu de pausa não para o jogo | Teste vai do título ao resultado e de volta com dois `Flow` ligados por `Loopback`; imagens de cada tela | `feat(game): adiciona partida em rede` |
+| [x] | **6.12** Ajuste ao orçamento, só do que a medição apontar | OTIMIZACOES, seções 2 e 8, com número antes e depois | `feat(net): mede o custo da rede`: tudo coube, e nada foi otimizado |
+| [x] | **6.13** `near pack`: o jogo num `.zip`, para quem não tem o repositório | A cópia roda da própria pasta, sem nada desta máquina no `PATH` | `feat(tools): empacota o jogo para outros PCs` |
+| [x] | **6.14** **[VOCÊ]** Jogar com dois PCs; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 6` |
+
+**Ordem:** o ENet vem logo depois do `Loopback` para que a interface nasça servindo aos dois, e para o CI do Linux ver cedo o código de soquetes. Todo o resto é desenvolvido e testado em memória, com atraso e perda à vontade.
+
+**Decisões:**
+- **O cliente tem um `World` comum**, e a rede escreve nele. `game/present` continua lendo um `World` e não sabe que há rede.
+- **Quem entra recebe um snapshot completo**, o mesmo de `--save-state`: 14,7 KB na arena com 4 jogadores. Ele só carrega no mesmo formato, e por isso a conexão confere isso antes.
+- **Se o host sai, a partida acaba para todos**, com aviso. Se outro sai, o jogo continua.
+- **O host não espera ninguém.** Se falta o comando de um tick, repete o último. O cliente não precisa acertar o relógio com o dele: o host consome um comando por tick de cada fila e diz qual foi.
+- **Só o próprio personagem é previsto.** Coroa, portas, caixas e os outros jogadores são sempre os do host, com cerca de 100 ms de atraso.
+- **O replay do host serve para tudo**, porque grava os comandos que ele usou, venham de onde vierem.
+
+**Fica de fora:** servidor dedicado, internet (criptografia, NAT), migração de host, compensação de atraso no empurrão e chat.
+
+**Riscos:**
+- O `CharacterVirtual` previsto encosta em caixas e jogadores que estão no passado. Se a correção aparecer, o cliente ignora esses contatos.
+- Firewall do Windows: a primeira execução como host pede permissão, e sem ela ninguém entra. O jogo precisa dizer isso.
+- Os headers de soquete do Windows definem `near` e `far`; eles não saem de `engine/net`.
+- Broadcast não funciona em toda rede (Wi-Fi com isolamento de clientes, por exemplo). Por isso existe a entrada por endereço.
+- Windows e Linux jogando juntos não é testado: o host tem a autoridade, então não exige determinismo, mas o estado completo pede o mesmo formato do Jolt.
+
 ---
 
 ## 4. Fases em linhas gerais
 
 Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
-
-**Fase 6, Rede local:** `ITransport` com `Loopback`, atraso e perda · conexão com versão de protocolo e hash de dados · snapshots em delta · interpolação · predição do próprio personagem · ENet · descoberta de partidas · host dedicado · **[VOCÊ]** teste com dois PCs.
 
 **Fase 7, Editor:** app separado que abre cena · recarga quando o arquivo muda em disco · hierarquia · inspetor por reflexão · gizmos · desfazer e refazer · jogar a partir do editor.
 
@@ -253,6 +291,5 @@ O usuário autorizou o merge automático ao fim de cada fase (2026-12-20). Se o 
 Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolver.
 
 - **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
-- **Quedas raras nos testes, sem causa conhecida:** as duas foram com os quatro presets testando ao mesmo tempo, e nenhuma se repetiu. Em 2026-12-24, no `dev`, em `rhi: a window is drawn to while it is resized, minimized and restored`. Depois, no `clang`, no primeiro teste de `ui`, pouco depois do da janela: salto para um endereço do heap que não é código. Não apareceu em 236 execuções dos testes de `ui`, em 13 suítes completas, no ASan nem em duas suítes no heap verificador do Windows, e nenhuma DLL de overlay estava no processo. O relato de queda agora mostra a pilha de quem falhou, mesmo num salto desses, e diz se foi fora da thread principal: se voltar, comece por ele.
+- **Quedas raras nos testes, no driver de vídeo:** só ocorreram com os quatro presets testando ao mesmo tempo. Em 2026-12-24, uma no `dev`, no teste da janela, e uma no `clang`, num teste de `ui`, sem pilha útil. Em 2026-12-25, no `dev`, num teste de imagem, o relato mostrou onde: uma thread do próprio driver da NVIDIA (`nvoglv64`, 582.78) chamou o endereço 0 durante a criação de pipelines, sem código nosso na pilha. No mesmo momento, o `ship` travou num teste de imagem até o tempo limite; dele não há pilha, então a causa não está provada. Os dois passaram em seguida. Rode no máximo dois presets ao mesmo tempo; se voltar assim, ou com código nosso na pilha, investigue.
 - **Som, personagem e efeitos:** o usuário aprovou o fechamento da fase 5 em 2026-12-25, sem comentar sons, música, personagem, partículas nem bots. Se algo não agradar, troca-se o arquivo em `assets/` ou o script em `assets/_source/`.
-- **Multiplayer local:** o plano assume mesma tela (fase 3) e depois rede local (fase 6). Aguarda confirmação do usuário.

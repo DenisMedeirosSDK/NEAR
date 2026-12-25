@@ -44,8 +44,11 @@ nr::Result<std::filesystem::path> write_report(const std::filesystem::path& repo
     info.add("version", nr::json::Value::from_int(1));
     info.add("time", nr::json::Value::from_string(time));
     info.add("reason", nr::json::Value::from_string(report.crash.empty() ? "asked" : "crash"));
-    info.add("scene", nr::json::Value::from_string(report.replay->scene));
-    const uint64_t tick = report.replay->ticks.empty() ? 0 : report.replay->ticks.back().tick;
+    uint64_t tick = report.world != nullptr ? report.world->tick : 0;
+    if (report.replay != nullptr) {
+        info.add("scene", nr::json::Value::from_string(report.replay->scene));
+        tick = report.replay->ticks.empty() ? 0 : report.replay->ticks.back().tick;
+    }
     info.add("tick", nr::json::Value::from_int(static_cast<int64_t>(tick)));
     for (const nr::json::Member& member : report.info.members) {
         info.add(member.key, member.value);
@@ -56,14 +59,16 @@ nr::Result<std::filesystem::path> write_report(const std::filesystem::path& repo
     }
 
     // The most useful first: a crash may have left little that still works.
-    nr::Result<void> written =
-        nr::write_text_atomic(folder / "input.replay", nr::write_replay(*report.replay));
+    nr::Result<void> written;
+    if (report.replay != nullptr) {
+        written = nr::write_text_atomic(folder / "input.replay", nr::write_replay(*report.replay));
+    }
     const auto then = [&](auto&& write) {
         if (written) {
             written = write();
         }
     };
-    if (!report.replay->state.empty()) {
+    if (report.replay != nullptr && !report.replay->state.empty()) {
         then([&] { return nr::write_atomic(folder / report.replay->state, report.start_state); });
     }
     if (!report.crash.empty()) {

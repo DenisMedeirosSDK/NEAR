@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-25):** fases 0 a 5 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas e navegação. Rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 6 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação e rede local. O editor ainda é projeto. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -48,13 +48,14 @@ NEAR/
     audio/  ui/
   game/
     sim/                        regras do jogo (não conhece tela nem som)
+    net/                        o que um jogo em rede precisa saber das regras: a predição
     input/                      dispositivos → jogadores → PlayerCommand
     config/                     arquivos de configuração do próprio jogo
     flow/                       do título ao resultado: menus, pausa e quem joga
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
-    near_headless/              simulação sem GPU: testes e host dedicado
+    near_headless/              simulação sem GPU, para testes
     near_cooker/                cozinha os assets que mudaram
     near_listen/                grava o que se ouviria
     editor/                     ferramenta humana (fase 7)
@@ -231,7 +232,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 
 ## 6. Multiplayer local
 
-"Local" aqui cobre dois casos: **mesma tela** (até 4 jogadores, tela dividida ou câmera compartilhada) e **rede local**. O primeiro entra cedo; o segundo fica preparado na estrutura e é implementado na fase 6.
+"Local" aqui cobre dois casos: **mesma tela** (até 4 jogadores, tela dividida ou câmera compartilhada) e **rede local**. O primeiro veio na fase 3, e o segundo, na 6. Os dois se misturam: cada PC da partida pode ter mais de uma pessoa.
 
 ### 6.1 Regras válidas desde o primeiro dia
 
@@ -261,11 +262,19 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 
 ### 6.3 Rede local
 
-- **Um dos jogadores é o host, com autoridade.** O `near_headless` serve como host dedicado.
-- Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 20-30 Hz.
-- O cliente interpola as outras entidades e faz predição **só do próprio personagem**. `CharacterVirtual` do Jolt ajuda: ele é atualizado em chamada própria, fora do passo da física, e pode ser ressimulado sozinho.
+- **Quem abre a partida é o host, com autoridade, e joga como os outros.** Não há servidor à parte (pedido do usuário). Se ele sai, a partida acaba para todos.
+- Quem entra recebe o estado completo, o mesmo do snapshot. Por isso a conexão confere antes a versão do protocolo, o formato do estado e o hash das cenas e prefabs.
+- O cliente não acerta o relógio com o do host: este tem uma fila de comandos por cliente, consome um por tick e, se falta, repete o último.
+- Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 30 Hz, contra o último que o cliente confirmou.
+- O snapshot leva todos os componentes (`engine/net/world_state.h`), comparados byte a byte com o que o cliente já tem: o que não mudou não ocupa nada, e não há lista do que replicar para esquecer de atualizar. Um componente que muda sempre pode ter uma forma menor, em `engine/sim/wire.h`: o `Transform` vai em 15 bytes, com milímetros. A arena com 4 jogadores custa cerca de 12 KB/s por cliente.
+- **O cliente tem um `World` comum, que não simula**: `Client::tick` o leva ao tick seguinte do host, com os eventos dele, e `game/present` não sabe que há rede (`engine/net/playback.h`). Entre dois snapshots, o que se move é interpolado; o resto e os eventos já são os do segundo. Quem anda mais de 1 m por tick foi posto em outro lugar, e não passa pelo meio.
+- **Eventos vão no snapshot**: todos os que aconteceram desde o último confirmado. Quem o recebe tem todos os anteriores, e cada um acontece uma vez, no tick certo.
+- O atraso da exibição se ajusta sozinho: se falta o próximo tick, o cliente espera um; se sobra por dois segundos, adianta alguns. Com 100 ms e 5% de perda, fica cerca de 180 ms atrás do host.
+- **O próprio personagem não espera a rede.** O cliente interpola as outras entidades e prevê **só** os jogadores daquela máquina (`game/net/prediction.h`): um segundo `World` recebe o estado mais novo do host e refaz nele os comandos ainda não confirmados, com as mesmas funções da simulação (`walk_player`, `start_push`) e o `CharacterVirtual` do Jolt, que anda sem um passo da física. Com o caminho livre, o resultado é o do host. O que não se prevê (um empurrão, o corpo de outro jogador, uma caixa) vira correção, que some aos poucos em um quarto de segundo. Custa 0,04 ms por tick, 0,2 no p99.
 - `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
-- Descoberta de partidas por broadcast UDP. Conexão recusada com mensagem clara se versão do protocolo ou hash dos dados divergir.
+- **`game::Online` (`game/net/online.h`) é tudo o que o jogo sabe da rede**: ou é o host, e soma os comandos dos outros antes de cada tick, ou entrou na partida de alguém, e segue o host em vez de simular. Cada slot é o mesmo em todas as máquinas: as pessoas ficam com os mais baixos que estão livres, e os robôs, com os mais altos.
+- Só o host começa a partida e o que vem depois dela. Pausar em rede não para o jogo: quem pausou fica parado.
+- **Descoberta** (`engine/net/discovery.h`): quem procura pergunta por broadcast, em cada rede da máquina, duas vezes por segundo (porta UDP 47601), e cada host responde só a quem perguntou, com nome, porta, jogadores e vagas. Assim, só o host precisa da permissão do firewall. A lista mostra também as partidas de outra versão: quem tenta entrar lê o motivo da recusa. Uma partida some 1,5 s depois de parar de responder.
 
 **Por que não lockstep ou rollback:** exigem determinismo perfeito e, no rollback, ressimular toda a física várias vezes por frame. Na rede local a latência é baixa e o host autoritativo resolve com menos risco. O determinismo e os snapshots deixam a porta aberta se o jogo for, por exemplo, de luta.
 
@@ -273,7 +282,9 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 
 As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `game/sim/match.h`. A cena que tem um componente `match` tem partida; sem ele, os jogadores só andam. Os valores (pontos, tempos, alcance do empurrão) são campos dos componentes `match`, `crown` e `player_controlled`, e a cena ou o prefab os muda.
 
-O caminho do título ao resultado e de volta é uma tabela de estados em `game/flow/flow.cpp`: `title`, `lobby`, `playing`, `paused`, `results` e as opções. Ela não conhece janela nem desenho: lê os dispositivos, diz o que a simulação recebe a cada tick e descreve a tela em dados, que `ui/menu.rml` mostra. Por isso um teste a percorre inteira só com input. Os menus ficam fora da simulação: pausado, nenhum tick roda, e cada partida começa de um `World` novo, para o replay ter só ela. Quem pede o início da partida à simulação é o fluxo, com `kStart`, que nenhum dispositivo envia. As opções ficam em `.near/settings.json`.
+O caminho do título ao resultado e de volta é uma tabela de estados em `game/flow/flow.cpp`: `title`, `network`, `address`, `connecting`, `lobby`, `playing`, `paused`, `results`, `problem` e as opções. Ela não conhece janela nem desenho: lê os dispositivos, diz o que a simulação recebe a cada tick e descreve a tela em dados, que `ui/menu.rml` mostra. Por isso um teste a percorre inteira só com input. Os menus ficam fora da simulação: pausado, nenhum tick roda, e cada partida começa de um `World` novo, para o replay ter só ela. Quem pede o início da partida à simulação é o fluxo, com `kStart`, que nenhum dispositivo envia. As opções e o último endereço digitado ficam em `.near/settings.json`.
+
+O fluxo também não conhece a rede. Quem o usa diz, a cada quadro, o que ela mostra (`game::Network`: partidas achadas, slots de outras máquinas, se foi aceito, por que acabou), e ele responde o que fazer: abrir a partida, entrar numa ou sair (`Flow::Outcome`). Na sala de espera em rede, o `World` do host já roda, com todos parados, porque é por ele que cada um vê quem chegou; a partida começa de um `World` novo, como sempre. As pessoas de um computador entram antes de procurar a partida, que reserva um lugar para cada uma.
 
 A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
 

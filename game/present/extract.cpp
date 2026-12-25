@@ -46,16 +46,6 @@ nr::render::Light lamp(const nr::Light& light, const nr::Transform& transform) {
 
 } // namespace
 
-nr::Transform interpolate(const nr::Transform& from, const nr::Transform& to, float alpha) {
-    // The rounding of the mix would move what is still a little each time, and shadows are redrawn for it.
-    if (from.position == to.position && from.rotation == to.rotation && from.scale == to.scale) {
-        return to;
-    }
-    return {.position = glm::mix(from.position, to.position, alpha),
-            .rotation = glm::slerp(from.rotation, to.rotation, alpha),
-            .scale = glm::mix(from.scale, to.scale, alpha)};
-}
-
 Loader loader_for(nr::render::Renderer& renderer) {
     return {
         .model = [&renderer](std::string_view name,

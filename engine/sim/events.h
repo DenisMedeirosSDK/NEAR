@@ -4,6 +4,7 @@
 // World. Producers push during the tick; consumers read at a fixed point of it; presentation reads them after
 // the tick. The queues are emptied when the next tick begins. No callbacks, no virtual base class.
 
+#include "data/binary.h"
 #include "data/json.h"
 #include "data/reflect.h"
 #include "data/serialize.h"
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nr {
@@ -43,6 +45,10 @@ struct EventType {
     void (*clear)(entt::registry& registry) = nullptr;
     void (*collect)(const entt::registry& registry, const data::WriteContext& context, std::string_view name,
                     std::vector<EventLine>& out) = nullptr;
+    // The network: all of them, one after the other. receive() reads one more, and `first` is what the first
+    // of its tick has as its order here.
+    uint32_t (*send)(const entt::registry& registry, data::BinaryWriter& out) = nullptr; // how many
+    void (*receive)(entt::registry& registry, data::BinaryReader& in, uint32_t first) = nullptr;
 };
 
 // The list of events, like the component table: explicit, built by the game.
@@ -61,6 +67,23 @@ public:
                           std::string_view name, std::vector<EventLine>& out) {
             for (const Event<T>& event : registry.ctx().get<EventQueue<T>>().items) {
                 out.push_back({event.sequence, name, data::write(event.data, nullptr, context)});
+            }
+        };
+        type.send = [](const entt::registry& registry, data::BinaryWriter& out) {
+            const std::vector<Event<T>>& items = registry.ctx().get<EventQueue<T>>().items;
+            for (const Event<T>& event : items) {
+                data::save(out, event.sequence);
+                data::save(out, event.data);
+            }
+            return static_cast<uint32_t>(items.size());
+        };
+        type.receive = [](entt::registry& registry, data::BinaryReader& in, uint32_t first) {
+            Event<T> event;
+            data::load(in, event.sequence);
+            data::load(in, event.data);
+            event.sequence += first;
+            if (!in.failed()) {
+                registry.ctx().get<EventQueue<T>>().items.push_back(std::move(event));
             }
         };
         add(std::move(type));

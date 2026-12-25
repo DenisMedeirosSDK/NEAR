@@ -12,6 +12,7 @@ near_module(sim
         rng.cpp
         scene.cpp
         snapshot.cpp
+        wire.cpp
         world.cpp
     PUBLIC
         near::core

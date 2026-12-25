@@ -9,8 +9,47 @@
     <div class="screen" data-if="screen == 'title'">
         <h1>COROA</h1>
         <p class="item" data-class-chosen="item == 'play'">Jogar</p>
+        <p class="item" data-class-chosen="item == 'network'">Jogar em rede</p>
         <p class="item" data-class-chosen="item == 'options'">Opções</p>
         <p class="item" data-class-chosen="item == 'quit'">Sair</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'network'">
+        <h2>Jogar em rede</h2>
+        <p class="note">Pessoas neste computador: {{ people }}. Para mais uma entrar, ela aperta um botão no controle.</p>
+        <p class="item" data-class-chosen="item == 'create'">Criar partida</p>
+        <p class="item game" data-for="game : games" data-class-chosen="game.chosen">{{ game.name }}
+            <span class="small">jogadores: {{ game.players }}, vagas: {{ game.room }}</span></p>
+        <p class="note" data-if="games.size == 0">Procurando partidas na rede...</p>
+        <p class="item" data-class-chosen="item == 'address'">Entrar por endereço</p>
+        <p class="item" data-class-chosen="item == 'back'">Voltar</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'address'">
+        <h2>Endereço da partida</h2>
+        <p class="note">É o que aparece na tela de quem a criou.</p>
+        <div id="address"><p data-for="one : digits" class="digit" data-class-chosen="one.chosen"
+            data-class-last="one.dot">{{ one.digit }}</p></div>
+        <p class="note">Digite os números, ou mude cada um com as setas ou o controle. Confirme para entrar.</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'connecting'">
+        <h2>Entrando na partida...</h2>
+        <p class="item chosen">Cancelar</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'problem'">
+        <h2 data-if="problem == 'lost'">A partida acabou</h2>
+        <h2 data-if="problem == 'port'">Não deu para criar a partida</h2>
+        <h2 data-if="problem != 'lost' &amp;&amp; problem != 'port'">Não deu para entrar</h2>
+        <p class="note" data-if="problem == 'unreachable'">Ninguém respondeu nesse endereço. Confira se a partida está aberta e se o Windows de quem a criou permitiu o jogo na rede.</p>
+        <p class="note" data-if="problem == 'other_version'">Os dois computadores têm versões diferentes do jogo.</p>
+        <p class="note" data-if="problem == 'other_data'">Os dois computadores têm fases diferentes. Copie a mesma versão do jogo para os dois.</p>
+        <p class="note" data-if="problem == 'full'">Não há lugar para todos nessa partida.</p>
+        <p class="note" data-if="problem == 'misunderstood'">Os dois computadores não se entenderam. Tente de novo.</p>
+        <p class="note" data-if="problem == 'lost'">Quem criou a partida saiu, ou a conexão caiu.</p>
+        <p class="note" data-if="problem == 'port'">Não foi possível abrir a partida para a rede.</p>
+        <p class="item chosen">Voltar</p>
     </div>
 
     <div class="screen" data-if="screen == 'lobby'">
@@ -23,11 +62,16 @@
                 <p data-if="player.who == 'gamepad'">Controle</p>
                 <p data-if="player.who == 'lost'">Sem controle</p>
                 <p data-if="player.who == 'bot'">Robô</p>
-                <p data-if="player.who == 'free'">Aperte um botão</p>
+                <p data-if="player.who == 'network'">Em rede</p>
+                <p data-if="player.who == 'free' &amp;&amp; side != 'guest'">Aperte um botão</p>
+                <p data-if="player.who == 'free' &amp;&amp; side == 'guest'">Livre</p>
             </div>
         </div>
-        <p class="item" data-class-chosen="item == 'start'">Começar</p>
-        <p class="item" data-class-chosen="item == 'bots'">Robôs: &lt; {{ bots }} &gt;</p>
+        <p class="note" data-if="side == 'host' &amp;&amp; address != ''">Seu endereço, para quem não achar a partida: {{ address }}</p>
+        <p class="note" data-if="side == 'host' &amp;&amp; address == ''">Este computador não está em nenhuma rede.</p>
+        <p class="note" data-if="side == 'guest'">Quem criou a partida diz quando ela começa.</p>
+        <p class="item" data-if="side != 'guest'" data-class-chosen="item == 'start'">Começar</p>
+        <p class="item" data-if="side != 'guest'" data-class-chosen="item == 'bots'">Robôs: &lt; {{ bots }} &gt;</p>
         <p class="item" data-class-chosen="item == 'back'">Voltar</p>
     </div>
 
@@ -45,6 +89,7 @@
     <div class="screen" data-if="screen == 'paused'">
         <h2>Pausa</h2>
         <p class="note" data-if="owner > 0 &amp;&amp; !lost">do jogador {{ owner }}</p>
+        <p class="note" data-if="side != 'alone'">A partida continua para os outros.</p>
         <p class="note" data-if="lost">O controle do jogador {{ owner }} sumiu. Aperte um botão em um que esteja livre.</p>
         <p class="item" data-class-chosen="item == 'resume'">Continuar</p>
         <p class="item" data-class-chosen="item == 'options'">Opções</p>
@@ -52,7 +97,8 @@
     </div>
 
     <div class="screen low" data-if="screen == 'results'">
-        <p class="item" data-class-chosen="item == 'again'">Jogar de novo</p>
+        <p class="note" data-if="side == 'guest'">Quem criou a partida pode começar outra.</p>
+        <p class="item" data-if="side != 'guest'" data-class-chosen="item == 'again'">Jogar de novo</p>
         <p class="item" data-class-chosen="item == 'leave'">Voltar ao menu</p>
     </div>
 

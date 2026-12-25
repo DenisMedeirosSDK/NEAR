@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import bench, build, check, diff, move, sim
+from . import bench, build, check, diff, move, pack, sim
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -47,6 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--preset", default="dev", choices=presets)
     p.set_defaults(run=sim.cook)
 
+    p = commands.add_parser("pack", parents=[common], help="put the game in a .zip, for machines without this repository")
+    p.set_defaults(run=pack.pack)
+
     p = commands.add_parser("mv", parents=[common], help="move an asset, or a folder of them, and correct who names it")
     p.add_argument("source", help="as in models/crate.glb, with or without assets/")
     p.add_argument("target", help="new path, or an existing folder; the kind of asset stays the same")
@@ -68,6 +71,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=sim.sim)
 
+    p = commands.add_parser("net", parents=[common], help="play a scene with bots on a host and its clients, on a network "
+                                                         "in memory, and say what each client got")
+    p.add_argument("scene", nargs="?", default="arena", help="path, or name under assets/scenes/ (default arena)")
+    p.add_argument("--find", action="store_true", help="instead, list the games that others host on the local network")
+    p.add_argument("--clients", type=int, default=1, help="machines besides the host, with a player each (default 1)")
+    p.add_argument("--bots", type=int, default=1, help="players on the host (default 1)")
+    p.add_argument("--delay", type=int, default=0, help="milliseconds that a message takes, one way (default 0)")
+    p.add_argument("--jitter", type=int, default=0, help="up to this many milliseconds more (default 0)")
+    p.add_argument("--loss", type=int, default=0, help="percentage of messages that do not arrive (default 0)")
+    p.add_argument("--ticks", type=int, default=1800, help="60 per second (default 1800)")
+    p.add_argument("--seed", type=int, default=1, help="of the game and of the network; the same one repeats everything")
+    p.add_argument("--processes", action="store_true",
+                   help="instead, the game itself twice, a host and a guest, through the system's network, until a short match ends")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300)
+    p.set_defaults(run=sim.net)
+
     p = commands.add_parser("run", parents=[common], help="open the game in a window")
     p.add_argument("scene", nargs="?", help="path, or name under assets/scenes/ (default arena)")
     p.add_argument("--size", default="1280x720", help="window size, WIDTHxHEIGHT (default 1280x720)")
@@ -75,6 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
     p.add_argument("--bots", type=int, default=0, help="players who play by themselves, in the last K of the 4 slots")
     p.add_argument("--play", action="store_true", help="straight to the match, without the menu before it")
+    p.add_argument("--host", nargs="?", const="47600", metavar="[ADDRESS:]PORT",
+                   help="let others join from their machines (default port 47600)")
+    p.add_argument("--join", metavar="ADDRESS[:PORT]", help="play in the game that another machine hosts")
     p.add_argument("--load-state", help="continue from a state file, or from the moment of a report: its folder, or last")
     p.add_argument("--report", action="store_true", help="write a report at the end, as F8 does while playing")
     p.add_argument("--fps", type=int, help="frames per second at most (default: the display's refresh rate)")

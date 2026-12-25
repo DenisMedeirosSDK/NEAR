@@ -180,6 +180,25 @@ TEST_CASE("player animation: each thing that happens has its motion") {
     CHECK(stage.extractor.motion(1) != Motion::Win);
 }
 
+TEST_CASE("player animation: a push is seen once, even when the tick it began in was not") {
+    const game::Rig& rig = player_rig();
+    game::Animator still(rig);
+    game::Animator pushing(rig);
+    std::vector<int> moved; // ticks with the hand somewhere else
+    for (int i = 0; i < 150; ++i) {
+        still.update(rig, {});
+        // Over the network, the first that is seen may be a few ticks into the wait.
+        pushing.update(rig, {.push_wait = i < 10 ? 0 : std::max(0, 53 - i)});
+        if (glm::distance(place_of(still, "hand_r"), place_of(pushing, "hand_r")) > 0.05f) {
+            moved.push_back(i);
+        }
+    }
+    REQUIRE(!moved.empty());
+    CHECK(moved.front() >= 10);
+    CHECK(moved.front() < 16);
+    CHECK(moved.back() < 60);
+}
+
 TEST_CASE("player animation: the feet stay on the ground, and hold it while the body passes") {
     const game::Rig& rig = player_rig();
     for (const float speed : {4.f, 7.f}) {
@@ -356,7 +375,7 @@ TEST_CASE("image: the players in every motion, each with its color") {
         Shown{.first = {.on_ground = false, .jumped = true},
               .then = {.rising = 2.f, .on_ground = false},
               .ticks = 20},
-        Shown{.first = {.pushes = true}, .then = {}, .ticks = 14},
+        Shown{.first = {.push_wait = 45}, .then = {}, .ticks = 14},
         Shown{.first = {.on_ground = false, .was_pushed = true}, .then = {.on_ground = false}, .ticks = 20},
         Shown{.first = {.won = true}, .then = {.won = true}, .ticks = 72},
         Shown{.first = {}, .then = {.velocity = {4.f, 0.f}}, .ticks = 50},

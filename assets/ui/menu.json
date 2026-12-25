@@ -29,5 +29,85 @@
       "color": "#d966b3",
       "who": "bot"
     }
+  ],
+  "side": "alone",
+  "people": 1,
+  "address": "192.168.0.10",
+  "problem": "unreachable",
+  "games": [
+    {
+      "name": "Sala",
+      "players": 2,
+      "room": 2,
+      "chosen": true
+    },
+    {
+      "name": "Quarto",
+      "players": 1,
+      "room": 3,
+      "chosen": false
+    }
+  ],
+  "digits": [
+    {
+      "digit": 1,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 9,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 2,
+      "chosen": false,
+      "dot": true
+    },
+    {
+      "digit": 1,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 6,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 8,
+      "chosen": false,
+      "dot": true
+    },
+    {
+      "digit": 0,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 0,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 0,
+      "chosen": false,
+      "dot": true
+    },
+    {
+      "digit": 0,
+      "chosen": true,
+      "dot": false
+    },
+    {
+      "digit": 1,
+      "chosen": false,
+      "dot": false
+    },
+    {
+      "digit": 0,
+      "chosen": false,
+      "dot": false
+    }
   ]
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-// What the people of this machine chose in the options menu, kept from one time to the next. Not an asset:
+// What the people of this machine chose in the menus, kept from one time to the next. Not an asset:
 // near run keeps it in .near/settings.json.
 
 #include "core/error.h"
@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 
 namespace game {
 
@@ -19,10 +20,11 @@ struct Settings {
     int32_t volume = kLoudest; // of everything
     int32_t effects = kLoudest;
     int32_t music = kLoudest;
+    std::string address; // the last one typed to join a game, or empty
 
     bool operator==(const Settings&) const = default;
 };
-NR_REFLECT(Settings, version, volume, effects, music)
+NR_REFLECT(Settings, version, volume, effects, music, address)
 nr::Result<void> nr_validate(const Settings& settings);
 
 // The defaults when there is no file yet.

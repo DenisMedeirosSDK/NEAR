@@ -26,6 +26,9 @@ struct Transform {
 };
 NR_REFLECT(Transform, position, rotation, scale)
 
+// Position and scale move in a straight line, and the rotation takes the short way.
+Transform interpolate(const Transform& from, const Transform& to, float alpha);
+
 // The entity's id in files, dumps and logs: unique in the World. Not in the component table because files
 // write it as the entity's key, not as a component.
 struct Name {

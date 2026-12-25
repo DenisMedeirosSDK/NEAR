@@ -73,53 +73,63 @@ void place_at_start(nr::World& world, nr::Entity player) {
     nr::emit(world, PlayerPlaced{slot, yaw_of(at.rotation)});
 }
 
-void walk_players(nr::World& world) {
-    for (const auto [entity, player, transform] :
-         world.registry.view<PlayerControlled, nr::Transform>().each()) {
-        const nr::PlayerCommand& command = world.players.current[player.slot];
-        const float yaw = nr::yaw_of(command);
-        transform.rotation = nr::quat_from_axis_angle(nr::kUp, yaw);
-        auto* character = world.registry.try_get<nr::physics::Character>(entity);
-        if (character == nullptr) {
-            continue;
-        }
-        const bool acts = can_act(world, player);
-        nr::Vec3 wanted{0.f};
-        if (acts) {
-            const nr::Vec2 move = nr::move_of(command);
-            const nr::Vec3 right{std::cos(yaw), 0.f, -std::sin(yaw)};
-            wanted = right * move.x + forward_of(yaw) * move.y;
-            wanted /= std::max(1.f, glm::length(wanted)); // diagonals are not faster
-            const bool runs = (command.buttons & kRun) != 0 && !has_crown(world, entity);
-            wanted *= runs ? player.run_speed : player.walk_speed;
-        }
-        const nr::Vec3 walking{character->velocity.x, 0.f, character->velocity.z};
-        const float most =
-            (character->on_ground ? player.acceleration : player.air_acceleration) * nr::kTickSeconds;
-        const nr::Vec3 change = wanted - walking;
-        const float size = glm::length(change);
-        const nr::Vec3 now = size <= most ? wanted : walking + change * (most / size);
-        character->velocity.x = now.x;
-        character->velocity.z = now.z;
-        if (acts && character->on_ground && world.players.pressed(player.slot, kJump)) {
-            character->velocity.y = player.jump_speed;
-            nr::emit(world, PlayerJumped{entity});
-        }
+void walk_player(nr::World& world, nr::Entity entity) {
+    const auto& player = world.registry.get<PlayerControlled>(entity);
+    auto& transform = world.registry.get<nr::Transform>(entity);
+    const nr::PlayerCommand& command = world.players.current[player.slot];
+    const float yaw = nr::yaw_of(command);
+    transform.rotation = nr::quat_from_axis_angle(nr::kUp, yaw);
+    auto* character = world.registry.try_get<nr::physics::Character>(entity);
+    if (character == nullptr) {
+        return;
     }
+    const bool acts = can_act(world, player);
+    nr::Vec3 wanted{0.f};
+    if (acts) {
+        const nr::Vec2 move = nr::move_of(command);
+        const nr::Vec3 right{std::cos(yaw), 0.f, -std::sin(yaw)};
+        wanted = right * move.x + forward_of(yaw) * move.y;
+        wanted /= std::max(1.f, glm::length(wanted)); // diagonals are not faster
+        const bool runs = (command.buttons & kRun) != 0 && !has_crown(world, entity);
+        wanted *= runs ? player.run_speed : player.walk_speed;
+    }
+    const nr::Vec3 walking{character->velocity.x, 0.f, character->velocity.z};
+    const float most =
+        (character->on_ground ? player.acceleration : player.air_acceleration) * nr::kTickSeconds;
+    const nr::Vec3 change = wanted - walking;
+    const float size = glm::length(change);
+    const nr::Vec3 now = size <= most ? wanted : walking + change * (most / size);
+    character->velocity.x = now.x;
+    character->velocity.z = now.z;
+    if (acts && character->on_ground && world.players.pressed(player.slot, kJump)) {
+        character->velocity.y = player.jump_speed;
+        nr::emit(world, PlayerJumped{entity});
+    }
+}
+
+void walk_players(nr::World& world) {
+    for (const nr::Entity entity : world.registry.view<PlayerControlled, nr::Transform>()) {
+        walk_player(world, entity);
+    }
+}
+
+bool start_push(nr::World& world, nr::Entity entity) {
+    auto& player = world.registry.get<PlayerControlled>(entity);
+    player.push_wait = std::max(0, player.push_wait - 1);
+    if (player.push_wait > 0 || !can_act(world, player) || !world.players.pressed(player.slot, kPush)) {
+        return false;
+    }
+    player.push_wait = player.push_cooldown_ticks;
+    return true;
 }
 
 void push_players(nr::World& world) {
     const std::array<nr::Entity, nr::kMaxPlayers> players = players_by_slot(world);
     for (const nr::Entity entity : players) {
-        if (entity == nr::kNoEntity) {
+        if (entity == nr::kNoEntity || !start_push(world, entity)) {
             continue;
         }
-        auto& player = world.registry.get<PlayerControlled>(entity);
-        player.push_wait = std::max(0, player.push_wait - 1);
-        if (player.push_wait > 0 || !can_act(world, player) || !world.players.pressed(player.slot, kPush)) {
-            continue;
-        }
-        player.push_wait = player.push_cooldown_ticks;
+        const auto& player = world.registry.get<PlayerControlled>(entity);
         const nr::Vec3 from = world.registry.get<nr::Transform>(entity).position;
         const nr::Vec3 facing = forward_of(nr::yaw_of(world.players.current[player.slot]));
         for (const nr::Entity other : players) {

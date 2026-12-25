@@ -45,10 +45,8 @@ struct Reading {
 
 class LocalPlayers {
 public:
-    // Slots 0..max_players-1; the others are for whoever does not play on a device here.
-    explicit LocalPlayers(Controls controls, uint8_t max_players = kMaxLocalPlayers)
-        : controls_(std::move(controls))
-        , max_players_(max_players) {}
+    explicit LocalPlayers(Controls controls)
+        : controls_(std::move(controls)) {}
 
     // Once per frame.
     void update(const nr::input::Devices& devices, float seconds, const Reading& reading = {});
@@ -58,8 +56,18 @@ public:
     // Everybody leaves, and the next to join is the first.
     void clear();
 
-    // Who already has a slot stays.
-    void set_max_players(uint8_t count) { max_players_ = count; }
+    // The ones that people here may take, the lowest first, one bit each. The others are for whoever does not
+    // play on a device here. Who already has a slot stays.
+    void set_open(uint32_t slots) { open_ = slots; }
+
+    // Into these slots, as many as there are people, in the same order: those that a host gave.
+    void move_to(uint32_t slots);
+
+    // The ones that they have, one bit each.
+    uint32_t slots() const;
+
+    // Null when nobody here has it.
+    const LocalPlayer* find(uint8_t slot) const;
 
     // Once per tick, ordered by slot. A button pressed and released between two ticks still counts, once.
     std::span<const nr::SlotCommand> commands();
@@ -101,8 +109,8 @@ private:
     const LocalPlayer* take_slot(uint32_t device, bool returning);
 
     Controls controls_;
-    uint8_t max_players_;
-    std::vector<LocalPlayer> players_;
+    uint32_t open_ = (1u << kMaxLocalPlayers) - 1u;
+    std::vector<LocalPlayer> players_;                // by slot
     std::array<Buttons, kMaxLocalPlayers> buttons_{}; // by slot
     std::vector<nr::SlotCommand> commands_;
 };

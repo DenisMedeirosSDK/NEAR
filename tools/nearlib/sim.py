@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import build
@@ -214,6 +217,88 @@ def sim(args) -> Result:
                   {"scene": rel(scene), "dump": rel(dump), "ticks": args.ticks})
 
 
+# What a person would press, from the title to a match with somebody else's machine. The host has a robot,
+# because nobody moves the two people.
+HOST_KEYS = ("title:down,title:enter,network:enter,"
+             "lobby:down,lobby:right,lobby:up,lobby:enter")
+GUEST_KEYS = ("title:down,title:enter,network:up,network:up,network:enter,"
+              + "".join("address:left," for _ in range(9))
+              + "".join(f"address:digit{digit}," for digit in "127000000001") + "address:enter")
+
+
+def _net_processes(args, scene: Path) -> Result:
+    """The game as people open it, twice and without a screen: both must see the same match end. First with a
+    game opened by the options, and then through the menus."""
+    env = build.environment()
+    built = build.build_preset(args.preset, env)
+    if not built.ok:
+        return built
+    log = new_log("net")
+    problems, _ = cook_assets(args.preset, env, log)
+    if problems:
+        return _cook_failure(problems, log)
+    data = json.loads(scene.read_text(encoding="utf-8"))
+    for entity in data["entities"].values():
+        if "match" in entity:
+            entity["match"].update({"points_to_win": 5, "countdown_s": 1})
+    short = OUT_DIR / "net" / "short_match.json"
+    short.parent.mkdir(parents=True, exist_ok=True)
+    short.write_text(json.dumps(data), encoding="utf-8")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        address = f"127.0.0.1:{probe.getsockname()[1]}"
+    base = [str(app_exe("near_game", args.preset)), "--scene", rel(short), "--video-driver", "offscreen",
+            "--no-render", "--mute", "--matches", "1"]
+    timeout = min(args.timeout, 120)
+    lines = []
+    for way, host_args, guest_args in (
+            ("by the options", ["--bots", "1", "--host", address], ["--bots", "1", "--join", address]),
+            ("by the menus", ["--lan", "127.0.0.1", "--press", HOST_KEYS], ["--press", GUEST_KEYS])):
+        result = _two_processes([*base, *host_args], [*base, *guest_args], env, log, timeout)
+        lines += [f"{way}, {line}" for line in result.details]
+        if not result.ok:
+            return Result(False, f"{way}: {result.summary}", result.details, log=log)
+    return Result(True, f"{rel(scene)}: two processes, the same match, by the options and by the menus", lines, log=log)
+
+
+def _two_processes(host_command: list[str], guest_command: list[str], env: dict, log: Path, timeout: float) -> Result:
+    with ThreadPoolExecutor() as pool:
+        host = pool.submit(run, host_command, env=env, log=log, timeout=timeout, cwd=ROOT)
+        time.sleep(1)
+        guest = run(guest_command, env=env, log=new_log("net-guest"), timeout=timeout, cwd=ROOT)
+        host = host.result()
+    results = {}
+    for name, result in (("host", host), ("guest", guest)):
+        lines = [line for line in result.output.splitlines() if line.strip()]
+        if not result.ok:
+            why = "timed out" if result.timed_out else f"failed with code {result.code}"
+            return Result(False, f"the {name} {why}", lines[-20:], log=log)
+        results[name] = [line for line in lines if line.startswith("match ")]
+    lines = [f"{name}: {', '.join(found) or 'no match ended'}" for name, found in results.items()]
+    same = results["host"] and results["host"] == results["guest"]
+    return Result(bool(same), "the same match" if same else "the two do not agree", lines, log=log)
+
+
+def net(args) -> Result:
+    if args.find:
+        failure, output = run_headless(args.preset, ["--find", "2"], "net", args.timeout)
+        if failure:
+            return failure
+        games = [line for line in output.strip().splitlines() if line.startswith("game ")]
+        return Result(True, _last_line(output), games, {"games": games})
+    scene = resolve_scene(args.scene)
+    if args.processes:
+        return _net_processes(args, scene)
+    arguments = ["--scene", rel(scene), "--net", str(args.clients), "--ticks", str(args.ticks), "--seed", str(args.seed),
+                 "--bots", str(args.bots), "--delay", str(args.delay), "--jitter", str(args.jitter),
+                 "--loss", str(args.loss)]
+    failure, output = run_headless(args.preset, arguments, "net", args.timeout)
+    if failure:
+        return failure
+    lines = [line for line in output.strip().splitlines() if line.startswith(("client ", "host: ", "  "))]
+    return Result(True, f"{rel(scene)}: {_last_line(output)}", lines, {"scene": rel(scene), "clients": lines})
+
+
 def resolve_replay(name: str) -> Path:
     """A replay file, or a report folder."""
     path = report_or_path(name).resolve()
@@ -260,6 +345,10 @@ def run_game(args) -> Result:
                  "--bots", str(args.bots)]
     if args.play:
         arguments.append("--play")
+    if args.host:
+        arguments += ["--host", args.host]
+    if args.join:
+        arguments += ["--join", args.join]
     if state:
         arguments += ["--load-state", str(state)]
     if args.report:

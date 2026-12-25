@@ -53,6 +53,38 @@ h2 {
     font-size: 40dp;
 }
 
+.game {
+    width: 1000dp;
+}
+
+.small {
+    font-size: 34dp;
+    color: #a0a6b0;
+}
+
+#address {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 40dp;
+}
+
+.digit {
+    width: 60dp;
+    padding: 10dp 0;
+    font-size: 80dp;
+    border: 4dp #ffffff00;
+    border-radius: 14dp;
+}
+
+.digit.last {
+    margin-right: 40dp;
+}
+
+.digit.chosen {
+    background-color: #14181fd0;
+    border-color: #ffcd3c;
+}
+
 #players {
     display: flex;
     justify-content: center;

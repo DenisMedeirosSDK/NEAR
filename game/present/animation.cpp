@@ -92,7 +92,7 @@ Situation situation_of(const nr::World& world, nr::Entity entity) {
     now.walk_speed = player.walk_speed;
     now.run_speed = player.run_speed;
     now.jump_speed = player.jump_speed;
-    now.pushes = player.push_wait > 0 && player.push_wait == player.push_cooldown_ticks;
+    now.push_wait = player.push_wait;
     if (const auto* character = world.registry.try_get<nr::physics::Character>(entity)) {
         const nr::Vec3 local =
             glm::conjugate(world.registry.get<nr::Transform>(entity).rotation) * character->velocity;
@@ -155,7 +155,8 @@ void Animator::update(const Rig& rig, const Situation& now) {
     }
     start(before);
 
-    if (now.pushes) {
+    // Over the network, a tick may show the state of the next one, or of a few later.
+    if (now.push_wait > push_wait_) {
         push_ = 0;
     } else if (push_ >= 0) {
         ++push_;
@@ -163,6 +164,7 @@ void Animator::update(const Rig& rig, const Situation& now) {
             push_ = -1;
         }
     }
+    push_wait_ = now.push_wait;
     compute(rig, now);
     if (fresh_ || now.placed) {
         // Somewhere else in an instant: nothing to go through.

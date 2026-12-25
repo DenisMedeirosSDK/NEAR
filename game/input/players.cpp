@@ -1,10 +1,12 @@
 #include "game/input/players.h"
 
+#include "core/assert.h"
 #include "core/log.h"
 #include "game/input/menu.h"
 #include "game/sim/buttons.h"
 
 #include <algorithm>
+#include <bit>
 #include <bitset>
 #include <cmath>
 
@@ -141,18 +143,45 @@ const LocalPlayer* LocalPlayers::take_slot(uint32_t device, bool returning) {
     }
     auto player = std::ranges::find(players_, std::optional<uint32_t>(), &LocalPlayer::device);
     if (player == players_.end()) {
-        if (returning || players_.size() >= max_players_) {
+        const uint32_t free = open_ & ~slots();
+        if (returning || free == 0) {
             return nullptr;
         }
-        // Nobody leaves alone, so the next slot is always free.
-        players_.push_back({.slot = static_cast<uint8_t>(players_.size())});
-        player = players_.end() - 1;
+        const auto slot = static_cast<uint8_t>(std::countr_zero(free));
+        player =
+            players_.insert(std::ranges::upper_bound(players_, slot, {}, &LocalPlayer::slot), {.slot = slot});
     }
     player->device = device;
     buttons_[player->slot] = {};
     nr::log::info("input", "player {} plays with {}", player->slot + 1,
                   device == kKeyboard ? "keyboard and mouse" : "a gamepad");
     return &*player;
+}
+
+void LocalPlayers::move_to(uint32_t slots) {
+    NR_ASSERT(static_cast<size_t>(std::popcount(slots)) == players_.size(), "{} people for slots {:#x}",
+              players_.size(), slots);
+    std::array<Buttons, kMaxLocalPlayers> moved{};
+    for (LocalPlayer& player : players_) {
+        const auto slot = static_cast<uint8_t>(std::countr_zero(slots));
+        moved.at(slot) = buttons_.at(player.slot);
+        player.slot = slot;
+        slots &= slots - 1;
+    }
+    buttons_ = moved;
+}
+
+uint32_t LocalPlayers::slots() const {
+    uint32_t slots = 0;
+    for (const LocalPlayer& player : players_) {
+        slots |= 1u << player.slot;
+    }
+    return slots;
+}
+
+const LocalPlayer* LocalPlayers::find(uint8_t slot) const {
+    const auto player = std::ranges::find(players_, slot, &LocalPlayer::slot);
+    return player != players_.end() ? &*player : nullptr;
 }
 
 void LocalPlayers::look(uint8_t slot, float yaw) {
