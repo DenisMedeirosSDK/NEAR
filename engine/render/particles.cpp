@@ -156,7 +156,7 @@ Result<void> Particles::prepare(const Frame& frame, uint32_t slot, VkExtent2D ex
         for (uint32_t& i : order_) {
             i = visible_[i];
         }
-        std::memcpy(memory + offset, order_.data(), order_.size() * sizeof(uint32_t));
+        std::ranges::copy(order_, reinterpret_cast<uint32_t*>(memory + offset));
         const auto count = static_cast<uint32_t>(order_.size());
         views_.push_back({.rect = rect,
                           .view = views[views_.size()],

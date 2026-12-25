@@ -53,8 +53,13 @@ public:
     bool raw(void* out, size_t size) {
         if (failed_ || size > bytes_.size() - pos_) {
             failed_ = true;
-            std::memset(out, 0, size);
+            if (size > 0) {
+                std::memset(out, 0, size);
+            }
             return false;
+        }
+        if (size == 0) {
+            return true; // `out` may be null, as of an empty vector, and memcpy does not take that
         }
         std::memcpy(out, bytes_.data() + pos_, size);
         pos_ += size;
