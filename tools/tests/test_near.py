@@ -1,8 +1,11 @@
 """Tests for the near command line. Run: python -m unittest discover -s tools/tests"""
 
+import ast
 import contextlib
 import io
 import json
+import re
+import runpy
 import sys
 import tempfile
 import unittest
@@ -11,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import bench, build, check, cli, common, diff, doctor, move, sim, tidy_cache, toolchain, watch  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, move, pack, python_version, sim, tidy_cache, toolchain, watch  # noqa: E402
 
 
 def call(*argv):
@@ -40,6 +43,84 @@ class DoctorTest(unittest.TestCase):
     def test_missing_optional_tool_is_only_a_warning(self):
         check = doctor.check_tool("surely-not-installed", {"PATH": ""}, required=False)
         self.assertEqual(check.status, doctor.WARN)
+
+
+def imported_by(code):
+    """The top-level modules a script imports, wherever the import is."""
+    names = set()
+    for node in ast.walk(ast.parse(code)):
+        if isinstance(node, ast.Import):
+            names |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+class PythonTest(unittest.TestCase):
+    def test_old_python_is_refused_with_what_to_do(self):
+        problem = python_version.problem((3, 9, 13), "C:/old/python.exe")
+        for part in ("3.11 or newer", "3.9.13", "C:/old/python.exe", "python.org"):
+            self.assertIn(part, problem)
+        self.assertEqual(python_version.problem((3, 11, 0)), "")
+        self.assertEqual(python_version.problem((3, 14, 2)), "")
+
+    def test_near_checks_the_version_before_importing_the_rest(self):
+        with mock.patch.object(python_version, "MINIMUM", (99, 0)), \
+             mock.patch.dict(sys.modules, {"nearlib.cli": None}), self.assertRaises(SystemExit) as stop:
+            runpy.run_path(str(common.ROOT / "tools" / "near.py"))
+        self.assertIn("99.0 or newer", stop.exception.code)
+
+    def test_doctor_shows_the_version(self):
+        self.assertEqual(doctor.check_python().status, doctor.OK)
+        with mock.patch.object(python_version, "MINIMUM", (99, 0)):
+            self.assertEqual(doctor.check_python().status, doctor.FAIL)
+
+    # Whoever clones the project installs nothing with pip. If a library is ever worth it, pin its exact version in
+    # requirements.txt and make setup, the CI and docs/GUIA.md install it.
+    def test_scripts_need_only_what_comes_with_python(self):
+        folders = [f for f in common.ROOT.iterdir() if f.is_dir() and not f.name.startswith(".")]
+        scripts = [script for folder in folders for script in folder.rglob("*.py")]
+        self.assertGreater(len(scripts), 10)
+        foreign = []
+        for script in scripts:
+            ours = {f.stem for f in script.parent.iterdir()} | {"nearlib"}
+            foreign += [f"{script.relative_to(common.ROOT).as_posix()}: {name}"
+                        for name in sorted(imported_by(script.read_text(encoding="utf-8")))
+                        if name not in sys.stdlib_module_names and name not in ours]
+        self.assertEqual(foreign, [])
+        self.assertEqual(imported_by("import os.path\ndef f():\n    from numpy.linalg import norm"), {"os", "numpy"})
+
+
+class VisualStudioTest(unittest.TestCase):
+    """The same project opens in Visual Studio, as a folder, from CMakePresets.json and launch.vs.json."""
+
+    def test_it_compiles_with_the_toolset_of_the_libraries(self):
+        presets = json.loads((common.ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
+        base = next(p for p in presets["configurePresets"] if p["name"] == "base")
+        self.assertIn(f"version={toolchain.MSVC_TOOLSET}", base["toolset"]["value"].split(","))
+        for triplet in (common.ROOT / "cmake" / "triplets").glob("x64-windows-*.cmake"):
+            text = triplet.read_text(encoding="utf-8")
+            if "include(" not in text:
+                self.assertIn(f"VCPKG_PLATFORM_TOOLSET_VERSION {toolchain.MSVC_TOOLSET})", text, triplet.name)
+
+    @unittest.skipUnless(common.IS_WINDOWS, "Visual Studio")
+    def test_it_opens_with_dev_unless_the_person_chose_another(self):
+        with tempfile.TemporaryDirectory() as folder:
+            chosen = Path(folder) / ".vs" / "ProjectSettings.json"
+            build.choose_preset_in_visual_studio(Path(folder))
+            self.assertEqual(json.loads(chosen.read_text(encoding="utf-8")), {"CurrentProjectSetting": "dev"})
+            chosen.write_text('{"CurrentProjectSetting": "debug"}', encoding="utf-8")
+            build.choose_preset_in_visual_studio(Path(folder))
+            self.assertIn("debug", chosen.read_text(encoding="utf-8"))
+
+    def test_what_it_starts_exists(self):
+        launch = json.loads((common.ROOT / "launch.vs.json").read_text(encoding="utf-8"))
+        cmake = "".join((common.ROOT / f / "CMakeLists.txt").read_text(encoding="utf-8") for f in ("apps", "tests"))
+        self.assertTrue(launch["configurations"])
+        for entry in launch["configurations"]:
+            name = entry["projectTarget"].split(".exe")[0]
+            self.assertEqual(entry["projectTarget"], f"{name}.exe (bin\\{name}.exe)")
+            self.assertIn(f"add_executable({name} ", cmake.replace("\n", " "))
 
 
 class ToolPathTest(unittest.TestCase):
@@ -400,6 +481,102 @@ class LayerTest(unittest.TestCase):
         self.assertTrue(check.layer_problems("engine/sim/ai.cpp", "int x = rand();\n"))
         self.assertTrue(check.layer_problems("game/sim/loot.cpp", "std::mt19937 gen;\n"))
         self.assertEqual(check.layer_problems("engine/sim/ai.cpp", "int x = brand();\n"), [])
+
+
+class FormatTest(unittest.TestCase):
+    def test_files_may_be_more_than_a_command_line_holds(self):
+        env = toolchain.build_environment()
+        if not toolchain.find_tool("clang-format", env):
+            self.skipTest("no clang-format")
+        with tempfile.TemporaryDirectory(prefix="ação ") as folder:
+            good, bad = Path(folder) / "good.cpp", Path(folder) / "bad.cpp"
+            good.write_text("int a = 0;\n", encoding="utf-8")
+            bad.write_text("int   b=0;\n", encoding="utf-8")
+            many = [good] * (40000 // len(str(good)))
+            self.assertEqual(check.check_format(many, env, fix=False), [])
+            problems = check.check_format([*many, bad], env, fix=False)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("bad.cpp: not formatted", problems[0])
+            check.check_format([*many, bad], env, fix=True)
+            self.assertEqual(bad.read_text(encoding="utf-8"), "int b = 0;\n")
+
+    def test_two_checks_at_once_do_not_mix_their_files(self):
+        seen = []
+
+        def another_check_starts_meanwhile(command, **_):
+            if not seen:
+                seen.append("")
+                check.check_format([Path("second.cpp")], {}, fix=False)
+            seen.append(Path(command[-1].removeprefix("--files=")).read_text(encoding="utf-8"))
+            return mock.Mock(output="")
+
+        with mock.patch.object(check, "run", another_check_starts_meanwhile), \
+             mock.patch.object(toolchain, "find_tool", lambda name, env: name):
+            check.check_format([Path("first.cpp")], {}, fix=False)
+        self.assertEqual(seen, ["", "second.cpp", "first.cpp"])
+
+
+@unittest.skipUnless(common.IS_WINDOWS, "only the compiler of Windows has the limit")
+class LongFolderTest(unittest.TestCase):
+    LONG = Path("C:/" + "a" * 80)
+
+    def test_doctor_says_that_the_folder_is_too_long(self):
+        with mock.patch.object(doctor, "ROOT", self.LONG):
+            found = [c for c in doctor.collect() if c.name == "folder"]
+        self.assertEqual([c.status for c in found], [doctor.FAIL])
+        self.assertIn("83 characters", found[0].fix)
+        self.assertEqual([c for c in doctor.collect() if c.name == "folder"], [])
+
+    def test_nothing_is_downloaded_in_it(self):
+        with (mock.patch.object(build, "ROOT", self.LONG), mock.patch.object(build, "vcpkg_ready", return_value=False),
+              mock.patch.object(build, "run") as ran, self.assertRaises(common.NearError)):
+            build.ensure_vcpkg({}, Path("unused.log"))
+        ran.assert_not_called()
+
+
+class PackTest(unittest.TestCase):
+    def test_the_licence_of_the_engine_goes_along(self):
+        # By name: a library may have the very same licence.
+        name, text = pack._licenses().strip("=\n").split("=" * 80, 1)
+        self.assertEqual(name.strip(), "NEAR")
+        self.assertTrue(text.strip().startswith((common.ROOT / "LICENSE").read_text(encoding="utf-8").strip()))
+
+
+def broken_in(document, text):
+    """What a document names and does not exist: files that its links open, sections, and near commands."""
+    out = []
+    prose = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    for target in re.findall(r"\]\(([^)\s]+)\)", prose):
+        if re.match(r"[a-z]+:", target):
+            continue
+        name, _, section = target.partition("#")
+        file = document.parent / name if name else document
+        if not file.exists():
+            out.append(f"{document.name}: {target}: no such file")
+        elif section:
+            titles = re.findall(r"^#+ (.+)$", file.read_text(encoding="utf-8"), flags=re.MULTILINE)
+            # As GitHub names them.
+            if section not in [re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles]:
+                out.append(f"{document.name}: {target}: no such section")
+    known = set(re.search(r"\{([\w,-]+)\}", cli.build_parser().format_usage())[1].split(","))
+    for command in re.findall(r"python tools/near\.py ([a-z][a-z-]*)", text):
+        if command not in known:
+            out.append(f"{document.name}: near has no command '{command}'")
+    return out
+
+
+class DocumentsTest(unittest.TestCase):
+    def test_links_and_commands_exist(self):
+        documents = [*common.ROOT.glob("*.md"), *(common.ROOT / "docs").glob("*.md")]
+        self.assertGreater(len(documents), 5)
+        broken = [problem for file in documents for problem in broken_in(file, file.read_text(encoding="utf-8"))]
+        self.assertEqual(broken, [])
+
+    def test_what_does_not_exist_is_named(self):
+        document = common.ROOT / "README.md"
+        broken = broken_in(document, "[a](docs/NADA.md) [b](README.md#nada) [c](https://x.y) `python tools/near.py voar`")
+        self.assertEqual(broken, ["README.md: docs/NADA.md: no such file", "README.md: README.md#nada: no such section",
+                                  "README.md: near has no command 'voar'"])
 
 
 if __name__ == "__main__":

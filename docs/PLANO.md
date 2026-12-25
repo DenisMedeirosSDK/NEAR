@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** nenhuma; as fases 0 a 7 estão concluídas. **Próxima etapa:** a que o usuário decidir (seção 4).
+**Fase atual:** nenhuma. As fases 0 a 8 estão concluídas, e são todas as planejadas. **Próxima etapa:** a que o usuário decidir.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -298,11 +298,37 @@ Resultado: `near edit arena` abre uma janela em que uma pessoa vê a cena, escol
 
 ---
 
+### Fase 8: Guia para outros jogos
+
+Resultado: uma pessoa que nunca viu o projeto copia o repositório, prepara o computador e faz o próprio jogo conversando com uma IA, só com o que está escrito aqui.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **8.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 8` |
+| [x] | **8.2** `README.md`: o que é, uma imagem, o que é preciso e os comandos até o jogo abrir | Os comandos funcionam num clone limpo do GitHub | `docs: adiciona o README` |
+| [x] | **8.3** `docs/RECEITAS.md`, para a IA: onde mexer para cada tipo de mudança, com uma mecânica inteira de exemplo | O exemplo, copiado do documento para um clone, compila, e o teste dele passa | `docs: adiciona receitas` |
+| [x] | **8.4** `docs/GUIA.md`, para a pessoa: do computador vazio ao jogo empacotado, com o que pedir à IA em cada passo | Cada comando e cada passo que não depende de outra pessoa é feito no clone | `docs: adiciona o guia` |
+| [x] | **8.5** Um teste acusa link quebrado e comando inexistente nos documentos | Falha com um link e um comando errados | `test(tools): confere links e comandos dos documentos` |
+| [x] | **8.6** **[VOCÊ]** Ler o guia; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 8` |
+
+**Decisões:**
+- **Dois documentos, porque são dois leitores.** O guia fala com a pessoa, que pode não programar; as receitas falam com a IA dela, que vai escrever o código.
+- **O Coroa fica como exemplo, e se muda a partir dele.** Um modelo vazio à parte seria um segundo jogo para manter funcionando.
+- **Só documentação.** Defeito da engine ou da CLI achado ao seguir o guia vira commit `fix` separado, com teste.
+- **Sem `requirements.txt`** (o usuário perguntou, e concordou): nenhum script usa biblioteca de fora do Python, e um teste garante. O que faltava fixar era a versão do próprio Python, que o `near` agora confere.
+- **O Visual Studio abre a pasta, sem `.sln`** (pedido do usuário): com os presets e um `launch.vs.json`, ele compila e depura o mesmo build do `near`. Detalhes em FERRAMENTAL, seção 3.
+
+**Fica de fora:** tradução para outros idiomas, vídeo, e tutorial de C++.
+
+**Risco:** documento envelhece calado. O teste da 8.5 pega links e comandos; o código do exemplo só foi provado na data em que se escreveu, e o documento diz isso.
+
+---
+
 ## 4. Fases em linhas gerais
 
 Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
 
-A fase 7 é a última planejada. O que vier depois entra aqui quando o usuário decidir.
+A fase 8 é a última planejada. O que vier depois entra aqui quando o usuário decidir.
 
 ---
 
@@ -325,5 +351,5 @@ Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolve
 
 - **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
 - **Quedas raras nos testes, no driver de vídeo:** só ocorreram com os quatro presets testando ao mesmo tempo. Em 2026-12-24, uma no `dev`, no teste da janela, e uma no `clang`, num teste de `ui`, sem pilha útil. Em 2026-12-25, no `dev`, num teste de imagem, o relato mostrou onde: uma thread do próprio driver da NVIDIA (`nvoglv64`, 582.78) chamou o endereço 0 durante a criação de pipelines, sem código nosso na pilha. No mesmo momento, o `ship` travou num teste de imagem até o tempo limite; dele não há pilha, então a causa não está provada. Os dois passaram em seguida. Rode no máximo dois presets ao mesmo tempo; se voltar assim, ou com código nosso na pilha, investigue.
-- **Pior quadro da GPU no `near bench`:** no fechamento das fases 6 e 7, em 2026-12-25, o p50 era igual ao da referência, e o p99 de alguns passes ficou de 10% a 72% acima, inclusive no `tonemap`, que não depende da cena. Na fase 6, o código da fase 5 dava o mesmo, medido no mesmo dia; na 7 isso não foi repetido. A referência não mudou. Meça de novo com outros programas fechados.
+- **Pior quadro da GPU no `near bench`:** varia sem que o código mude, e o comando falha em algumas execuções. No fechamento da fase 8, em 2026-12-25, os códigos das fases 7 e 8 foram medidos alternados, na mesma hora: a fase 8 passou inteira numa de três execuções, e a 7 falhou nas duas dela. O `tonemap`, que não depende da cena, também variou, sinal de outro programa usando a GPU (havia navegador e editor de código abertos). A referência não mudou. Se ele falhar, meça também o código anterior antes de culpar a mudança.
 - **Som, personagem e efeitos:** o usuário aprovou o fechamento da fase 5 em 2026-12-25, sem comentar sons, música, personagem, partículas nem bots. Se algo não agradar, troca-se o arquivo em `assets/` ou o script em `assets/_source/`.

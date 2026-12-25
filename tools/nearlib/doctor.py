@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from dataclasses import dataclass
 
-from . import toolchain
-from .common import IS_WINDOWS, NearError, Result, run
+from . import python_version, toolchain
+from .common import IS_WINDOWS, ROOT, NearError, Result, run
 
 OK, WARN, FAIL = "ok", "warn", "fail"
 
@@ -41,6 +42,11 @@ def check_tool(name: str, env: dict, *, minimum: str = "", required: bool = True
     return Check(name, OK, version)
 
 
+def check_python() -> Check:
+    problem = python_version.problem()
+    return Check("python", FAIL if problem else OK, ".".join(map(str, sys.version_info[:3])), problem)
+
+
 def check_gpu(env: dict) -> Check:
     fix = "update the GPU driver; needed from phase 2 on"
     path = toolchain.find_tool("vulkaninfo", env)
@@ -56,7 +62,7 @@ def check_gpu(env: dict) -> Check:
 
 
 def collect() -> list[Check]:
-    checks: list[Check] = []
+    checks = [check_python()]
     try:
         env = toolchain.build_environment()
         if IS_WINDOWS:
@@ -88,6 +94,8 @@ def collect() -> list[Check]:
         check_tool("ccache", env, required=False, fix="optional, speeds up rebuilds: https://ccache.dev"),
         check_gpu(env),
     ]
+    if problem := toolchain.folder_problem(str(ROOT)):
+        checks.append(Check("folder", FAIL, "path too long", problem))
     return checks
 
 

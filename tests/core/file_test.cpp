@@ -28,3 +28,23 @@ TEST_CASE("file: missing file explains itself") {
     REQUIRE_FALSE(result);
     CHECK(result.error().message.contains("missing.bin' does not exist"));
 }
+
+TEST_CASE("file: the closest folder with something in it is found from below") {
+    const TempDir temp;
+    REQUIRE(nr::write_text_atomic(temp / "assets/a.txt", ""));
+    REQUIRE(nr::write_text_atomic(temp / "inside/assets/a.txt", ""));
+    REQUIRE(nr::write_text_atomic(temp / "inside/build/bin/program", ""));
+    CHECK(nr::find_upwards(temp / "inside/build/bin", "assets") == temp / "inside");
+    CHECK(nr::find_upwards(temp / "inside", "assets") == temp / "inside");
+    CHECK(nr::find_upwards(temp / "assets", "assets") == (temp / "assets").parent_path());
+    CHECK(nr::find_upwards(temp / "inside", "surely not anywhere").empty());
+    CHECK(nr::find_upwards({}, "assets").empty());
+}
+
+// What makes near_game open from any current folder.
+TEST_CASE("file: a program finds the project it was built in") {
+    CHECK(std::filesystem::exists(nr::program_folder()));
+    const std::filesystem::path project = nr::find_upwards(nr::program_folder(), "assets/scenes");
+    REQUIRE_FALSE(project.empty());
+    CHECK(std::filesystem::equivalent(project, nr::path_from_utf8(NEAR_SOURCE_DIR)));
+}

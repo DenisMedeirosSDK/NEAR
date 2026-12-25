@@ -1,0 +1,21 @@
+{
+  "version": "0.2.1",
+  "configurations": [
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "near_game.exe (bin\\near_game.exe)",
+      "name": "near_game.exe (bin\\near_game.exe)",
+      "currentDir": "${workspaceRoot}",
+      "args": ["--reports", ".near/reports", "--settings", ".near/settings.json", "--cache", ".near/cache"]
+    },
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "near_editor.exe (bin\\near_editor.exe)",
+      "name": "near_editor.exe (bin\\near_editor.exe)",
+      "currentDir": "${workspaceRoot}",
+      "args": ["--scene", "scenes/arena.json", "--cache", ".near/cache"]
+    }
+  ]
+}

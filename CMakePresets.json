@@ -11,7 +11,15 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/.near/build/${presetName}",
-      "toolchainFile": "${sourceDir}/.near/vcpkg/scripts/buildsystems/vcpkg.cmake"
+      "toolchainFile": "${sourceDir}/.near/vcpkg/scripts/buildsystems/vcpkg.cmake",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "toolset": {
+        "value": "host=x64,version=14.44",
+        "strategy": "external"
+      }
     },
     {
       "name": "dev",

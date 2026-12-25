@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-25):** fases 0 a 7 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `edit`, `shot`, `listen`, `net`, `bench`, `pack` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
+**Estado (2026-12-25):** fases 0 a 8 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `edit`, `shot`, `listen`, `net`, `bench`, `pack` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
 
 ---
 
@@ -13,6 +13,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | Área | Escolha | Versão | Entra na fase |
 | --- | --- | --- | --- |
 | Linguagem | C++23, sem módulos | – | 0 |
+| CLI e scripts | Python, só com a biblioteca padrão | 3.11 ou mais nova | 0 |
 | Build | CMake, Ninja, CMakePresets | 4.1 / 1.11 | 0 |
 | Dependências | vcpkg em manifest mode | baseline fixo | 0 |
 | Testes | doctest | 2.5.3 | 0 |
@@ -83,6 +84,7 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 ### Armadilhas confirmadas
 
 - **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
+- **O `cl` não grava arquivo com 260 caracteres ou mais no caminho**, nem com os caminhos longos do Windows ligados. As bibliotecas usam até 187, então a pasta do projeto pode ter 70. O `doctor` e o `setup` recusam mais que isso: antes, a compilação parava depois de 12 minutos, com uma mensagem sobre o Ninja.
 - **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
 - **Testes com janela usam o driver `offscreen` do SDL**, que não precisa de tela: rodam no CI e com a tela bloqueada. A exceção é o teste da swapchain (`tests/rhi/frames_test.cpp`): `offscreen` só apresenta por Vulkan com `VK_EXT_headless_surface`, então ele abre uma janela real por um instante e se pula onde não há tela ou GPU.
 - **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
@@ -109,6 +111,15 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - Um target por módulo. Sem `include_directories` nem `link_libraries` globais.
 - Arquivos listados explicitamente. `GLOB` esconde arquivo esquecido.
 - `CMAKE_EXPORT_COMPILE_COMMANDS` ligado, para clangd e clang-tidy.
+
+### Visual Studio
+
+O projeto abre no Visual Studio 2022 como pasta, sem `.sln`: seria uma segunda lista de arquivos para manter. Ele usa os mesmos presets e a mesma pasta de build, e reveza com o `near`; a primeira troca recompila uma vez, porque ele traz o próprio CMake. Testado na versão 17.14.
+
+- **O MSVC vem do preset.** `toolset`, com `"strategy": "external"`, só é lido por IDEs; no terminal, quem escolhe é o `near`. Um teste compara os dois com o triplet.
+- **O primeiro preset em ordem alfabética é o que ele abre**, e seria o `asan`, que compila todas as bibliotecas de novo. Por isso o `near`, ao configurar, grava `dev` em `.vs/ProjectSettings.json`, se o arquivo não existe.
+- **`launch.vs.json`** dá ao jogo e ao editor as pastas de relatos, opções e cache. Logo depois da primeira abertura da pasta, o Visual Studio ainda não o lê, e abre o programa sem argumentos na pasta `bin`. Por isso `near_game` e `near_editor` vão sozinhos à pasta do projeto (`enter_project_folder`).
+- Por lá não há cozinha de assets nem hot reload, e o botão *Jogar* do editor não aparece: os três dependem do `near`.
 
 ### Shaders
 
@@ -285,5 +296,8 @@ Como não há Linux local, **o CI é a única prova de que o código funciona l�
 4. Fica atrás de um módulo. Só `engine/physics` inclui Jolt; só `engine/rhi` e `engine/render` incluem Vulkan.
 5. Atualizar é um commit isolado, com todos os testes rodando.
 6. Ao adicionar ou trocar, atualize a tabela da seção 1 no mesmo commit.
+7. Os scripts em Python usam só a biblioteca padrão, e um teste acusa qualquer outro import. Por isso não há `requirements.txt`. Se uma biblioteca valer a pena, crie-o com a versão exata e faça o `setup`, o CI e o `docs/GUIA.md` a instalarem.
+
+**Onde cada versão é fixada:** as bibliotecas de C++, no `builtin-baseline` do `vcpkg.json`; o MSVC, em `tools/nearlib/toolchain.py`, nos triplets e no `CMakePresets.json`; o CMake mínimo, em `CMakeLists.txt`; o Python mínimo, em `tools/nearlib/python_version.py`. A 3.11 é a mais antiga em que os scripts são testados; com uma anterior, o `near` para e diz o que instalar.
 
 **Aviso para IAs:** algumas destas versões são mais novas que o seu treinamento. O EnTT 4.0, por exemplo, removeu e renomeou partes da API 3.x. Na dúvida, leia o header em `.near/` em vez de confiar na memória.

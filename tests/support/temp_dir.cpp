@@ -9,8 +9,6 @@
 #include <unistd.h>
 #endif
 
-namespace {
-
 int process_id() {
 #ifdef _WIN32
     return _getpid();
@@ -18,8 +16,6 @@ int process_id() {
     return getpid();
 #endif
 }
-
-} // namespace
 
 TempDir::TempDir() {
     static std::atomic<int> counter = 0;

@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-25):** fases 0 a 7 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação, rede local e o editor. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 8 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação, rede local, o editor e o guia para outras pessoas. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -30,7 +30,7 @@ O maior risco para uma IA não é escrever o código, e sim **não conseguir ver
 ```
 NEAR/
   AGENTS.md  CLAUDE.md          instruções para IA
-  CMakeLists.txt  CMakePresets.json  vcpkg.json
+  CMakeLists.txt  CMakePresets.json  vcpkg.json  launch.vs.json
   cmake/                        funções, triplets e overlay ports
   engine/
     core/                       log, assert, memória, jobs, matemática, ids, arquivos
@@ -457,5 +457,6 @@ As etapas de cada fase e os pontos de commit estão em [PLANO.md](PLANO.md). Cad
 | **5. Sistemas** | Áudio, RmlUi, animação com skinning, partículas, navegação | Menu, partida e fim de jogo completos |
 | **6. Rede local** | ENet, snapshots, predição, descoberta | Dois PCs jogam; testes passam com 100 ms e 5% de perda simulados |
 | **7. Editor** | App separado: hierarquia, inspetor por reflexão, gizmos | Abrir e salvar sem mudanças não gera diff; alteração da IA no arquivo aparece no editor aberto |
+| **8. Guia** | README, guia para a pessoa e receitas para a IA dela | Num clone limpo, seguir o guia leva a um jogo diferente do Coroa, que abre e passa nos testes |
 
 Regra de escopo: só entra na engine o que o jogo da fase precisa.

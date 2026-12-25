@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -89,10 +90,15 @@ def check_format(files: list[Path], env: dict, fix: bool) -> list[str]:
     tool = toolchain.find_tool("clang-format", env)
     if not tool:
         return ["clang-format not found; run: python tools/near.py doctor"]
+    # In a file: in a folder with a long name, all of the paths are more than Windows takes in a command line.
+    # Each run has its own: another one may be checking other files at the same time.
+    with tempfile.TemporaryDirectory(prefix="near-format-") as folder:
+        listed = Path(folder) / "files.txt"
+        listed.write_text("\n".join(map(str, files)), encoding="utf-8")
+        action = ["-i"] if fix else ["--dry-run", "--Werror"]
+        result = run([tool, *action, f"--files={listed}"], env=env, timeout=300)
     if fix:
-        run([tool, "-i", *map(str, files)], env=env, timeout=300)
         return []
-    result = run([tool, "--dry-run", "--Werror", *map(str, files)], env=env, timeout=300)
     bad = sorted({rel(Path(m)) for m in re.findall(r"^(.+?):\d+:\d+: (?:error|warning)", result.output, re.M)})
     return [f"{name}: not formatted; run: python tools/near.py check --fix" for name in bad]
 

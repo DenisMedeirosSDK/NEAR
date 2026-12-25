@@ -11,8 +11,21 @@ from pathlib import Path
 from .common import IS_WINDOWS, NEAR_DIR, NearError, run
 
 # vcvars picks an older toolset by default on machines with several installed, so the version is explicit.
-# Keep in sync with cmake/triplets.
+# Keep in sync with cmake/triplets and CMakePresets.json, where Visual Studio reads it.
 MSVC_TOOLSET = "14.44"
+
+
+# cl.exe writes no file whose path has 260 characters or more, whatever Windows allows to others. The longest one of
+# the libraries, in spirv-tools, takes 182 after the folder of the project, and 187 with the sanitizer's triplet.
+LONGEST_FOLDER = 70
+
+
+def folder_problem(folder: str) -> str:
+    """Why the libraries would not compile in it, after minutes of work, or nothing."""
+    if not IS_WINDOWS or len(folder) <= LONGEST_FOLDER:
+        return ""
+    return (f"the project is in a folder with {len(folder)} characters, and the compiler takes at most "
+            f"{LONGEST_FOLDER}: {folder}. Move it to a shorter one, such as C:\\Jogos\\MeuJogo")
 
 
 def vswhere() -> Path | None:
