@@ -310,6 +310,16 @@ int run(const Options& options) {
         // Where a saved player was looking.
         commands.push_back({slot, nr::quantize({.yaw = nr::yaw_of(world.players.current[slot])})});
     }
+    nr::Result<nr::render::Renderer> renderer = make_renderer(options);
+    if (!report(renderer)) {
+        return 1;
+    }
+    // Every tick, as in the game: how a body moves depends on what happened before.
+    game::Extractor extractor(game::loader_for(*renderer), {.assets = nr::path_from_utf8(options.assets),
+                                                            .cooked = nr::path_from_utf8(options.cooked)});
+    if (!report(extractor.capture(world))) {
+        return 1;
+    }
     for (uint64_t i = 0; i < options.tick; ++i) {
         for (nr::SlotCommand& command : commands) {
             if (options.bots) {
@@ -320,17 +330,11 @@ int run(const Options& options) {
         for (const nr::Event<game::PlayerPlaced>& placed : nr::events<game::PlayerPlaced>(world)) {
             commands[placed.data.slot].command = nr::quantize({.yaw = placed.data.yaw});
         }
+        if (!report(extractor.capture(world))) {
+            return 1;
+        }
     }
 
-    nr::Result<nr::render::Renderer> renderer = make_renderer(options);
-    if (!report(renderer)) {
-        return 1;
-    }
-    game::Extractor extractor(game::loader_for(*renderer), {.assets = nr::path_from_utf8(options.assets),
-                                                            .cooked = nr::path_from_utf8(options.cooked)});
-    if (!report(extractor.capture(world))) {
-        return 1;
-    }
     nr::Result<std::vector<nr::render::View>> views = choose_views(options, world, extractor, commands);
     if (!report(views)) {
         return 1;

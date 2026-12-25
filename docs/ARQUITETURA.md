@@ -330,6 +330,13 @@ O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as pa
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
 - Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.
 
+### Animação dos jogadores
+
+- `game/present/animation.h` decide a pose de cada jogador depois de cada tick, lendo o estado e os eventos, e nada volta para a simulação: um teste compara o hash com e sem ela. `Extractor` guarda um `Animator` por jogador e interpola a pose entre os dois últimos ticks.
+- O corpo tem quatro estados (`Motion`), em tabela: no chão, pulo, queda e vitória. Parado, andando e correndo são um só: a velocidade mistura os clipes, e a distância andada move os passos. As pernas viram para onde o corpo vai, e o peito segue o olhar. O empurrão entra por cima, só da cintura para cima.
+- De um estado a outro, a pose passa em 0,12 s; ao voltar a um ponto de partida, muda de uma vez.
+- O modelo do jogador precisa dos clipes `idle`, `walk`, `run`, `jump`, `fall`, `push` e `win` e das juntas `hips` e `spine`; se falta algum, o erro lista os que há. `python assets/_source/make_character.py` gera o do Coroa. Um modelo com esqueleto que não segue um jogador aparece parado, como foi feito.
+
 ### Áudio
 
 - `engine/audio` tem um mixer próprio, sem thread, dispositivo nem relógio: as mesmas chamadas dão as mesmas amostras, e os testes o escutam assim. O miniaudio só abre a saída e lê arquivos.

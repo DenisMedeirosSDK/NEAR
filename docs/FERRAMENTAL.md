@@ -242,7 +242,7 @@ As últimas mensagens do log ficam na memória em JSONL, com tick, módulo e ní
 
 O glTF já usa metro, +Y para cima e triângulos anti-horários, e nada é convertido. As entidades olham para **-Z**: modele com a frente nesse sentido. Para conferir, ponha `models/axes.glb` na cena: 1 m em +X (vermelho), 2 m em +Y (verde), 3 m em +Z (azul) e um bloco branco na frente. Entram malha, normais, cor base, metal, rugosidade, oclusão, relevo e emissão, com texturas PNG ou JPEG, e também um esqueleto e as animações dele. São no máximo 128 ossos, contando os nós acima deles, e 4 por vértice; exporte as curvas amostradas, como lineares. O cabeçalho de `engine/cook/gltf.h` diz o que ainda é ignorado.
 
-Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender, `make_textures.py`, as texturas de `assets/textures/`, e `make_sounds.py`, os sons de `assets/sounds/` e a música de `assets/music/`.
+Modelos simples podem ser código: `python assets/_source/make_models.py` gera os `.glb` de `assets/models/`, sem depender do Blender, `make_character.py`, o boneco dos jogadores com esqueleto e animações, `make_textures.py`, as texturas de `assets/textures/`, e `make_sounds.py`, os sons de `assets/sounds/` e a música de `assets/music/`.
 
 Binários de origem (`.glb`, `.png`, `.wav`, `.exr`) vão para **Git LFS**. O `.blend` fica em `assets/_source/`. Todo asset externo tem origem e licença anotadas em `assets/CREDITS.md`.
 

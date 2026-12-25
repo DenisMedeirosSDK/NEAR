@@ -6,6 +6,7 @@
 #include "assets/model.h"
 #include "assets/quality.h"
 #include "assets/texture.h"
+#include "game/present/animation.h"
 #include "physics/components.h"
 #include "render/frame.h"
 #include "render/renderer.h"
@@ -76,9 +77,11 @@ public:
     // The next capture() is of another World.
     void restart();
 
+    // What the body of a player does; none when its model does not move.
+    std::optional<Motion> motion(uint8_t slot) const;
+
     // The last two captures mixed: alpha 0 is the one before, 1 the last. What did not exist before appears
-    // where it is. Replaces frame.instances, lights, sun, sky
-    // and exposure.
+    // where it is. Replaces frame.instances, joints, lights, sun, sky and exposure.
     void extract(float alpha, nr::render::Frame& frame) const;
 
     // A Viewpoint by entity name, or the scene's default when empty. When the scene has none, a camera that
@@ -92,6 +95,22 @@ private:
     nr::Result<void> load_quality();
 
     static constexpr uint32_t kNoModel = UINT32_MAX;
+    static constexpr uint32_t kNoBody = UINT32_MAX;
+
+    struct Loaded {
+        std::vector<nr::render::Part> parts;
+        // Of a model that moves, until a player uses it.
+        nr::assets::Skeleton skeleton;
+        std::vector<nr::assets::Clip> clips;
+        std::optional<Rig> rig;
+    };
+
+    // The movement of one player.
+    struct Body {
+        nr::Entity entity = nr::kNoEntity;
+        uint32_t model = kNoModel;
+        Animator animator;
+    };
 
     struct Drawn {
         nr::Entity entity = nr::kNoEntity;
@@ -101,6 +120,7 @@ private:
         uint32_t model = kNoModel;
         std::optional<nr::render::MaterialId> material; // instead of the model's
         bool lamp = false;                              // it does not hide its own light
+        uint32_t body = kNoBody;                        // in bodies_
     };
 
     struct Lamp {
@@ -128,6 +148,8 @@ private:
         uint32_t model = kNoModel;
     };
 
+    // Moves the body of a player one tick, starting it when it is new.
+    nr::Result<uint32_t> animate(const nr::World& world, nr::Entity player, uint32_t model);
     nr::Result<uint32_t> load(std::string_view name, const nr::assets::Model& model);
     nr::Result<uint32_t> load_shape(std::string_view name, nr::assets::Mesh mesh);
     nr::Result<uint32_t> box();
@@ -145,7 +167,8 @@ private:
     nr::assets::QualityProfile quality_;
     bool quality_loaded_ = false;
     Folders folders_;
-    std::vector<std::vector<nr::render::Part>> models_;
+    std::vector<Loaded> models_;
+    std::vector<Body> bodies_;
     // By the hash of the path, so no string is compared in a tick. Only looked up, never iterated.
     std::unordered_map<uint64_t, uint32_t> files_;
     std::unordered_map<uint64_t, nr::render::TextureId> textures_;

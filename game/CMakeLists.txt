@@ -42,6 +42,7 @@ target_link_libraries(near_game_flow PUBLIC near::game_config near::game_input n
 # What the player sees and hears: reads the simulation and never writes to it.
 find_package(imgui CONFIG REQUIRED)
 add_library(near_game_present STATIC
+    present/animation.cpp
     present/camera.cpp
     present/changes.cpp
     present/debug.cpp
