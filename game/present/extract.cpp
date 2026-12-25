@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <limits>
 
 namespace game {
 
@@ -44,6 +45,21 @@ nr::render::Light lamp(const nr::Light& light, const nr::Transform& transform) {
     return lamp;
 }
 
+// The lowest and the highest of the box around every vertex.
+std::pair<nr::Vec3, nr::Vec3> corners(const nr::assets::Model& model) {
+    nr::Vec3 low(std::numeric_limits<float>::max());
+    nr::Vec3 high(std::numeric_limits<float>::lowest());
+    for (const nr::assets::ModelPart& part : model.parts) {
+        for (const nr::assets::PackedVertex& vertex : part.mesh.vertices) {
+            const nr::Vec3 fraction{vertex.position[0], vertex.position[1], vertex.position[2]};
+            const nr::Vec3 position = part.mesh.cube.origin + fraction * (part.mesh.cube.size / 65535.f);
+            low = glm::min(low, position);
+            high = glm::max(high, position);
+        }
+    }
+    return {low, high};
+}
+
 } // namespace
 
 Loader loader_for(nr::render::Renderer& renderer) {
@@ -73,8 +89,13 @@ nr::Result<uint32_t> Extractor::load(std::string_view name, const nr::assets::Mo
     if (!parts) {
         return std::unexpected(std::move(parts).error());
     }
-    models_.push_back(
-        {.parts = std::move(*parts), .skeleton = model.skeleton, .clips = model.clips, .rig = {}});
+    const auto [low, high] = corners(model);
+    models_.push_back({.parts = std::move(*parts),
+                       .low = low,
+                       .high = high,
+                       .skeleton = model.skeleton,
+                       .clips = model.clips,
+                       .rig = {}});
     return static_cast<uint32_t>(models_.size() - 1);
 }
 
@@ -84,7 +105,7 @@ nr::Result<uint32_t> Extractor::load_shape(std::string_view name, nr::assets::Me
     return load(name, model);
 }
 
-nr::Result<uint32_t> Extractor::box() {
+nr::Result<uint32_t> Extractor::box_shape() {
     if (box_ == kNoModel) {
         const nr::Result<uint32_t> loaded =
             load_shape("box", nr::assets::pack(nr::assets::make_box(nr::Vec3(0.5f))));
@@ -243,7 +264,10 @@ nr::Result<bool> Extractor::reload(const std::string& path) {
         }
         Loaded& drawn = models_[known->second];
         loader_.remove_model(drawn.parts);
+        const auto [low, high] = corners(*model);
         drawn = {.parts = std::move(*parts),
+                 .low = low,
+                 .high = high,
                  .skeleton = model->skeleton,
                  .clips = model->clips,
                  .rig = std::move(rig)};
@@ -326,7 +350,7 @@ nr::Result<void> Extractor::choose(Drawn& drawn, const nr::Visual& visual,
         switch (collider->shape) {
         case nr::physics::Shape::Box:
             drawn.size = collider->half_extents * 2.f;
-            model = box();
+            model = box_shape();
             break;
         case nr::physics::Shape::Sphere:
             drawn.size = nr::Vec3(collider->radius * 2.f);
@@ -339,7 +363,7 @@ nr::Result<void> Extractor::choose(Drawn& drawn, const nr::Visual& visual,
         return choose_capsule(drawn, visual.size.x * 0.5f, (visual.size.y - visual.size.x) * 0.5f);
     } else {
         drawn.size = visual.size;
-        model = visual.shape == nr::VisualShape::Sphere ? sphere() : box();
+        model = visual.shape == nr::VisualShape::Sphere ? sphere() : box_shape();
     }
     if (!model) {
         return std::unexpected(model.error());
@@ -531,6 +555,15 @@ nr::Result<nr::render::Camera> Extractor::camera(std::string_view name) const {
     }
     return nr::fail("no entity named '{}' has a viewpoint; cameras of the scene: {}", name,
                     known.empty() ? "none" : known);
+}
+
+std::optional<Box> Extractor::box(nr::Entity entity) const {
+    const auto drawn = std::ranges::find(current_.drawn, entity, &Drawn::entity);
+    if (drawn == current_.drawn.end()) {
+        return std::nullopt;
+    }
+    const Loaded& model = models_[drawn->model];
+    return Box{.to_world = matrix(drawn->transform, drawn->size), .low = model.low, .high = model.high};
 }
 
 nr::Result<nr::Transform> Extractor::player(uint8_t slot, float alpha) const {

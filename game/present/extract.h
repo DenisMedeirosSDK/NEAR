@@ -48,6 +48,13 @@ struct Folders {
     std::filesystem::path cooked; // models and textures, where near cook puts them
 };
 
+// Around what is drawn of an entity, in the space of its model.
+struct Box {
+    nr::Mat4 to_world{1.f};
+    nr::Vec3 low{0.f};
+    nr::Vec3 high{0.f};
+};
+
 struct NamedCamera {
     std::string name;
     nr::render::Camera camera;
@@ -90,6 +97,10 @@ public:
     // looks at the origin from above; an unknown name is an error that lists the ones that exist.
     nr::Result<nr::render::Camera> camera(std::string_view name = {}) const;
 
+    // Where an entity is, and how large: for tools. Of the last capture(); none when it is not drawn. A model
+    // that moves has the box of how it was made.
+    std::optional<Box> box(nr::Entity entity) const;
+
     // Where the entity of a player is drawn, for the camera that follows it. Error when the slot has none.
     nr::Result<nr::Transform> player(uint8_t slot, float alpha) const;
 
@@ -101,6 +112,8 @@ private:
 
     struct Loaded {
         std::vector<nr::render::Part> parts;
+        nr::Vec3 low{0.f}; // the box around every part
+        nr::Vec3 high{0.f};
         // Of a model that moves, until a player uses it.
         nr::assets::Skeleton skeleton;
         std::vector<nr::assets::Clip> clips;
@@ -154,7 +167,7 @@ private:
     nr::Result<uint32_t> animate(const nr::World& world, nr::Entity player, uint32_t model);
     nr::Result<uint32_t> load(std::string_view name, const nr::assets::Model& model);
     nr::Result<uint32_t> load_shape(std::string_view name, nr::assets::Mesh mesh);
-    nr::Result<uint32_t> box();
+    nr::Result<uint32_t> box_shape();
     nr::Result<uint32_t> sphere();
     nr::Result<uint32_t> capsule(float radius, float half_height);
     nr::Result<uint32_t> file(const nr::AssetRef& asset);

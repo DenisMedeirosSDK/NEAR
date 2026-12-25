@@ -37,6 +37,9 @@ public:
     // Replaced by another one at every change: do not keep it.
     const World& world() const { return *world_; }
 
+    // Another number whenever world() is another one.
+    uint64_t revision() const { return revision_; }
+
     // What save() writes.
     const std::string& text() const { return history_[now_].text; }
 
@@ -84,6 +87,7 @@ private:
     std::unique_ptr<Assets> assets_; // the World points at it
     std::string path_;
     std::unique_ptr<World> world_;
+    uint64_t revision_ = 0;
     json::Value scene_;
     std::vector<Moment> history_;
     size_t now_ = 0;

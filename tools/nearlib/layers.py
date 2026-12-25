@@ -28,7 +28,7 @@ OTHER = {
     "game/config": {"core", "data"},
     "game/flow": {"core", "data", "sim", "input"},
     "game/present": set(ENGINE) - {"cook"},  # the game reads what is already cooked
-    "editor": {"core", "data", "sim"},
+    "editor": set(ENGINE) - {"cook"},
     "apps": set(ENGINE),
     "tests": set(ENGINE),
 }
@@ -42,6 +42,7 @@ GAME = {
     "game/config": {"game/config"},
     "game/flow": {"game/sim", "game/input", "game/config", "game/flow"},
     "game/present": {"game/sim", "game/config", "game/present"},
+    "editor": {"game/sim", "game/config", "game/present"},
     "apps": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
     "tests": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
 }
@@ -64,7 +65,7 @@ THIRD_PARTY = {
     "meshoptimizer": {"engine/cook"},
     "miniaudio.h": {"engine/audio", "engine/cook"},
     "RmlUi/": {"engine/ui"},
-    "imgui": {"engine/render", "game/present", "tests"},
+    "imgui": {"engine/render", "game/present", "editor", "tests"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},
     "fmt/": set(),  # use std::format
@@ -73,7 +74,7 @@ THIRD_PARTY = {
     "xxhash.h": {"engine/core"},
     "glm/": {"engine/core"},
     "nlohmann/": set(),  # engine/data/json.h is the JSON library
-    "entt/": {"engine/sim", "engine/physics", "engine/net", "game", "tests"},
+    "entt/": {"engine/sim", "engine/physics", "engine/net", "game", "editor", "tests"},
     "doctest/": {"tests"},
 }
 

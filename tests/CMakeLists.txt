@@ -45,6 +45,8 @@ add_executable(near_tests
     net/discovery_test.cpp
     net/online_test.cpp
     editor/document_test.cpp
+    editor/editor_test.cpp
+    editor/viewport_test.cpp
     net/playback_test.cpp
     net/prediction_test.cpp
     net/transport_test.cpp

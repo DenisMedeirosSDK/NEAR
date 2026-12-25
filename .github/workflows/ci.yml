@@ -104,6 +104,7 @@ jobs:
         if: env.NEAR_REQUIRE_GPU == '1'
         run: |
           python tools/near.py shot sandbox --tick 120 --physics --size 640x360 --preset ${{ matrix.preset }}
+          python tools/near.py edit sandbox --select door --shot --preset ${{ matrix.preset }}
           python tools/near.py run sandbox --frames 60 --size 640x360 --debug --video-driver offscreen --preset ${{ matrix.preset }}
       - uses: actions/upload-artifact@v7
         if: failure()

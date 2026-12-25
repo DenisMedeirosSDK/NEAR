@@ -105,6 +105,7 @@ Result<void> Document::load(const json::Value& scene) {
     }
     scene_ = save_scene(*world);
     world_ = std::move(world);
+    ++revision_;
     return {};
 }
 
