@@ -47,6 +47,7 @@ GAME = {
 THIRD_PARTY = {
     "Jolt/": {"engine/physics"},
     "Recast": {"engine/nav"},
+    "enet/": {"engine/net"},
     "Detour": {"engine/nav"},
     "vulkan/": {"engine/rhi", "engine/render"},
     "volk.h": {"engine/rhi"},

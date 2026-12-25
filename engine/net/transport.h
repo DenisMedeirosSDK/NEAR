@@ -12,7 +12,8 @@
 
 namespace nr::net {
 
-// One connection, from the moment it opens. Never used again after it closes.
+// One connection, from the moment it opens. Never used again after it closes. Each side has its own number
+// for it.
 using Peer = uint32_t;
 
 enum class Delivery : uint8_t {
