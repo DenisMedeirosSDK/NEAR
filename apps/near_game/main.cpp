@@ -1113,6 +1113,7 @@ int run(const Options& options) {
 int main(int argc, char** argv) {
     nr::handle_crashes();
     nr::log::init({.console_level = nr::log::Level::Info, .jsonl_path = {}});
+    nr::enter_project_folder();
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);
     const bool profile = options && options->profile;

@@ -6,9 +6,11 @@
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <utility>
 
 #ifdef _WIN32
 #include <process.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -94,6 +96,52 @@ Result<void> write_atomic(const std::filesystem::path& path, std::span<const std
 
 Result<void> write_text_atomic(const std::filesystem::path& path, std::string_view text) {
     return write_atomic(path, std::as_bytes(std::span(text.data(), text.size())));
+}
+
+std::filesystem::path program_folder() {
+#ifdef _WIN32
+    std::wstring name(MAX_PATH, L'\0');
+    while (true) {
+        const DWORD size = GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size()));
+        if (size == 0) {
+            return {};
+        }
+        if (size < name.size()) {
+            name.resize(size);
+            return std::filesystem::path(name).parent_path();
+        }
+        name.resize(name.size() * 2); // it did not fit
+    }
+#else
+    std::error_code ec;
+    return std::filesystem::read_symlink("/proc/self/exe", ec).parent_path();
+#endif
+}
+
+std::filesystem::path find_upwards(std::filesystem::path from, const std::filesystem::path& what) {
+    while (!from.empty()) {
+        std::error_code ec;
+        if (std::filesystem::exists(from / what, ec)) {
+            return from;
+        }
+        std::filesystem::path parent = from.parent_path();
+        if (parent == from) {
+            break;
+        }
+        from = std::move(parent);
+    }
+    return {};
+}
+
+void enter_project_folder() {
+    const std::filesystem::path mark = path_from_utf8("assets/scenes");
+    std::error_code ec;
+    if (std::filesystem::exists(mark, ec)) {
+        return;
+    }
+    if (const std::filesystem::path project = find_upwards(program_folder(), mark); !project.empty()) {
+        std::filesystem::current_path(project, ec);
+    }
 }
 
 } // namespace nr

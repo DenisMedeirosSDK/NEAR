@@ -32,7 +32,7 @@ constexpr int kUsageError = 2;
 constexpr double kWatchSeconds = 0.1;
 
 struct Options {
-    std::string scene;
+    std::string scene = "scenes/arena.json";
     std::string select;
     std::string shot;
     std::string assets = "assets";
@@ -48,8 +48,8 @@ struct Options {
 };
 
 constexpr std::string_view kUsage =
-    R"(usage: near_editor --scene PATH [options]
-  --scene PATH    scene to open, relative to the assets, such as scenes/arena.json
+    R"(usage: near_editor [options]
+  --scene PATH    scene to open, relative to the assets (default scenes/arena.json)
   --select NAME   start with this entity selected, and look at it
   --shot FILE     write a picture of the editor, PNG, and leave; opens no window
   --size WxH      of the window or of the picture (default 1600x900)
@@ -125,10 +125,6 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             std::println(stderr, "error: unknown option '{}'\n{}", arg, kUsage);
             return std::nullopt;
         }
-    }
-    if (options.scene.empty()) {
-        std::println(stderr, "error: --scene is required\n{}", kUsage);
-        return std::nullopt;
     }
     return options;
 }
@@ -273,6 +269,7 @@ int run_window(const Options& options) {
 int main(int argc, char** argv) {
     nr::handle_crashes();
     nr::log::init({.console_level = nr::log::Level::Warn, .jsonl_path = {}});
+    nr::enter_project_folder();
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);
     const int code = !options                 ? kUsageError
