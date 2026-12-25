@@ -40,6 +40,7 @@ add_executable(near_tests
     game/split_screen_test.cpp
     input/devices_test.cpp
     nav/nav_test.cpp
+    net/transport_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
     render/clusters_test.cpp
@@ -72,7 +73,7 @@ add_executable(near_tests
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(near_tests PRIVATE near_options near::assets near::audio near::cook near::core near::data near::game_config near::game_flow near::game_sim near::game_input near::game_present near::input near::platform near::render near::rhi near::ui doctest::doctest imgui::imgui)
+target_link_libraries(near_tests PRIVATE near_options near::assets near::audio near::cook near::core near::data near::game_config near::game_flow near::game_sim near::game_input near::game_present near::input near::net near::platform near::render near::rhi near::ui doctest::doctest imgui::imgui)
 
 near_shaders(near_tests
     render/every_light.slang

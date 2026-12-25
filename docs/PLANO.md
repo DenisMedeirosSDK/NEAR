@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 6. **Próxima etapa:** 6.2.
+**Fase atual:** 6. **Próxima etapa:** 6.3.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 6 estão detalhadas. A 7 está em linhas gerais e é detalhada ao começar, com o que se aprendeu até lá.
 
@@ -230,7 +230,7 @@ Resultado: até 4 pessoas jogam o Coroa, cada uma no seu PC ou dividindo a tela 
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
 | [x] | **6.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 6` |
-| [ ] | **6.2** Módulo `net` com `ITransport`: mensagens confiáveis em ordem e não confiáveis, até 1200 bytes nestas. `Loopback`, em memória, com atraso, variação e perda sorteados por semente. O tempo entra por parâmetro | Tudo o que é confiável chega uma vez e em ordem com 30% de perda; a mesma semente dá a mesma entrega | `feat(net): adiciona transporte em memória` |
+| [x] | **6.2** Módulo `net` com `ITransport`: mensagens confiáveis em ordem e não confiáveis, até 1200 bytes nestas. `Loopback`, em memória, com atraso, variação e perda sorteados por semente. O tempo entra por parâmetro | Tudo o que é confiável chega uma vez e em ordem com 30% de perda; a mesma semente dá a mesma entrega | `feat(net): adiciona transporte em memória` |
 | [ ] | **6.3** ENet como segunda implementação de `ITransport` | Os testes da 6.2 passam nos dois, com o ENet em `127.0.0.1`; host ausente e queda são percebidos dentro do prazo | `feat(net): adiciona ENet` |
 | [ ] | **6.4** Conexão: versão do protocolo, hash dos dados e do formato do estado; o host distribui os slots, de 1 a 4 por máquina, e manda o estado completo a quem entra | Versão ou dados diferentes, partida cheia e pacote corrompido são recusados com o motivo em texto; quem entra no meio da partida tem o mesmo hash do host | `feat(net): adiciona conexão` |
 | [ ] | **6.5** Comandos do cliente a 60 Hz, repetindo os últimos, e fila por cliente no host. Quem cai deixa o slot parado, e o próximo a entrar o assume | Com 5% de perda, quase nenhum tick do host fica sem comando; o replay gravado no host dá o mesmo hash | `feat(net): envia comandos ao host` |
