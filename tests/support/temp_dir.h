@@ -2,6 +2,9 @@
 
 #include <filesystem>
 
+// What tells apart two test programs running at the same time.
+int process_id();
+
 // Folder that belongs to one test and disappears with it. Unique per process, so presets can be tested in
 // parallel.
 class TempDir {
