@@ -2,7 +2,7 @@
 
 Orçamentos, regras e técnicas de desempenho. Estrutura em [ARQUITETURA.md](ARQUITETURA.md); ferramentas de medição em [FERRAMENTAL.md](FERRAMENTAL.md), seção 6.
 
-**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; tudo cabe com folga.
+**Estado (2026-12-25):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; tudo cabe com folga.
 
 ---
 

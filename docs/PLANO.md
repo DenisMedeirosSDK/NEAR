@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 5. **Próxima etapa:** 5.14.
+**Fase atual:** 6. **Próxima etapa:** 6.1, detalhar a fase.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 5 estão detalhadas. As fases 6 e 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -206,7 +206,7 @@ Resultado: o Coroa tem som, menus, personagens animados e partículas, e vai do 
 | [x] | **5.11** Partículas e transparência: emissores em JSON, ligados a eventos; cena `fx_heavy` no `near bench` | Imagem de referência; dentro do 1,5 ms de GPU com 1 e 4 views, seguindo o `quality.json` | `feat(render): adiciona partículas` |
 | [x] | **5.12** Módulo `nav` (Recast/Detour): malha de navegação feita dos colisores estáticos, e bots que contornam obstáculos | Caminho conhecido em teste; `near shot --nav` mostra a malha; o replay com bots continua determinístico | `feat(nav): adiciona navegação` |
 | [x] | **5.13** Ajuste ao orçamento, só do que o `near bench` apontar | OTIMIZACOES, seção 2, com número antes e depois | `perf(...)`, um por otimização |
-| [ ] | **5.14** **[VOCÊ]** Jogar do menu ao fim, ouvir e julgar; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 5` |
+| [x] | **5.14** **[VOCÊ]** Jogar do menu ao fim, ouvir e julgar; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 5` |
 
 **Ordem:** o som vem primeiro porque não depende de nada e muda mais o jogo. Os menus precisam da UI, e as opções de volume, do som. A animação vem antes das partículas, para que os efeitos sejam ajustados sobre o personagem final.
 
@@ -254,4 +254,5 @@ Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolve
 
 - **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
 - **Quedas raras nos testes, sem causa conhecida:** as duas foram com os quatro presets testando ao mesmo tempo, e nenhuma se repetiu. Em 2026-12-24, no `dev`, em `rhi: a window is drawn to while it is resized, minimized and restored`. Depois, no `clang`, no primeiro teste de `ui`, pouco depois do da janela: salto para um endereço do heap que não é código. Não apareceu em 236 execuções dos testes de `ui`, em 13 suítes completas, no ASan nem em duas suítes no heap verificador do Windows, e nenhuma DLL de overlay estava no processo. O relato de queda agora mostra a pilha de quem falhou, mesmo num salto desses, e diz se foi fora da thread principal: se voltar, comece por ele.
+- **Som, personagem e efeitos:** o usuário aprovou o fechamento da fase 5 em 2026-12-25, sem comentar sons, música, personagem, partículas nem bots. Se algo não agradar, troca-se o arquivo em `assets/` ou o script em `assets/_source/`.
 - **Multiplayer local:** o plano assume mesma tela (fase 3) e depois rede local (fase 6). Aguarda confirmação do usuário.

@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-24):** fases 0 a 4 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `listen`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
+**Estado (2026-12-25):** fases 0 a 5 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `listen`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
 
 ---
 
@@ -119,7 +119,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 
 - `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
 - Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
-- SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio, na fase 5), D-Bus e io_uring, que custam compilação e não são usados. `wayland` entra quando for necessário. Sem `udev`, o SDL percebe controles conectados com o jogo aberto por `inotify`. No Linux, os ports do X11 no vcpkg usam os pacotes de desenvolvimento do sistema, e o resto é compilado com autotools: `sudo apt install autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev` (o último é exigido pelas validation layers; o `doctor` confere os autotools, e o CI instala tudo).
+- SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio), D-Bus e io_uring, que custam compilação e não são usados. `wayland` entra quando for necessário. Sem `udev`, o SDL percebe controles conectados com o jogo aberto por `inotify`. No Linux, os ports do X11 no vcpkg usam os pacotes de desenvolvimento do sistema, e o resto é compilado com autotools: `sudo apt install autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev` (o último é exigido pelas validation layers; o `doctor` confere os autotools, e o CI instala tudo).
 - O `freetype` está no `vcpkg.json` só para desligar as features padrão (brotli, bzip2, png), que o RmlUi não usa. Ele é baixado de `gitlab.freedesktop.org`, que às vezes recusa com o código 429: espere um minuto e repita.
 - Use a feature `rtti` do `joltphysics`. A `debugrenderer` fica de fora: o renderizador de debug do Jolt é um singleton, e os dois `World` de um teste o disputariam. O `near shot --physics` lê os triângulos das próprias formas (`physics::debug_lines`), que é o que a simulação usa. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.

@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 4 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters e sombras. Áudio, UI de jogo, animação, partículas, rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 5 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas e navegação. Rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -334,7 +334,7 @@ O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as pa
 - **O fim do nome diz o que a textura guarda**: `_normal` são normais (verde para cima); `_surface` traz oclusão, rugosidade e metal em vermelho, verde e azul; qualquer outro nome é cor. Usar uma no lugar da outra é erro.
 - Textura cozida é BC7 (cor em sRGB, ou dados) ou BC5 (normais), com todos os mipmaps: um quarto da memória do original. A média dos mipmaps é feita em luz, e a das normais, em direção.
 - `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
-- **Hot reload** de shader, textura, material, malha, cena, prefab e controles com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
+- **Hot reload** de shader, textura, material, malha, cena, prefab, controles, qualidade, sons, efeitos e documentos de UI com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
 - **Som** é `.wav` na fonte, de qualquer taxa, e cozido em 48 kHz e 16 bits. Com um canal, o mixer o põe no lado certo.
 - Mudar a cena ou um prefab que ela usa começa outra partida: o replay precisa partir de uma cena só. Os jogadores continuam nos seus slots.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
