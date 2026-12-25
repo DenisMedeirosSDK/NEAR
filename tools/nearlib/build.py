@@ -67,6 +67,8 @@ def ensure_vcpkg(env: dict, log: Path) -> None:
     """Checks out vcpkg at the commit pinned in vcpkg.json and builds its tool."""
     if vcpkg_ready():
         return
+    if problem := toolchain.folder_problem(str(ROOT)):
+        raise NearError(problem)
     commit = baseline()
     VCPKG_DIR.mkdir(parents=True, exist_ok=True)
     git = ["git", "-C", str(VCPKG_DIR)]

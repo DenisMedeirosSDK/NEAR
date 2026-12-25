@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 from . import toolchain
-from .common import IS_WINDOWS, NearError, Result, run
+from .common import IS_WINDOWS, ROOT, NearError, Result, run
 
 OK, WARN, FAIL = "ok", "warn", "fail"
 
@@ -88,6 +88,8 @@ def collect() -> list[Check]:
         check_tool("ccache", env, required=False, fix="optional, speeds up rebuilds: https://ccache.dev"),
         check_gpu(env),
     ]
+    if problem := toolchain.folder_problem(str(ROOT)):
+        checks.append(Check("folder", FAIL, "path too long", problem))
     return checks
 
 

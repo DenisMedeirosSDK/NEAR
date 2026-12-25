@@ -421,6 +421,24 @@ class FormatTest(unittest.TestCase):
             self.assertEqual(bad.read_text(encoding="utf-8"), "int b = 0;\n")
 
 
+@unittest.skipUnless(common.IS_WINDOWS, "only the compiler of Windows has the limit")
+class LongFolderTest(unittest.TestCase):
+    LONG = Path("C:/" + "a" * 80)
+
+    def test_doctor_says_that_the_folder_is_too_long(self):
+        with mock.patch.object(doctor, "ROOT", self.LONG):
+            found = [c for c in doctor.collect() if c.name == "folder"]
+        self.assertEqual([c.status for c in found], [doctor.FAIL])
+        self.assertIn("83 characters", found[0].fix)
+        self.assertEqual([c for c in doctor.collect() if c.name == "folder"], [])
+
+    def test_nothing_is_downloaded_in_it(self):
+        with (mock.patch.object(build, "ROOT", self.LONG), mock.patch.object(build, "vcpkg_ready", return_value=False),
+              mock.patch.object(build, "run") as ran, self.assertRaises(common.NearError)):
+            build.ensure_vcpkg({}, Path("unused.log"))
+        ran.assert_not_called()
+
+
 class PackTest(unittest.TestCase):
     def test_the_licence_of_the_engine_goes_along(self):
         # By name: a library may have the very same licence.

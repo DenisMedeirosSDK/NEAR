@@ -83,6 +83,7 @@ Levantado em 2026-12-20. Serve de referência para os orçamentos de OTIMIZACOES
 ### Armadilhas confirmadas
 
 - **O `vcvars64.bat` escolhe o MSVC 14.38, não o 14.44.** O 14.38 recusa `/std:c++23preview` e não tem `<mdspan>`. Passe sempre `-vcvars_ver=14.44` e fixe `VCPKG_PLATFORM_TOOLSET_VERSION` no triplet.
+- **O `cl` não grava arquivo com 260 caracteres ou mais no caminho**, nem com os caminhos longos do Windows ligados. As bibliotecas usam até 187, então a pasta do projeto pode ter 70. O `doctor` e o `setup` recusam mais que isso: antes, a compilação parava depois de 12 minutos, com uma mensagem sobre o Ninja.
 - **`cl`, `clang-cl` e `vcpkg` não estão no PATH.** Use `near.py`, que monta o ambiente.
 - **Testes com janela usam o driver `offscreen` do SDL**, que não precisa de tela: rodam no CI e com a tela bloqueada. A exceção é o teste da swapchain (`tests/rhi/frames_test.cpp`): `offscreen` só apresenta por Vulkan com `VK_EXT_headless_surface`, então ele abre uma janela real por um instante e se pula onde não há tela ou GPU.
 - **Nem todo C++23 está em todos os compiladores.** Liberados, porque passam em MSVC 14.44, GCC 15 e Clang: `<expected>`, `<print>`, `<format>` e *deducing this*. **Não use** `<flat_map>` (falta no MSVC 14.44) nem `<mdspan>` (falta na libstdc++ do GCC 15). Para liberar outro recurso, acrescente-o a `tests/toolchain_test.cpp` e veja o CI passar.
