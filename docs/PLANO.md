@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 6. **Próxima etapa:** 6.9.
+**Fase atual:** 6. **Próxima etapa:** 6.10.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 6 estão detalhadas. A 7 está em linhas gerais e é detalhada ao começar, com o que se aprendeu até lá.
 
@@ -237,7 +237,7 @@ Resultado: até 4 pessoas jogam o Coroa, cada uma no seu PC ou dividindo a tela 
 | [x] | **6.6** Snapshots em delta a 30 Hz, contra o último que o cliente confirmou, com posição e rotação quantizadas. Vai tudo o que está em componentes, comparado byte a byte: o que não mudou não ocupa nada | Depois de perdas, o estado replicado do cliente é o do host; abaixo de 100 KB/s por cliente, medido na arena com 4 bots | `feat(net): adiciona snapshots em delta` |
 | [x] | **6.7** O `World` do cliente: interpola os outros e repete os eventos do host no tick certo, para que placar, som, animação e partículas funcionem sem mudança. `near net <cena>` roda host e clientes em memória e diz em texto banda, atraso e erro | Com 100 ms e 5% de perda, o movimento não salta e cada evento acontece uma vez | `feat(net): adiciona interpolação e near net` |
 | [x] | **6.8** Predição do próprio personagem: anda na hora e, quando o host responde, refaz os comandos ainda não confirmados | Sem obstáculo, o erro de predição é zero; ao ser empurrado, a correção é suave; o custo cabe no tick | `feat(net): adiciona predição` |
-| [ ] | **6.9** O jogo aberto como host ou cliente: `near run --host` e `near run --join <endereço>` | Dois processos do `near run`, sem tela, um host e um cliente, jogam uma partida até o fim, no CI | `feat(game): joga em rede` |
+| [x] | **6.9** O jogo aberto como host ou cliente: `near run --host` e `near run --join <endereço>` | Dois processos do `near run`, sem tela, um host e um cliente, jogam uma partida até o fim, no CI | `feat(game): joga em rede` |
 | [ ] | **6.10** Descoberta por broadcast UDP | Um host aparece em menos de 2 s e some quando fecha; pacote estranho é ignorado | `feat(net): descobre partidas na rede` |
 | [ ] | **6.11** Menus: criar partida, entrar numa da lista ou por endereço, sala de espera, e os avisos de recusa e de queda. Em rede, o menu de pausa não para o jogo | Teste vai do título ao resultado e de volta com dois `Flow` ligados por `Loopback`; imagens de cada tela | `feat(game): adiciona partida em rede` |
 | [ ] | **6.12** Ajuste ao orçamento, só do que a medição apontar | OTIMIZACOES, seções 2 e 8, com número antes e depois | `perf(...)`, um por otimização |

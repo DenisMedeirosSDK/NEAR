@@ -299,7 +299,11 @@ TEST_CASE("net: closing delivers what was sent before, and then nothing more") {
 TEST_CASE("net: who vanishes is gone after the timeout") {
     Pair pair(each_network({.delay_s = 0.01, .timeout_s = 0.5}));
     pair.connect();
-    pair.client.transport = std::make_unique<Silence>();
+    // Closing ENet tells the others, and a machine without power does not: it stays open, and says nothing.
+    std::unique_ptr<ITransport> quiet = std::exchange(pair.client.transport, std::make_unique<Silence>());
+    if (dynamic_cast<net::Enet*>(quiet.get()) == nullptr) {
+        quiet.reset(); // Loopback makes no difference between the two
+    }
     const double gone = pair.network->now;
     REQUIRE(pair.run_until([&] { return pair.host.count(Incoming::Kind::Disconnected) > 0; }));
     CHECK(pair.network->now - gone > 0.45);

@@ -14,6 +14,7 @@ target_link_libraries(near_game_sim PUBLIC near::sim near::physics near::nav PRI
 
 # What a game over the network needs to know of its rules.
 add_library(near_game_net STATIC
+    net/online.cpp
     net/prediction.cpp
 )
 add_library(near::game_net ALIAS near_game_net)

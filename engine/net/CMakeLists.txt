@@ -17,4 +17,7 @@ near_module(net
         near::sim
     PRIVATE
         unofficial::enet::enet
+        # What its package forgets to say that it needs.
+        $<$<PLATFORM_ID:Windows>:ws2_32>
+        $<$<PLATFORM_ID:Windows>:winmm>
 )

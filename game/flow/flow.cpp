@@ -43,6 +43,7 @@ constexpr std::array kLobby{Item::Start, Item::Bots, Item::Back};
 constexpr std::array kOptions{Item::Volume, Item::Effects, Item::Music, Item::Back};
 constexpr std::array kPaused{Item::Resume, Item::Options, Item::Leave};
 constexpr std::array kResults{Item::Again, Item::Leave};
+constexpr std::array kGuestResults{Item::Leave};
 
 std::span<const Item> items_of(Screen screen) {
     switch (screen) {
@@ -99,9 +100,29 @@ Flow::Flow(Screen first, uint8_t bots, Settings settings)
     , settings_(settings)
     , saved_(settings) {}
 
+std::span<const Item> Flow::items() const {
+    return screen_ == Screen::Results && side_ == Side::Guest ? kGuestResults : items_of(screen_);
+}
+
 Item Flow::item() const {
-    const std::span<const Item> items = items_of(screen_);
-    return items.empty() ? Item::None : items[selected_];
+    const std::span<const Item> all = items();
+    return all.empty() ? Item::None : all[selected_];
+}
+
+uint32_t Flow::slots_here() const {
+    return ((1u << kMaxLocalPlayers) - 1u) & ~elsewhere_;
+}
+
+uint32_t Flow::bot_slots(const LocalPlayers& players) const {
+    uint32_t free = slots_here() & ~players.slots();
+    while (std::popcount(free) > bots_) {
+        free &= free - 1; // the lowest
+    }
+    return free;
+}
+
+uint32_t Flow::free_slots(const LocalPlayers& players) const {
+    return slots_here() & ~players.slots() & ~bot_slots(players);
 }
 
 void Flow::go(FlowTrigger trigger, Outcome& outcome, LocalPlayers& players) {
@@ -139,8 +160,8 @@ bool Flow::may_use(uint32_t device, const LocalPlayers& players) const {
         if (!owner_) {
             return true;
         }
-        const auto owner = std::ranges::find(players.players(), *owner_, &LocalPlayer::slot);
-        const bool lost = owner == players.players().end() || !owner->device;
+        const LocalPlayer* owner = players.find(*owner_);
+        const bool lost = owner == nullptr || !owner->device;
         // Somebody has to be able to go on without who lost the gamepad.
         return lost ? joined : owner->device == device;
     }
@@ -158,7 +179,7 @@ void Flow::adjust(int32_t by, LocalPlayers& players) {
     const auto volume = [&](int32_t& value) { value = std::clamp(value + by, 0, kLoudest); };
     switch (item()) {
     case Item::Bots: {
-        const auto free = static_cast<int32_t>(kMaxLocalPlayers - players.players().size());
+        const int32_t free = std::popcount(slots_here() & ~players.slots());
         bots_ = static_cast<uint8_t>(std::clamp(int32_t{bots_} + by, 0, free));
         break;
     }
@@ -238,6 +259,9 @@ Flow::Outcome Flow::update(const nr::input::Devices& devices, float seconds, boo
     if (finished && !again_ && match->ticks > match->result_s * static_cast<int32_t>(nr::kTickRate)) {
         go(FlowTrigger::Finish, outcome, players);
     }
+    if (screen_ == Screen::Results && side_ == Side::Guest && !finished) {
+        go(FlowTrigger::Again, outcome, players); // who hosts started another one
+    }
     for (const MenuPress& press : reader_.read(players.controls(), devices)) {
         const LocalPlayer* player = player_with(players, press.device);
         if (screen_ == Screen::Playing) {
@@ -253,7 +277,7 @@ Flow::Outcome Flow::update(const nr::input::Devices& devices, float seconds, boo
         if (screen_ == Screen::Lobby && player == nullptr) {
             if (press.back) {
                 go(FlowTrigger::Back, outcome, players);
-            } else if (press.joins && players.players().size() + bots_ == kMaxLocalPlayers && bots_ > 0) {
+            } else if (press.joins && free_slots(players) == 0 && bots_ > 0) {
                 --bots_; // a person goes before a bot
             }
             continue;
@@ -261,7 +285,7 @@ Flow::Outcome Flow::update(const nr::input::Devices& devices, float seconds, boo
         if (!may_use(press.device, players)) {
             continue;
         }
-        const size_t count = items_of(screen_).size();
+        const size_t count = items().size();
         if (press.back) {
             go(screen_ == Screen::Paused ? FlowTrigger::Resume : FlowTrigger::Back, outcome, players);
         } else if (press.pause) {
@@ -274,7 +298,7 @@ Flow::Outcome Flow::update(const nr::input::Devices& devices, float seconds, boo
             adjust(press.right ? 1 : -1, players);
         }
     }
-    players.set_max_players(static_cast<uint8_t>(kMaxLocalPlayers - bots_));
+    players.set_open(slots_here() & ~bot_slots(players));
     const bool playing = screen_ == Screen::Playing;
     Joining joining = Joining::Nobody;
     if (playing || screen_ == Screen::Lobby) {
@@ -291,13 +315,14 @@ Flow::Outcome Flow::update(const nr::input::Devices& devices, float seconds, boo
 
 void Flow::commands(const nr::World& world, LocalPlayers& players, std::vector<nr::SlotCommand>& out) {
     out.clear();
-    if (screen_ != Screen::Playing && screen_ != Screen::Results) {
+    const bool goes_on = paused() && side_ != Side::Alone;
+    if (screen_ != Screen::Playing && screen_ != Screen::Results && !goes_on) {
         return;
     }
     const std::span<const nr::SlotCommand> people = players.commands();
     out.assign(people.begin(), people.end());
-    for (uint32_t i = 0; i < bots_; ++i) {
-        const auto slot = static_cast<uint8_t>(kMaxLocalPlayers - bots_ + i);
+    for (uint32_t left = bot_slots(players); left != 0; left &= left - 1) {
+        const auto slot = static_cast<uint8_t>(std::countr_zero(left));
         out.push_back({slot, brains_.command(world, slot, false)});
     }
     if (out.empty()) {
@@ -315,7 +340,8 @@ void Flow::commands(const nr::World& world, LocalPlayers& players, std::vector<n
     }
     const bool enough = match->state == MatchState::Waiting && std::popcount(world.players.active) >= 2;
     const nr::SlotCommand& first = out.front();
-    if ((enough || again_) && (world.players.current[first.slot].buttons & kStart) == 0) {
+    if (side_ != Side::Guest && (enough || again_) &&
+        (world.players.current[first.slot].buttons & kStart) == 0) {
         out.front().command.buttons |= kStart; // it counts when it goes down
     }
 }
@@ -329,16 +355,18 @@ Value Flow::describe(const nr::World& world, const LocalPlayers& players) const 
     data.add("effects", Value::from_int(settings_.effects));
     data.add("music", Value::from_int(settings_.music));
     const std::span<const LocalPlayer> people = players.players();
-    const bool lost = owner_ && *owner_ < people.size() && !people[*owner_].device;
+    const LocalPlayer* owner = owner_ ? players.find(*owner_) : nullptr;
+    const bool lost = owner != nullptr && !owner->device;
     data.add("owner", Value::from_int(owner_ ? *owner_ + 1 : 0));
     data.add("lost", Value::from_bool(lost));
     data.add("nobody", Value::from_bool(people.empty() && bots_ == 0));
+    const uint32_t bots = bot_slots(players);
     Value& list = data.add("players", Value::array());
     for (uint8_t slot = 0; slot < kMaxLocalPlayers; ++slot) {
         std::string who = "free";
-        if (slot < people.size()) {
-            who = !people[slot].device ? "lost" : *people[slot].device == 0 ? "keyboard" : "gamepad";
-        } else if (slot >= kMaxLocalPlayers - bots_) {
+        if (const LocalPlayer* person = players.find(slot)) {
+            who = !person->device ? "lost" : *person->device == 0 ? "keyboard" : "gamepad";
+        } else if (((bots >> slot) & 1u) != 0) {
             who = "bot";
         }
         Value player = Value::object();

@@ -16,6 +16,7 @@
 #include "game/flow/flow.h"
 #include "game/input/controls.h"
 #include "game/input/players.h"
+#include "game/net/online.h"
 #include "game/present/camera.h"
 #include "game/present/changes.h"
 #include "game/present/debug.h"
@@ -29,6 +30,8 @@
 #include "game/sim/players.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
+#include "net/data_hash.h"
+#include "net/enet.h"
 #include "physics/physics.h"
 #include "platform/platform.h"
 #include "render/renderer.h"
@@ -39,6 +42,7 @@
 #include "ui/ui.h"
 
 #include <algorithm>
+#include <bit>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -79,6 +83,9 @@ struct Options {
     uint8_t bots = 0;
     bool play = false;
     bool report = false;
+    std::optional<game::Endpoint> host;
+    std::optional<game::Endpoint> join;
+    std::optional<uint64_t> matches;
     std::optional<uint64_t> frames;
     std::optional<uint64_t> threads;
     std::optional<uint64_t> fps;
@@ -95,6 +102,9 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --assets DIR    folder that the paths of prefabs are relative to (default assets)
   --cooked DIR    folder where near_cooker put the models (default .near/cooked)
   --size WxH      window size (default 1280x720)
+  --host [ADDRESS:]PORT  others may join from their machines; straight to the match, which starts with two
+  --join ADDRESS[:PORT]  play in the game that another machine hosts; its bots here are those of --bots
+  --matches N     quit after the result of N matches; for tests
   --frames N      quit after N frames; for tests (default: when the window closes)
   --fps N         frames per second at most (default: the display's refresh rate)
   --debug         start with the debug panel open (F1 opens and closes it)
@@ -196,6 +206,13 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
                 return std::nullopt;
             }
             options.bots = static_cast<uint8_t>(*number);
+        } else if (arg == "--host" || arg == "--join") {
+            nr::Result<game::Endpoint> endpoint = game::read_endpoint(value);
+            if (!endpoint) {
+                std::println(stderr, "error: {}: {}", arg, endpoint.error().to_string());
+                return std::nullopt;
+            }
+            (arg == "--host" ? options.host : options.join) = std::move(*endpoint);
         } else if (arg == "--video-driver") {
             options.video_driver = value;
         } else if (arg == "--size") {
@@ -205,7 +222,7 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
                 return std::nullopt;
             }
             options.size = *size;
-        } else if (arg == "--frames" || arg == "--threads" || arg == "--fps") {
+        } else if (arg == "--frames" || arg == "--threads" || arg == "--fps" || arg == "--matches") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
                 std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
@@ -217,6 +234,7 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             }
             (arg == "--frames"    ? options.frames
              : arg == "--threads" ? options.threads
+             : arg == "--matches" ? options.matches
                                   : options.fps) = number;
         } else {
             std::println(stderr, "error: unknown option '{}'\n{}", arg, kUsage);
@@ -225,6 +243,18 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     }
     if (options.report && options.reports.empty()) {
         std::println(stderr, "error: --report needs --reports");
+        return std::nullopt;
+    }
+    if (options.host && options.join) {
+        std::println(stderr, "error: --host and --join: a game is either from here or from there");
+        return std::nullopt;
+    }
+    if (options.join && !options.load_state.empty()) {
+        std::println(stderr, "error: --load-state is for who hosts");
+        return std::nullopt;
+    }
+    if (options.join && options.join->address.empty()) {
+        std::println(stderr, "error: --join needs the address of who hosts, such as 192.168.0.10");
         return std::nullopt;
     }
     return options;
@@ -244,7 +274,7 @@ std::string environment(const char* name) {
     return value != nullptr ? value : "";
 }
 
-nr::json::Value describe(const Options& options, const game::LocalPlayers& players, uint32_t bots,
+nr::json::Value describe(const Options& options, const game::LocalPlayers& players, uint32_t bot_slots,
                          std::string_view gpu) {
     nr::json::Value info = nr::json::Value::object();
     info.add("commit", nr::json::Value::from_string(environment("NEAR_COMMIT")));
@@ -259,10 +289,13 @@ nr::json::Value describe(const Options& options, const game::LocalPlayers& playe
                                                : *player.device == 0 ? "keyboard and mouse"
                                                                      : "gamepad"));
     }
-    for (uint32_t i = 0; i < bots; ++i) {
-        slots.add(std::format("{}", game::kMaxLocalPlayers - bots + i), nr::json::Value::from_string("bot"));
+    for (; bot_slots != 0; bot_slots &= bot_slots - 1) {
+        slots.add(std::format("{}", std::countr_zero(bot_slots)), nr::json::Value::from_string("bot"));
     }
     info.add("players", std::move(slots));
+    info.add("network", nr::json::Value::from_string(options.host   ? "host"
+                                                     : options.join ? "guest"
+                                                                    : "none"));
     return info;
 }
 
@@ -340,6 +373,57 @@ nr::Result<void> reload_shader(nr::render::Renderer& renderer, const std::filesy
     return renderer.replace_shader(name, words);
 }
 
+nr::Result<std::unique_ptr<game::Online>> open_network(const Options& options, nr::JobSystem& jobs,
+                                                       nr::Assets& assets) {
+    const nr::Result<uint64_t> data = nr::net::data_hash(nr::path_from_utf8(options.assets));
+    if (!data) {
+        return std::unexpected(data.error());
+    }
+    const game::Endpoint& at = options.host ? *options.host : *options.join;
+    nr::Result<std::unique_ptr<nr::net::Enet>> transport =
+        options.host ? nr::net::Enet::host({.address = at.address, .port = at.port})
+                     : nr::net::Enet::join({.address = at.address, .port = at.port});
+    if (!transport) {
+        return std::unexpected(std::move(transport).error());
+    }
+    if (options.host) {
+        nr::log::info("net", "others can join at port {}", (*transport)->port());
+        return game::Online::host(std::move(*transport), *data);
+    }
+    return game::Online::join(std::move(*transport), *data, std::max<uint8_t>(options.bots, 1), jobs, assets);
+}
+
+std::string_view reason(nr::net::Ending ending) {
+    switch (ending) {
+    case nr::net::Ending::Unreachable:
+        return "nobody answered at that address";
+    case nr::net::Ending::OtherVersion:
+        return "the two machines have different versions of the game";
+    case nr::net::Ending::OtherData:
+        return "the two machines have different scenes or prefabs";
+    case nr::net::Ending::Full:
+        return "there is no room left in that game";
+    case nr::net::Ending::Misunderstood:
+        return "the two machines did not understand each other";
+    case nr::net::Ending::Lost:
+        return "the host closed the game, or its connection was lost";
+    case nr::net::Ending::None:
+        break;
+    }
+    return "";
+}
+
+// "player_1 won; points 60 12".
+std::string result_of(const nr::World& world, nr::Entity winner) {
+    std::string text = std::format("{} won; points", world.name_of(winner));
+    for (const nr::Entity player : game::players_by_slot(world)) {
+        if (player != nr::kNoEntity) {
+            text += std::format(" {}", world.registry.get<game::Score>(player).points);
+        }
+    }
+    return text;
+}
+
 int run(const Options& options) {
     // Before the World, which uses it until it is gone.
     nr::JobSystem jobs(options.threads ? static_cast<uint32_t>(std::min<uint64_t>(*options.threads, 255))
@@ -365,8 +449,8 @@ int run(const Options& options) {
             nr::log::warn("game", "the options are the default ones: {}", loaded.error().to_string());
         }
     }
-    const bool straight =
-        options.play || !options.load_state.empty() || game::find_match(session->world) == nullptr;
+    const bool straight = options.play || options.host || options.join || !options.load_state.empty() ||
+                          game::find_match(session->world) == nullptr;
     game::Flow flow(straight ? game::Screen::Playing : game::Screen::Title, options.bots, settings);
 
     nr::Result<nr::platform::Platform> platform =
@@ -471,15 +555,29 @@ int run(const Options& options) {
     const double frame_seconds_wanted =
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
 
+    // After the session, which it uses while it lives.
+    std::unique_ptr<game::Online> online;
+    if (options.host || options.join) {
+        nr::Result<std::unique_ptr<game::Online>> opened = open_network(options, jobs, session->assets);
+        if (!report(opened)) {
+            return 1;
+        }
+        online = std::move(*opened);
+    }
+    const nr::Stopwatch network_clock;
+    uint32_t match_here = 0; // Online::match() of the World as it is
+    uint64_t matches = 0;    // that ended
+    const auto follows = [&] { return online && !online->hosts(); };
+
     const auto write_report = [&](const nr::World* now, const nr::assets::Picture* picture,
                                   const std::string& crash) {
         return game::write_report(nr::path_from_utf8(options.reports),
-                                  {.replay = &session->recorder.replay(),
+                                  {.replay = follows() ? nullptr : &session->recorder.replay(),
                                    .start_state = session->start_state.bytes,
                                    .world = now,
                                    .picture = picture,
                                    .crash = crash,
-                                   .info = describe(options, players, flow.bots(),
+                                   .info = describe(options, players, flow.bot_slots(players),
                                                     renderer ? renderer->gpu() : std::string_view("none"))});
     };
     const CrashReports crash_reports([&](const std::string& what) {
@@ -532,6 +630,9 @@ int run(const Options& options) {
         }
         session = std::move(*next);
         step = nr::FixedStep();
+        if (online) {
+            online->replaced(session->world);
+        }
         return {};
     };
     // True when something in use changed.
@@ -540,6 +641,9 @@ int run(const Options& options) {
         std::error_code none;
         if (std::filesystem::equivalent(file, nr::path_from_utf8(options.scene), none) ||
             session->assets.uses_prefab(path)) {
+            if (follows()) {
+                return nr::fail("the scene is that of who hosts");
+            }
             return restart().transform([] { return true; });
         }
         if (path == game::kControlsPath) {
@@ -619,7 +723,8 @@ int run(const Options& options) {
                             .effects = level(flow.settings().effects),
                             .music = level(flow.settings().music)});
         sounds.update();
-        if (window->minimized()) {
+        const bool away = window->minimized();
+        if (away && !online) {
             // Nothing to show: the game pauses, and the time away does not count.
             nr::platform::Platform::wait(0.1);
             frame_clock.restart();
@@ -630,7 +735,26 @@ int run(const Options& options) {
         if ((events.function_keys & 1u) != 0) {
             panel.open = !panel.open;
         }
-        const size_t playing = players.players().size();
+        if (online) {
+            online->update(network_clock.seconds(), session->world, flow.free_slots(players));
+            if (online->ending() != nr::net::Ending::None) {
+                std::println(stderr, "error: the game is over: {}", reason(online->ending()));
+                return 1;
+            }
+            if (online->match() != match_here) {
+                match_here = online->match();
+                extractor.restart();
+                if (renderer && !report(extractor.capture(session->world))) {
+                    return 1;
+                }
+            }
+            flow.set_network(online->hosts() ? game::Side::Host : game::Side::Guest, online->elsewhere());
+            if (!online->in_game()) {
+                notice = "Conectando a " + options.join->address;
+                notice_clock.restart();
+            }
+        }
+        const uint32_t playing = players.slots();
         const game::Flow::Outcome outcome = flow.update(
             platform->devices(), static_cast<float>(frame_seconds), panel.open, session->world, players);
         if (outcome.quit) {
@@ -640,23 +764,28 @@ int run(const Options& options) {
             report(game::save_settings(nr::path_from_utf8(options.settings), flow.settings()));
         }
         if (outcome.new_session) {
+            if (flow.screen() == game::Screen::Title) {
+                online.reset(); // who hosts takes the game along
+                flow.set_network(game::Side::Alone, 0);
+            }
             if (const nr::Result<void> restarted = restart(); !restarted) {
                 nr::log::error("game", "the scene goes on as it was: {}", restarted.error().to_string());
             }
         }
         nr::World& world = session->world;
         nr::Recorder& recorder = session->recorder;
-        for (size_t slot = playing; slot < players.players().size(); ++slot) {
-            // Someone who was already in a loaded state goes on looking the same way.
+        for (uint32_t left = players.slots() & ~playing; left != 0; left &= left - 1) {
+            // Someone whose body was already there, such as in a loaded state, goes on looking the same way.
+            const auto slot = static_cast<uint8_t>(std::countr_zero(left));
             if (const nr::Entity body = game::players_by_slot(world)[slot]; body != nr::kNoEntity) {
-                players.look(static_cast<uint8_t>(slot),
-                             game::yaw_of(world.registry.get<nr::Transform>(body).rotation));
+                players.look(slot, game::yaw_of(world.registry.get<nr::Transform>(body).rotation));
             }
         }
         window->capture_mouse(players.uses_mouse() && !panel.open && flow.screen() == game::Screen::Playing);
         gather_looks();
+        const bool connecting = online && !online->in_game();
         const nr::FixedStep::Advance advance =
-            flow.simulates() ? step.advance(frame_seconds) : nr::FixedStep::Advance{};
+            flow.simulates() && !connecting ? step.advance(frame_seconds) : nr::FixedStep::Advance{};
         if (advance.dropped_seconds > 0.0) {
             dropped += advance.dropped_seconds;
             nr::log::warn("game", "frame took {:.0f} ms; the simulation slowed down and skipped {:.0f} ms",
@@ -666,9 +795,27 @@ int run(const Options& options) {
             NR_ZONE("tick");
             flow.commands(world, players, commands);
             nr::log::set_tick(world.tick + 1);
-            recorder.before_tick(world, commands);
-            game::tick(world, commands);
-            recorder.after_tick(world);
+            if (follows()) {
+                if (!report(online->follow(world, commands))) {
+                    return 1;
+                }
+            } else {
+                if (online) {
+                    online->add_commands(commands);
+                }
+                recorder.before_tick(world, commands);
+                game::tick(world, commands);
+                recorder.after_tick(world);
+                if (online) {
+                    online->after_tick(world);
+                }
+            }
+            for (const nr::Event<game::MatchChanged>& changed : nr::events<game::MatchChanged>(world)) {
+                if (changed.data.state == game::MatchState::Finished) {
+                    ++matches;
+                    std::println("match {}: {}", matches, result_of(world, changed.data.winner));
+                }
+            }
             for (const nr::Event<game::PlayerPlaced>& placed : nr::events<game::PlayerPlaced>(world)) {
                 players.look(placed.data.slot, placed.data.yaw);
             }
@@ -677,7 +824,12 @@ int run(const Options& options) {
                 return 1;
             }
         }
-        if (!renderer) {
+        // Who hosts waits until the others have seen the result too, or left.
+        if (options.matches && matches >= *options.matches &&
+            (!online || online->guests() == 0 || flow.screen() == game::Screen::Results)) {
+            break;
+        }
+        if (!renderer || away) {
             nr::platform::Platform::sleep(step.until_next_tick());
             continue;
         }

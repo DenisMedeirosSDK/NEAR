@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace game {
@@ -41,6 +42,13 @@ enum class Item : uint8_t {
 };
 NR_ENUM(Item, None, Play, Options, Quit, Start, Bots, Back, Volume, Effects, Music, Resume, Leave, Again)
 
+// Of a game over the network.
+enum class Side : uint8_t {
+    Alone, // there is none
+    Host,
+    Guest // the game is somebody else's, who says when a match starts
+};
+
 enum class FlowTrigger : uint8_t { Join, Options, Back, Start, Pause, Resume, Finish, Again, Leave };
 
 class Flow {
@@ -55,6 +63,17 @@ public:
         bool settings_changed = false; // and the menu that changes them was left
     };
 
+    // Before update(): `elsewhere` are the slots of players on other machines, one bit each.
+    void set_network(Side side, uint32_t elsewhere) {
+        side_ = side;
+        elsewhere_ = elsewhere;
+    }
+
+    // The slots that nobody has, people or bots, one bit each.
+    uint32_t free_slots(const LocalPlayers& players) const;
+    // Those of the bots of this machine.
+    uint32_t bot_slots(const LocalPlayers& players) const;
+
     // Once per frame. Also moves `players`: who joins, who lost the device, and what they press in the game.
     // `mouse_busy` as in LocalPlayers.
     Outcome update(const nr::input::Devices& devices, float seconds, bool mouse_busy, const nr::World& world,
@@ -63,8 +82,8 @@ public:
     // What the next tick receives, ordered by slot.
     void commands(const nr::World& world, LocalPlayers& players, std::vector<nr::SlotCommand>& out);
 
-    // While paused, no tick runs.
-    bool simulates() const { return screen_ != Screen::Paused && screen_ != Screen::PauseOptions; }
+    // While paused, no tick runs. Over the network the others go on, and who paused stands still.
+    bool simulates() const { return side_ != Side::Alone || !paused(); }
 
     Screen screen() const { return screen_; }
 
@@ -81,6 +100,11 @@ public:
     nr::json::Value describe(const nr::World& world, const LocalPlayers& players) const;
 
 private:
+    bool paused() const { return screen_ == Screen::Paused || screen_ == Screen::PauseOptions; }
+
+    // For this machine, one bit each: people take the lowest, bots the highest.
+    uint32_t slots_here() const;
+    std::span<const Item> items() const;
     void go(FlowTrigger trigger, Outcome& outcome, LocalPlayers& players);
     void choose(const MenuPress& press, Outcome& outcome, LocalPlayers& players);
     void adjust(int32_t by, LocalPlayers& players);
@@ -89,6 +113,8 @@ private:
 
     Screen screen_;
     uint8_t bots_;
+    Side side_ = Side::Alone;
+    uint32_t elsewhere_ = 0;
     Bots brains_;
     Settings settings_;
     Settings saved_;

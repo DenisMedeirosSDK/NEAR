@@ -42,6 +42,10 @@ struct Enet::State {
 
     ~State() {
         if (host != nullptr) {
+            // The others know at once, instead of waiting for an answer that does not come.
+            for (ENetPeer& peer : std::span(host->peers, host->peerCount)) {
+                enet_peer_disconnect_now(&peer, 0);
+            }
             enet_host_destroy(host);
         }
         if (initialized) {
