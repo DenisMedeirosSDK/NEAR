@@ -146,8 +146,8 @@ private:
 // The body of a document, which counts how often it was laid out.
 class Body final : public Rml::ElementDocument {
 public:
-    explicit Body(const Rml::String& tag)
-        : ElementDocument(tag) {}
+    explicit Body(const Rml::String& name)
+        : ElementDocument(name) {}
 
     uint64_t layouts = 0;
 

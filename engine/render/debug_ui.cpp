@@ -90,7 +90,8 @@ const UiLayer& DebugUi::finish() {
             continue;
         }
         const auto vertex_count = static_cast<uint32_t>(list->VtxBuffer.Size);
-        std::memcpy(layer_.vertices.data() + first_vertex, list->VtxBuffer.Data,
+        // As void: GCC warns of raw copies into a type with default values.
+        std::memcpy(static_cast<void*>(layer_.vertices.data() + first_vertex), list->VtxBuffer.Data,
                     size_t{vertex_count} * sizeof(UiVertex));
         for (const ImDrawCmd& command : list->CmdBuffer) {
             NR_ASSERT(command.UserCallback == nullptr, "ImGui draw callbacks are not supported");

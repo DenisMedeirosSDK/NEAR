@@ -197,7 +197,7 @@ void RmlRender::SetTransform(const Rml::Matrix4f* transform) {
     static_assert(std::is_same_v<Rml::Matrix4f, Rml::ColumnMajorMatrix4f>, "as in GLM");
     transform_.reset();
     if (transform != nullptr) {
-        std::memcpy(&transform_.emplace(), transform->data(), sizeof(Mat4));
+        std::memcpy(static_cast<void*>(&transform_.emplace()), transform->data(), sizeof(Mat4));
     }
 }
 
