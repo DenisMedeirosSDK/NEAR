@@ -58,7 +58,8 @@ NEAR/
     near_headless/              simulação sem GPU, para testes
     near_cooker/                cozinha os assets que mudaram
     near_listen/                grava o que se ouviria
-    editor/                     ferramenta humana (fase 7)
+    near_editor/                a janela do editor (fase 7)
+  editor/                       a lógica do editor, sem janela: documento, histórico
   tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
   tests/                        unitários, cenários, replays, imagens de referência
@@ -71,7 +72,7 @@ NEAR/
 Cada módulo é uma biblioteca estática do CMake. As dependências só descem, e quem impõe isso é o `target_link_libraries`, não a disciplina.
 
 ```
-apps                near_game · near_headless · editor
+apps                near_game · near_headless · near_editor ─► editor
 game                game/present · game/flow ─► game/input ─► game/sim · game/config
 apresentação        render · audio · ui             │
 simulação           nav · physics · net · sim ◄─────┘
