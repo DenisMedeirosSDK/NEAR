@@ -91,6 +91,38 @@ class PythonTest(unittest.TestCase):
         self.assertEqual(imported_by("import os.path\ndef f():\n    from numpy.linalg import norm"), {"os", "numpy"})
 
 
+class VisualStudioTest(unittest.TestCase):
+    """The same project opens in Visual Studio, as a folder, from CMakePresets.json and launch.vs.json."""
+
+    def test_it_compiles_with_the_toolset_of_the_libraries(self):
+        presets = json.loads((common.ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
+        base = next(p for p in presets["configurePresets"] if p["name"] == "base")
+        self.assertIn(f"version={toolchain.MSVC_TOOLSET}", base["toolset"]["value"].split(","))
+        for triplet in (common.ROOT / "cmake" / "triplets").glob("x64-windows-*.cmake"):
+            text = triplet.read_text(encoding="utf-8")
+            if "include(" not in text:
+                self.assertIn(f"VCPKG_PLATFORM_TOOLSET_VERSION {toolchain.MSVC_TOOLSET})", text, triplet.name)
+
+    @unittest.skipUnless(common.IS_WINDOWS, "Visual Studio")
+    def test_it_opens_with_dev_unless_the_person_chose_another(self):
+        with tempfile.TemporaryDirectory() as folder:
+            chosen = Path(folder) / ".vs" / "ProjectSettings.json"
+            build.choose_preset_in_visual_studio(Path(folder))
+            self.assertEqual(json.loads(chosen.read_text(encoding="utf-8")), {"CurrentProjectSetting": "dev"})
+            chosen.write_text('{"CurrentProjectSetting": "debug"}', encoding="utf-8")
+            build.choose_preset_in_visual_studio(Path(folder))
+            self.assertIn("debug", chosen.read_text(encoding="utf-8"))
+
+    def test_what_it_starts_exists(self):
+        launch = json.loads((common.ROOT / "launch.vs.json").read_text(encoding="utf-8"))
+        cmake = "".join((common.ROOT / f / "CMakeLists.txt").read_text(encoding="utf-8") for f in ("apps", "tests"))
+        self.assertTrue(launch["configurations"])
+        for entry in launch["configurations"]:
+            name = entry["projectTarget"].split(".exe")[0]
+            self.assertEqual(entry["projectTarget"], f"{name}.exe (bin\\{name}.exe)")
+            self.assertIn(f"add_executable({name} ", cmake.replace("\n", " "))
+
+
 class ToolPathTest(unittest.TestCase):
     def test_user_cmake_stays_ahead_of_the_visual_studio_copy(self):
         import os

@@ -118,6 +118,21 @@ Por fim, confira se tudo está inteiro. Todos os testes devem passar:
 python tools/near.py test
 ```
 
+### Se quiser usar o Visual Studio
+
+É opcional: serve para ler o código, compilar por botão e parar o jogo num ponto para ver o que acontece. Não há arquivo `.sln`; o Visual Studio abre a própria pasta. Faça isso **depois** de o jogo ter aberto uma vez pelo comando acima, porque é ele que baixa as bibliotecas.
+
+1. No Visual Studio 2022, escolha *Arquivo > Abrir > Pasta* (*File > Open > Folder*) e a pasta do projeto. Espere aparecer *Pronto* (*Ready*) embaixo.
+2. Na barra de cima, a lista de configurações deve mostrar `dev`. Se mostrar outra, troque: a `asan`, por exemplo, compila todas as bibliotecas de novo.
+3. Na lista ao lado do botão verde, escolha `near_game.exe`, ou `near_editor.exe` para o editor.
+4. **F5** compila e abre. Na primeira vez ele refaz parte da compilação, um ou dois minutos.
+
+Você e a IA podem se revezar: os comandos `near` e o Visual Studio usam a mesma pasta de compilação. Só não compile pelos dois ao mesmo tempo. Aberto por lá, o jogo não prepara modelos, texturas e sons novos nem se atualiza sozinho quando um arquivo muda. Para isso, use `python tools/near.py run`, ou rode antes:
+
+```powershell
+python tools/near.py cook
+```
+
 ---
 
 ## 4. Passar o projeto para o seu nome
@@ -294,6 +309,8 @@ Quanto mais você mudar a engine, mais trabalho dá juntar as duas.
 | `path too long` no `doctor` | Mova a pasta do projeto para um lugar curto, como `C:\Jogos\MeuJogo` |
 | `python` não é reconhecido, ou abre a loja da Microsoft | Feche e abra o terminal. Se continuar, desligue o `python.exe` em *Aliases de execução do aplicativo*, nas configurações do Windows |
 | `NEAR needs Python 3.11 or newer` | Instale o Python do passo 1 e abra o terminal de novo. Se a mensagem continuar, outro Python, mais antigo, vem antes: ela diz em que pasta ele está. Desinstale-o, ou ponha o novo antes dele no `PATH` |
+| O Visual Studio abre um programa que fecha na hora | O item ao lado do botão verde é outro, como `near_bench.exe`. Escolha `near_game.exe` |
+| O Visual Studio não acha `vcpkg.cmake` | Rode `python tools/near.py run` uma vez, e depois *Projeto > Excluir cache e reconfigurar* (*Project > Delete Cache and Reconfigure*) |
 | O jogo não abre e fala de Vulkan | Atualize o driver. O `doctor` mostra a versão; se for menor que 1.3 com o driver novo, a placa não serve |
 | A primeira compilação para no meio de um download | Rode o mesmo comando de novo: ele continua de onde parou |
 | Texturas ou modelos não carregam depois de copiar | `git lfs pull` baixa os arquivos grandes |

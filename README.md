@@ -29,7 +29,7 @@ python tools/near.py doctor
 python tools/near.py run
 ```
 
-O `doctor` diz o que falta no computador e como instalar. O primeiro `run` baixa e compila as bibliotecas e demora de meia hora a mais de uma hora; os seguintes abrem o jogo em segundos.
+O `doctor` diz o que falta no computador e como instalar. O primeiro `run` baixa e compila as bibliotecas e demora de meia hora a mais de uma hora; os seguintes abrem o jogo em segundos. Depois dele, o projeto também abre no [Visual Studio](docs/GUIA.md#se-quiser-usar-o-visual-studio), por *Abrir > Pasta*.
 
 ![O editor de cenas](docs/images/editor.png)
 

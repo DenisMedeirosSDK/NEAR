@@ -30,7 +30,7 @@ O maior risco para uma IA não é escrever o código, e sim **não conseguir ver
 ```
 NEAR/
   AGENTS.md  CLAUDE.md          instruções para IA
-  CMakeLists.txt  CMakePresets.json  vcpkg.json
+  CMakeLists.txt  CMakePresets.json  vcpkg.json  launch.vs.json
   cmake/                        funções, triplets e overlay ports
   engine/
     core/                       log, assert, memória, jobs, matemática, ids, arquivos

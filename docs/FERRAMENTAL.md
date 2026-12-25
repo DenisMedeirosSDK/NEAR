@@ -112,6 +112,15 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - Arquivos listados explicitamente. `GLOB` esconde arquivo esquecido.
 - `CMAKE_EXPORT_COMPILE_COMMANDS` ligado, para clangd e clang-tidy.
 
+### Visual Studio
+
+O projeto abre no Visual Studio 2022 como pasta, sem `.sln`: seria uma segunda lista de arquivos para manter. Ele usa os mesmos presets e a mesma pasta de build, e reveza com o `near`; a primeira troca recompila uma vez, porque ele traz o próprio CMake. Testado na versão 17.14.
+
+- **O MSVC vem do preset.** `toolset`, com `"strategy": "external"`, só é lido por IDEs; no terminal, quem escolhe é o `near`. Um teste compara os dois com o triplet.
+- **O primeiro preset em ordem alfabética é o que ele abre**, e seria o `asan`, que compila todas as bibliotecas de novo. Por isso o `near`, ao configurar, grava `dev` em `.vs/ProjectSettings.json`, se o arquivo não existe.
+- **`launch.vs.json`** dá ao jogo e ao editor as pastas de relatos, opções e cache. Logo depois da primeira abertura da pasta, o Visual Studio ainda não o lê, e abre o programa sem argumentos na pasta `bin`. Por isso `near_game` e `near_editor` vão sozinhos à pasta do projeto (`enter_project_folder`).
+- Por lá não há cozinha de assets nem hot reload, e o botão *Jogar* do editor não aparece: os três dependem do `near`.
+
 ### Shaders
 
 - Um `.slang` por conjunto de entradas, em `engine/render/shaders/`, com `vertex_main` e `fragment_main`, ou só `compute_main`. `near_shaders` (`cmake/NearShaders.cmake`) compila cada um num módulo SPIR-V e o embute no executável; o nome é declarado em `engine/render/shaders.h`.
@@ -289,6 +298,6 @@ Como não há Linux local, **o CI é a única prova de que o código funciona l�
 6. Ao adicionar ou trocar, atualize a tabela da seção 1 no mesmo commit.
 7. Os scripts em Python usam só a biblioteca padrão, e um teste acusa qualquer outro import. Por isso não há `requirements.txt`. Se uma biblioteca valer a pena, crie-o com a versão exata e faça o `setup`, o CI e o `docs/GUIA.md` a instalarem.
 
-**Onde cada versão é fixada:** as bibliotecas de C++, no `builtin-baseline` do `vcpkg.json`; o MSVC, em `tools/nearlib/toolchain.py` e nos triplets; o CMake mínimo, em `CMakeLists.txt`; o Python mínimo, em `tools/nearlib/python_version.py`. A 3.11 é a mais antiga em que os scripts são testados; com uma anterior, o `near` para e diz o que instalar.
+**Onde cada versão é fixada:** as bibliotecas de C++, no `builtin-baseline` do `vcpkg.json`; o MSVC, em `tools/nearlib/toolchain.py`, nos triplets e no `CMakePresets.json`; o CMake mínimo, em `CMakeLists.txt`; o Python mínimo, em `tools/nearlib/python_version.py`. A 3.11 é a mais antiga em que os scripts são testados; com uma anterior, o `near` para e diz o que instalar.
 
 **Aviso para IAs:** algumas destas versões são mais novas que o seu treinamento. O EnTT 4.0, por exemplo, removeu e renomeou partes da API 3.x. Na dúvida, leia o header em `.near/` em vez de confiar na memória.

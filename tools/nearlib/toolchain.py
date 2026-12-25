@@ -11,7 +11,7 @@ from pathlib import Path
 from .common import IS_WINDOWS, NEAR_DIR, NearError, run
 
 # vcvars picks an older toolset by default on machines with several installed, so the version is explicit.
-# Keep in sync with cmake/triplets.
+# Keep in sync with cmake/triplets and CMakePresets.json, where Visual Studio reads it.
 MSVC_TOOLSET = "14.44"
 
 

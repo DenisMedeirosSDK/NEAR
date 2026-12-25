@@ -316,6 +316,7 @@ Resultado: uma pessoa que nunca viu o projeto copia o repositório, prepara o co
 - **O Coroa fica como exemplo, e se muda a partir dele.** Um modelo vazio à parte seria um segundo jogo para manter funcionando.
 - **Só documentação.** Defeito da engine ou da CLI achado ao seguir o guia vira commit `fix` separado, com teste.
 - **Sem `requirements.txt`** (o usuário perguntou, e concordou): nenhum script usa biblioteca de fora do Python, e um teste garante. O que faltava fixar era a versão do próprio Python, que o `near` agora confere.
+- **O Visual Studio abre a pasta, sem `.sln`** (pedido do usuário): com os presets e um `launch.vs.json`, ele compila e depura o mesmo build do `near`. Detalhes em FERRAMENTAL, seção 3.
 
 **Fica de fora:** tradução para outros idiomas, vídeo, e tutorial de C++.
 

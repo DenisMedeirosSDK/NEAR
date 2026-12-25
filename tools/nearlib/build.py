@@ -128,9 +128,19 @@ def _failure(result: ProcessResult, what: str, log: Path) -> Result:
     return Result(False, f"{what} failed with {len(errors)} error(s)", shown, {"errors": errors}, log)
 
 
+def choose_preset_in_visual_studio(root: Path = ROOT) -> None:
+    """The first time it opens the folder, Visual Studio picks the first preset in alphabetical order: asan, which
+    compiles every library again. It keeps what the person chose in this file, so one that exists is left alone."""
+    chosen = root / ".vs" / "ProjectSettings.json"
+    if IS_WINDOWS and not chosen.exists():
+        chosen.parent.mkdir(exist_ok=True)
+        chosen.write_text('{\n  "CurrentProjectSetting": "dev"\n}\n', encoding="utf-8")
+
+
 def configure(preset: str, env: dict, log: Path) -> Result | None:
     """Returns a failed Result, or None when configured."""
     ensure_vcpkg(env, log)
+    choose_preset_in_visual_studio()
     # The first time compiles every library: 25 minutes with 14 cores, and more than an hour with four.
     result = run(["cmake", "--preset", preset], env=env, log=log, timeout=4 * 3600)
     return None if result.ok else _failure(result, f"configure ({preset})", log)
