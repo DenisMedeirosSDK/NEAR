@@ -3,6 +3,7 @@
 #include "core/log.h"
 
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -83,9 +84,13 @@ void enter_death(int exit_code) {
     std::_Exit(exit_code);
 }
 
-[[noreturn]] void crashed(const std::string& what) {
+[[noreturn]] void crashed(const std::string& what, const std::string& stack) {
     enter_death(kCrashExitCode);
-    die("crash", std::format("{}\n  call stack:{}", what, call_stack(1)), kCrashExitCode);
+    die("crash", std::format("{}\n  call stack:{}", what, stack), kCrashExitCode);
+}
+
+[[noreturn]] void crashed(const std::string& what) {
+    crashed(what, call_stack(1));
 }
 
 // std::terminate ends here too, by abort. Its own handler would not do: on Windows each thread has another.
@@ -105,6 +110,47 @@ void enter_death(int exit_code) {
 
 #ifdef _WIN32
 LPTOP_LEVEL_EXCEPTION_FILTER g_runtime_filter = nullptr;
+DWORD g_main_thread = 0;
+
+std::string describe_entry(DWORD64 address) {
+#if __cpp_lib_stacktrace
+    // The library gives no other way to make an entry from an address, which is all that it holds.
+    static_assert(sizeof(std::stacktrace_entry) == sizeof(address));
+    const auto entry = std::bit_cast<std::stacktrace_entry>(address);
+    std::string text = std::format("\n    {}", entry.description());
+    if (entry.source_line() != 0) {
+        text += std::format(" ({}:{})", entry.source_file(), entry.source_line());
+    }
+    return text;
+#else
+    return std::format("\n    {:#x}", address);
+#endif
+}
+
+// Of the code that failed, not of who reports it. After a jump to where there is no code, such as a call
+// through an object that is gone, it starts at who jumped.
+std::string stack_at(CONTEXT context, bool jumped_nowhere) {
+    std::string text;
+    if (jumped_nowhere) {
+        context.Rip = *reinterpret_cast<const DWORD64*>(context.Rsp); // NOLINT(performance-no-int-to-ptr)
+        context.Rsp += sizeof(DWORD64);
+    }
+    for (int i = 0; i < 32 && context.Rip != 0; ++i) {
+        DWORD64 base = 0;
+        PRUNTIME_FUNCTION function = RtlLookupFunctionEntry(context.Rip, &base, nullptr);
+        if (function == nullptr) {
+            text += std::format("\n    {:#x}, which is not code", context.Rip);
+            break;
+        }
+        // Past the first, these are where each call returns to: one byte before is still in the call.
+        text += describe_entry(i == 0 && !jumped_nowhere ? context.Rip : context.Rip - 1);
+        void* handler_data = nullptr;
+        DWORD64 frame = 0;
+        RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, function, &context, &handler_data, &frame,
+                         nullptr);
+    }
+    return text;
+}
 
 // Unused under a sanitizer, like signaled() below: it reports these better.
 [[maybe_unused]] LONG WINAPI unhandled(EXCEPTION_POINTERS* info) {
@@ -113,7 +159,10 @@ LPTOP_LEVEL_EXCEPTION_FILTER g_runtime_filter = nullptr;
         const char* action = record.ExceptionInformation[0] == 0   ? "reading"
                              : record.ExceptionInformation[0] == 1 ? "writing"
                                                                    : "executing";
-        crashed(std::format("access violation {} address {:#x}", action, record.ExceptionInformation[1]));
+        const bool nowhere = record.ExceptionInformation[0] == 8;
+        crashed(std::format("access violation {} address {:#x}{}", action, record.ExceptionInformation[1],
+                            GetCurrentThreadId() == g_main_thread ? "" : ", not in the main thread"),
+                stack_at(*info->ContextRecord, nowhere));
     }
     if (record.ExceptionCode == 0xE06D7363) { // what the Microsoft runtime throws C++ exceptions with
         // The runtime's own filter makes it the current exception and calls std::terminate, so it gets to
@@ -148,6 +197,7 @@ void assert_failed(const char* condition, const std::string& message, std::sourc
 void handle_crashes() {
     std::signal(SIGABRT, aborted);
 #ifdef _WIN32
+    g_main_thread = GetCurrentThreadId();
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif

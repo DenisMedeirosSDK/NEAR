@@ -185,6 +185,14 @@ TEST_CASE("crash: an invalid access and an uncaught exception say what happened 
 #endif
     CHECK(access.output.contains("call stack:"));
     CHECK(access.output.contains("handler ran"));
+#ifdef _WIN32
+    // The stack is of who failed, also when there is no code where it went. ship has no names of functions.
+    CHECK(access.output.contains(NR_ASSERTS ? "invalid_access" : "near_tests+"));
+    const death::Outcome jump = death::run("jump_to_nowhere");
+    CHECK(jump.exit_code == kCrashExitCode);
+    CHECK(jump.output.contains("access violation executing address"));
+    CHECK(jump.output.contains(NR_ASSERTS ? "jump_to_nowhere" : "near_tests+"));
+#endif
 
     const death::Outcome exception = death::run("uncaught_exception");
     CHECK(exception.exit_code == kCrashExitCode);
