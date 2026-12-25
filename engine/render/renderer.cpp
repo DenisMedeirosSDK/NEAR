@@ -355,7 +355,7 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(tonemap).error());
     }
     impl->tonemap = std::move(*tonemap);
-    Result<std::unique_ptr<DebugUi>> debug_ui = DebugUi::create(*impl->scene);
+    Result<std::unique_ptr<DebugUi>> debug_ui = DebugUi::create(*impl->scene, desc.window != nullptr);
     if (!debug_ui) {
         return std::unexpected(std::move(debug_ui).error());
     }
@@ -487,8 +487,13 @@ void Renderer::resize(platform::Extent size) {
     impl_->swapchain->resize({.width = size.width, .height = size.height});
 }
 
-void Renderer::begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds) {
-    impl_->debug_ui->begin(mouse, size, seconds);
+void Renderer::begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds,
+                        const platform::Typing& typing) {
+    impl_->debug_ui->begin(mouse, typing, size, seconds);
+}
+
+UiWants Renderer::ui_wants() const {
+    return impl_->debug_ui->wants();
 }
 
 std::vector<GpuTime> Renderer::gpu_times() const {

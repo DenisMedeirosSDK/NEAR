@@ -58,6 +58,11 @@ enum class Key : uint8_t {
     Escape,
     Tab,
     Backspace,
+    Delete,
+    Home,
+    End,
+    PageUp,
+    PageDown,
     LeftShift,
     RightShift,
     LeftCtrl,
@@ -74,8 +79,8 @@ enum class Key : uint8_t {
 };
 NR_ENUM(Key, A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, Digit0, Digit1,
         Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Space, Enter, Escape, Tab, Backspace,
-        LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, Up, Down, Left, Right, MouseLeft,
-        MouseRight, MouseMiddle)
+        Delete, Home, End, PageUp, PageDown, LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt,
+        Up, Down, Left, Right, MouseLeft, MouseRight, MouseMiddle)
 
 // Gamepad buttons by position: South is A on an Xbox controller and the cross on a PlayStation one.
 enum class Pad : uint8_t {

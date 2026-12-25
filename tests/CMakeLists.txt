@@ -50,6 +50,7 @@ add_executable(near_tests
     net/transport_test.cpp
     net/world_state_test.cpp
     physics/physics_test.cpp
+    platform/typing_test.cpp
     platform/window_test.cpp
     render/clusters_test.cpp
     render/frame_test.cpp

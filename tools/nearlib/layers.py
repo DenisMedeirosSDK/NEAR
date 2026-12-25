@@ -13,7 +13,7 @@ ENGINE = {
     "physics": {"core", "data", "sim"},
     "nav": {"core", "data", "sim", "physics"},
     "net": {"core", "data", "sim"},
-    "render": {"core", "data", "assets", "rhi", "platform"},
+    "render": {"core", "data", "assets", "rhi", "platform", "input"},
     "audio": {"core", "assets"},
     "ui": {"core", "data", "assets", "render", "platform"},
 }

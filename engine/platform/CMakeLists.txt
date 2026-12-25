@@ -5,6 +5,7 @@ near_module(platform
     SOURCES
         platform.cpp
         virtual_gamepad.cpp
+        virtual_keyboard.cpp
     PUBLIC
         near::core
         near::input

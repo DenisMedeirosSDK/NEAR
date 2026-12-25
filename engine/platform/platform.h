@@ -55,12 +55,37 @@ struct Mouse {
     float wheel = 0.f; // steps since the last poll, positive away from the user
 };
 
+// What a person types into a tool: letters are the ones printed on the keys, so Ctrl+Z is where the layout
+// has its Z. Players use devices(), where keys are places.
+struct KeyChange {
+    input::Key key{};
+    bool down = false;
+};
+
+struct Typing {
+    std::vector<KeyChange> keys; // in order, without repeats of a held key
+    std::string text;            // UTF-8, accents already composed; only while Window::accept_text is on
+};
+
+enum class Cursor : uint8_t {
+    Arrow,
+    Text,
+    Move,
+    NorthSouth,
+    EastWest,
+    NortheastSouthwest,
+    NorthwestSoutheast,
+    Hand,
+    NotAllowed
+};
+
 // What happened since the last poll, summed over every window (there is only one so far).
 struct Events {
     bool quit = false;          // a window was closed, Alt+F4, or Ctrl+C on the console
     bool resized = false;       // a window's pixel size changed: whatever is sized to it must follow
     uint32_t function_keys = 0; // bit 0 is F1, bit 11 is F12: pressed since the last poll
     Mouse mouse;                // for tools; players use devices()
+    Typing typing;
 };
 
 // Owns SDL's video subsystem. Create one per process, before any window, and destroy it after the last one.
@@ -82,6 +107,13 @@ public:
 
     // Keyboard, mouse and connected gamepads as the last poll() found them.
     const input::Devices& devices() const;
+
+    // The shape of the pointer over our windows.
+    void set_cursor(Cursor cursor);
+
+    // The system's clipboard, as text; empty when it has none.
+    static std::string clipboard();
+    static void set_clipboard(const std::string& text);
 
     // Precise sleep, for pacing frames when nothing else waits (vsync, for example).
     static void sleep(double seconds);
@@ -119,6 +151,9 @@ public:
     void set_title(std::string_view title);
     // Hides the pointer and keeps it in the window, so that the mouse can turn a camera without end.
     void capture_mouse(bool capture);
+    // Whether what is typed also arrives as text (Events::typing). Off at first: in a game, dead keys and
+    // input methods would be in the way.
+    void accept_text(bool accept);
     // Of the display the window is on, in Hz; 60 when it is unknown.
     double refresh_rate() const;
 
