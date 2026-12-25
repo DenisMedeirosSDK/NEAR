@@ -27,6 +27,13 @@ namespace nr::editor {
 using Gesture = uint64_t;
 inline constexpr Gesture kAlone = 0;
 
+// What refresh() found in the file.
+enum class Disk : uint8_t {
+    Same,
+    Reloaded, // it was another, and now the document is that one
+    Conflict  // it is another, and the document has changes that are not in it: take_disk() or keep_mine()
+};
+
 class Document {
 public:
     // `path` is logical, like in scenes: "scenes/arena.json".
@@ -65,6 +72,17 @@ public:
     // it was read.
     Result<void> save();
 
+    // Somebody may have written the file. What was undone and what can be undone stay, and the new file is
+    // one more change. Error when the file is not valid: the document stays as it was, and save() refuses to
+    // write over that file.
+    Result<Disk> refresh();
+    // The document becomes what is in the file. undo() brings back what it was.
+    Result<void> take_disk();
+    // The next save() writes over what is in the file.
+    Result<void> keep_mine();
+    // A prefab changed. False when the scene does not use it. On error, the old one stays.
+    Result<bool> reload_prefab(std::string_view path);
+
 private:
     struct Moment {
         std::string label; // of the change that led here
@@ -80,6 +98,7 @@ private:
     // Everything that changes the document ends here. On error it stays as it was.
     Result<void> load(const json::Value& scene);
     Result<void> change(const json::Value& scene, std::string label, Gesture gesture);
+    void remember(Moment moment);
     Result<void> go_to(size_t moment);
     void forget_oldest();
 

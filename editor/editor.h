@@ -6,6 +6,7 @@
 #include "core/error.h"
 #include "editor/document.h"
 #include "editor/viewport.h"
+#include "game/present/changes.h"
 #include "game/present/extract.h"
 #include "input/devices.h"
 #include "platform/platform.h"
@@ -14,6 +15,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -37,7 +39,7 @@ public:
                                                   game::Folders folders);
 
     // One frame. Then the renderer draws frame().
-    Result<void> update(const Input& input);
+    void update(const Input& input);
 
     const render::Frame& frame() const { return frame_; }
 
@@ -53,6 +55,16 @@ public:
 
     FlyCamera& camera() { return camera_; }
 
+    // What `near edit` says about files that changed, which may be the scene itself. Shaders are for the one
+    // who calls.
+    void hear(const game::Change& change);
+
+    // The scene changed in the file and here, and somebody has to choose: until then, a question is open.
+    bool in_conflict() const { return conflict_; }
+
+    // What is wrong with files, as the interface shows it: one line for each.
+    std::vector<std::string> problems() const;
+
     // Whether the mouse is turning the camera, and so the pointer should be hidden.
     bool flying() const { return flying_; }
 
@@ -67,7 +79,12 @@ private:
         Vec3 color{1.f};
     };
 
-    Result<void> capture();
+    // Of the document, when it is another. What cannot be drawn is a problem to show, not a reason to leave.
+    void capture();
+    // False when nothing here uses the file.
+    Result<bool> reload(const std::string& path);
+    void draw_conflict(platform::Extent size);
+    void draw_problems(platform::Extent size);
     void draw_entities(float height);
     void draw_status(const platform::Extent& size);
     void fly(const Input& input);
@@ -82,6 +99,10 @@ private:
     uint64_t captured_ = 0;       // the document's revision
     std::vector<Target> targets_; // by name
     std::string selected_;
+    std::map<std::string, std::string> problems_; // by the file, or empty for what cannot be drawn
+    std::vector<std::string> told_;               // by near edit
+    std::string notice_;                          // the last thing that happened, in the status line
+    bool conflict_ = false;
     std::array<char, 64> filter_{};
     bool reveal_ = false; // scroll the list to what was selected elsewhere
     bool flying_ = false;

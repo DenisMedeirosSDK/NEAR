@@ -1,14 +1,17 @@
 // The editor with a mouse and a keyboard made of code. It needs a GPU, for the interface.
 
+#include "core/file.h"
 #include "editor/document.h"
 #include "editor/editor.h"
 #include "game/sim/schema.h"
 #include "support/cooked.h"
 #include "support/gpu.h"
 #include "support/reference.h"
+#include "support/temp_dir.h"
 
 #include <doctest/doctest.h>
 
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -35,17 +38,19 @@ struct Desk {
     render::Renderer& renderer;
     std::unique_ptr<Editor> editor;
 
-    Desk(render::Renderer& to, const std::string& scene)
+    Desk(render::Renderer& to, const std::string& scene, const game::Folders& folders = asset_folders())
         : renderer(to)
-        , editor(must(Editor::create(must(Document::open(game::make_schema(), asset_folders().assets, scene)),
-                                     to, asset_folders()))) {
+        , editor(must(Editor::create(must(Document::open(game::make_schema(), folders.assets, scene)), to,
+                                     folders))) {
         rest(3);
     }
 
-    void frame(const Input& input) {
-        const Result<void> updated = editor->update(input);
-        REQUIRE_MESSAGE(updated, (updated ? "" : updated.error().to_string()));
+    void hear(const std::string& path) {
+        editor->hear({.kind = game::Change::Kind::Asset, .what = path});
+        rest(3); // a window that opens is measured first
     }
+
+    void frame(const Input& input) { editor->update(input); }
 
     static Input at(const Vec2& pixel) {
         return {.mouse = {.x = pixel.x, .y = pixel.y}, .typing = {}, .keyboard = {}, .size = kSize};
@@ -168,6 +173,72 @@ TEST_CASE("editor: the right button flies, and only when it starts over the scen
     desk.rest();
     CHECK(!desk.editor->flying());
     CHECK(!desk.editor->document().changed());
+}
+
+namespace {
+
+// A copy of the assets that a scene needs, to write in.
+struct Copy {
+    TempDir dir;
+    game::Folders folders{.assets = dir / "assets", .cooked = asset_folders().cooked};
+
+    Copy() {
+        for (const char* folder :
+             {"scenes", "prefabs", "config", "materials", "models", "effects", "textures"}) {
+            std::filesystem::create_directories(folders.assets / folder);
+            std::filesystem::copy(asset_folders().assets / folder, folders.assets / folder,
+                                  std::filesystem::copy_options::recursive |
+                                      std::filesystem::copy_options::overwrite_existing);
+        }
+    }
+
+    // Replaces the first `from` of a file.
+    void change(const std::string& path, std::string_view from, std::string_view to) const {
+        std::string text = must(read_text(folders.assets / path));
+        const size_t at = text.find(from);
+        REQUIRE(at != std::string::npos);
+        text.replace(at, from.size(), to);
+        REQUIRE(write_text_atomic(folders.assets / path, text));
+    }
+};
+
+constexpr const char* kSandbox = "scenes/sandbox.json";
+
+} // namespace
+
+TEST_CASE("editor: a scene written by somebody else appears, and what is selected stays selected") {
+    std::optional<render::Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const Copy copy;
+    Desk desk(*renderer, kSandbox, copy.folders);
+    REQUIRE(desk.editor->select("crate_01"));
+    const Vec2 before = desk.pixel_of("crate_01");
+    copy.change(kSandbox, "[-2, 3, -3]", "[-2, 1, -3]");
+    desk.hear(kSandbox);
+    CHECK(desk.editor->selected() == "crate_01");
+    CHECK(desk.pixel_of("crate_01").y > before.y + 20.f);
+    CHECK(desk.editor->problems().empty());
+
+    // Broken, it is told and the scene stays. Fixed, the message goes away.
+    copy.change(kSandbox, "\"crate_01\": {", "\"crate_01\": {{");
+    desk.hear(kSandbox);
+    REQUIRE(desk.editor->problems().size() == 1);
+    CHECK(desk.editor->problems().front().find("scenes/sandbox.json:") != std::string::npos);
+    CHECK(desk.editor->selected() == "crate_01");
+    copy.change(kSandbox, "\"crate_01\": {{", "\"crate_99\": {");
+    desk.hear(kSandbox);
+    CHECK(desk.editor->problems().empty());
+    CHECK(desk.editor->selected().empty()); // it is gone
+
+    // A prefab, and a model that is not there.
+    copy.change("prefabs/crate.json", "models/crate.glb", "models/none.glb");
+    desk.hear("prefabs/crate.json");
+    CHECK(desk.editor->problems().size() == 1);
+    copy.change("prefabs/crate.json", "models/none.glb", "models/axes.glb");
+    desk.hear("prefabs/crate.json");
+    CHECK(desk.editor->problems().empty());
 }
 
 TEST_CASE("editor: what it looks like") {

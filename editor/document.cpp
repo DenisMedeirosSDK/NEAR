@@ -117,15 +117,20 @@ Result<void> Document::change(const json::Value& scene, std::string label, Gestu
     if (text == history_[now_].text) {
         return {};
     }
-    history_.resize(now_ + 1); // what was undone is no longer ahead
     if (gesture != kAlone && history_[now_].gesture == gesture) {
+        history_.resize(now_ + 1);
         history_[now_].text = std::move(text);
     } else {
-        history_.push_back({.label = std::move(label), .text = std::move(text), .gesture = gesture});
-        ++now_;
-        forget_oldest();
+        remember({.label = std::move(label), .text = std::move(text), .gesture = gesture});
     }
     return {};
+}
+
+void Document::remember(Moment moment) {
+    history_.resize(now_ + 1); // what was undone is no longer ahead
+    history_.push_back(std::move(moment));
+    ++now_;
+    forget_oldest();
 }
 
 void Document::forget_oldest() {
@@ -184,6 +189,68 @@ Result<void> Document::save() {
     disk_ = text();
     saved_ = text();
     return {};
+}
+
+Result<Disk> Document::refresh() {
+    const Result<std::string> there = read_text(file());
+    if (!there) {
+        return std::unexpected(there.error());
+    }
+    if (*there == disk_) {
+        return Disk::Same;
+    }
+    if (changed()) {
+        return Disk::Conflict;
+    }
+    return take_disk().transform([] { return Disk::Reloaded; });
+}
+
+Result<void> Document::take_disk() {
+    Result<std::string> there = read_text(file());
+    if (!there) {
+        return std::unexpected(std::move(there).error());
+    }
+    const Result<json::Value> scene = json::parse(*there, path_);
+    if (!scene) {
+        return std::unexpected(scene.error());
+    }
+    if (Result<void> loaded = load(*scene); !loaded) {
+        return loaded;
+    }
+    disk_ = *std::move(there);
+    saved_ = json::write(scene_);
+    if (saved_ != text()) {
+        remember({.label = "mudança em disco", .text = saved_, .gesture = kAlone});
+    }
+    return {};
+}
+
+Result<void> Document::keep_mine() {
+    Result<std::string> there = read_text(file());
+    if (!there) {
+        return std::unexpected(std::move(there).error());
+    }
+    // Not valid is not the same as mine, so there is something to save.
+    saved_ = format_scene(schema_, *assets_, *there, path_).value_or(std::string());
+    disk_ = *std::move(there);
+    return {};
+}
+
+Result<bool> Document::reload_prefab(std::string_view path) {
+    if (!assets_->uses_prefab(path)) {
+        return false;
+    }
+    // The World in use points at the old ones, so they go away only after it.
+    std::unique_ptr<Assets> before = std::exchange(assets_, std::make_unique<Assets>(assets_->root()));
+    if (Result<void> loaded = load(scene_); !loaded) {
+        assets_ = std::move(before);
+        return std::unexpected(std::move(loaded).error());
+    }
+    // What the scene says may now be the same as the prefab, and then it leaves the text: of both, so that
+    // this alone is nothing to save.
+    history_[now_].text = json::write(scene_);
+    saved_ = format_scene(schema_, *assets_, disk_, path_).value_or(std::string());
+    return true;
 }
 
 } // namespace nr::editor

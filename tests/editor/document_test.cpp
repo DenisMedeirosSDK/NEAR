@@ -260,3 +260,102 @@ TEST_CASE("editor: a scene with a problem does not open, and the error has the l
     CHECK(!Document::open(game::make_schema(), fixture.dir / "assets", "scenes/none.json"));
     CHECK(!Document::open(game::make_schema(), fixture.dir / "assets", "../secret.json"));
 }
+
+TEST_CASE("editor: what somebody else writes appears, keeps what can be undone, and can itself be undone") {
+    Fixture fixture;
+    Document document = fixture.open();
+    CHECK(document.refresh() == nr::editor::Disk::Same);
+    REQUIRE(document.set("gate", "transform", "position", vec(1.f, 0.f, 0.f)));
+    REQUIRE(document.save());
+    CHECK(document.refresh() == nr::editor::Disk::Same); // its own writing is not news
+
+    std::string other = document.text();
+    other.replace(other.find("[1, 2, 3]"), 9, "[9, 9, 9]");
+    REQUIRE(nr::write_text_atomic(fixture.file, other));
+    CHECK(document.refresh() == nr::editor::Disk::Reloaded);
+    CHECK(document.text() == other);
+    CHECK(!document.changed());
+    REQUIRE(document.undo());
+    CHECK(position(document, "crate") == nr::Vec3{1.f, 2.f, 3.f});
+    CHECK(document.changed());
+    REQUIRE(document.undo());
+    CHECK(document.text() == kScene);
+    REQUIRE(document.save()); // over the other, which was seen
+    CHECK(fixture.on_disk() == kScene);
+}
+
+TEST_CASE("editor: when both changed nothing is lost, whichever is chosen") {
+    Fixture fixture;
+    std::string other(kScene);
+    other.replace(other.find("[1, 2, 3]"), 9, "[9, 9, 9]");
+    for (const bool mine : {true, false}) {
+        CAPTURE(mine);
+        REQUIRE(nr::write_text_atomic(fixture.file, kScene));
+        Document document = fixture.open();
+        REQUIRE(document.set("gate", "transform", "position", vec(1.f, 0.f, 0.f)));
+        const std::string here = document.text();
+        REQUIRE(nr::write_text_atomic(fixture.file, other));
+        CHECK(document.refresh() == nr::editor::Disk::Conflict);
+        CHECK(document.text() == here);
+        CHECK(!document.save());
+        if (mine) {
+            REQUIRE(document.keep_mine());
+            CHECK(document.changed());
+            REQUIRE(document.save());
+            CHECK(fixture.on_disk() == here);
+        } else {
+            REQUIRE(document.take_disk());
+            CHECK(!document.changed());
+            CHECK(document.text() == other);
+            REQUIRE(document.undo());
+            CHECK(document.text() == here);
+        }
+    }
+}
+
+TEST_CASE("editor: a broken file is told, never taken and never written over") {
+    Fixture fixture;
+    Document document = fixture.open();
+    REQUIRE(nr::write_text_atomic(fixture.file, "{ \"version\": 1,"));
+    const nr::Result<nr::editor::Disk> found = document.refresh();
+    REQUIRE(!found);
+    CHECK(found.error().to_string().find("scenes/test.json:1:") != std::string::npos);
+    CHECK(document.text() == kScene);
+    REQUIRE(document.set("gate", "transform", "position", vec(1.f, 0.f, 0.f)));
+    CHECK(!document.save());
+    // Unless told to.
+    REQUIRE(document.keep_mine());
+    REQUIRE(document.save());
+    CHECK(fixture.on_disk() == document.text());
+}
+
+TEST_CASE("editor: a prefab that changes changes the scene, without making it something to save") {
+    Fixture fixture;
+    const auto prefab = [&](std::string_view from, std::string_view to) {
+        std::string text(kCrate);
+        text.replace(text.find(from), from.size(), to);
+        REQUIRE(nr::write_text_atomic(fixture.dir / "assets/prefabs/crate.json", text));
+    };
+    Document document = fixture.open();
+    CHECK(document.reload_prefab("prefabs/other.json") == false);
+    const auto size = [&] {
+        const nr::World& world = document.world();
+        return world.registry.get<nr::Visual>(world.find("crate")).size;
+    };
+    prefab("[2, 2, 2]", "[4, 4, 4]");
+    CHECK(document.reload_prefab("prefabs/crate.json") == true);
+    CHECK(size() == nr::Vec3(4.f));
+    CHECK(position(document, "crate") == nr::Vec3{1.f, 2.f, 3.f});
+    CHECK(!document.changed());
+
+    // Now the scene says the same as the prefab.
+    prefab("[0, 5, 0]", "[1, 2, 3]");
+    CHECK(document.reload_prefab("prefabs/crate.json") == true);
+    CHECK(position(document, "crate") == nr::Vec3{1.f, 2.f, 3.f});
+    CHECK(!document.changed());
+
+    prefab("\"size\"", "\"sise\"");
+    CHECK(!document.reload_prefab("prefabs/crate.json"));
+    CHECK(size() == nr::Vec3(2.f));
+    REQUIRE(document.set("gate", "transform", "position", vec(1.f, 0.f, 0.f)));
+}

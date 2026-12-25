@@ -8,6 +8,7 @@
 #include "core/time.h"
 #include "editor/document.h"
 #include "editor/editor.h"
+#include "game/present/changes.h"
 #include "game/sim/schema.h"
 #include "platform/platform.h"
 #include "render/renderer.h"
@@ -28,6 +29,7 @@
 namespace {
 
 constexpr int kUsageError = 2;
+constexpr double kWatchSeconds = 0.1;
 
 struct Options {
     std::string scene;
@@ -37,6 +39,7 @@ struct Options {
     std::string cooked = ".near/cooked";
     std::string cache;
     std::string video_driver;
+    std::string watch;
     std::optional<uint64_t> frames;
     nr::platform::Extent size{.width = 1600, .height = 900};
 };
@@ -49,6 +52,7 @@ constexpr std::string_view kUsage =
   --size WxH      of the window or of the picture (default 1600x900)
   --frames N      leave after N frames (default: when the window closes)
   --video-driver D  SDL video driver; offscreen needs no display (default: SDL's choice)
+  --watch FILE    where near edit says which files changed (default: none)
   --assets DIR    folder of the sources (default assets)
   --cooked DIR    folder where near_cooker put the models (default .near/cooked)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
@@ -89,6 +93,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.cache = value;
         } else if (arg == "--video-driver") {
             options.video_driver = value;
+        } else if (arg == "--watch") {
+            options.watch = value;
         } else if (arg == "--frames") {
             uint64_t frames = 0;
             if (!parse_number(value, frames)) {
@@ -157,9 +163,7 @@ int run_shot(const Options& options) {
     }
     // ImGui needs some frames to measure its windows and to scroll.
     for (int i = 0; i < 4; ++i) {
-        if (!report((*editor)->update({.mouse = {}, .typing = {}, .keyboard = {}, .size = options.size}))) {
-            return 1;
-        }
+        (*editor)->update({.mouse = {}, .typing = {}, .keyboard = {}, .size = options.size});
     }
     const nr::Result<nr::assets::Picture> picture = renderer->capture((*editor)->frame(), options.size);
     if (!report(picture) || !report(nr::assets::write_png(nr::path_from_utf8(options.shot), *picture))) {
@@ -192,6 +196,8 @@ int run_window(const Options& options) {
     nr::platform::Extent size = window->pixel_size();
     const double wanted = 1.0 / window->refresh_rate();
     nr::Stopwatch clock;
+    game::Changes changes(nr::path_from_utf8(options.watch));
+    nr::Stopwatch watch_clock;
     uint64_t frames = 0;
     while (!options.frames || frames < *options.frames) {
         const nr::platform::Events events = platform->poll();
@@ -209,13 +215,17 @@ int run_window(const Options& options) {
         }
         const double seconds = clock.seconds();
         clock.restart();
-        if (!report((*editor)->update({.mouse = events.mouse,
-                                       .typing = events.typing,
-                                       .keyboard = platform->devices().keyboard,
-                                       .size = size,
-                                       .seconds = static_cast<float>(seconds)}))) {
-            return 1;
+        if (!options.watch.empty() && watch_clock.seconds() >= kWatchSeconds) {
+            watch_clock.restart();
+            for (const game::Change& change : changes.poll()) {
+                (*editor)->hear(change);
+            }
         }
+        (*editor)->update({.mouse = events.mouse,
+                           .typing = events.typing,
+                           .keyboard = platform->devices().keyboard,
+                           .size = size,
+                           .seconds = static_cast<float>(seconds)});
         const nr::render::UiWants wants = renderer->ui_wants();
         window->accept_text(wants.text);
         window->capture_mouse((*editor)->flying());

@@ -72,8 +72,9 @@ Editor::Editor(Document document, render::Renderer& renderer, game::Folders fold
 Result<std::unique_ptr<Editor>> Editor::create(Document document, render::Renderer& renderer,
                                                game::Folders folders) {
     std::unique_ptr<Editor> editor(new Editor(std::move(document), renderer, std::move(folders)));
-    if (Result<void> captured = editor->capture(); !captured) {
-        return std::unexpected(std::move(captured).error());
+    editor->capture();
+    if (!editor->problems_.empty()) {
+        return std::unexpected(Error{editor->problems_.begin()->second, {}});
     }
     const Result<render::Camera> camera = editor->extractor_.camera();
     if (!camera) {
@@ -83,14 +84,17 @@ Result<std::unique_ptr<Editor>> Editor::create(Document document, render::Render
     return editor;
 }
 
-Result<void> Editor::capture() {
+void Editor::capture() {
     if (captured_ == document_.revision()) {
-        return {};
+        return;
     }
     const World& world = document_.world();
     extractor_.restart();
-    if (Result<void> captured = extractor_.capture(world); !captured) {
-        return captured;
+    // On error, what came before the entity with the problem is drawn.
+    if (const Result<void> captured = extractor_.capture(world); !captured) {
+        problems_[""] = captured.error().to_string();
+    } else {
+        problems_.erase("");
     }
     captured_ = document_.revision();
     targets_.clear();
@@ -113,7 +117,61 @@ Result<void> Editor::capture() {
         targets_.push_back(std::move(target));
     }
     std::ranges::sort(targets_, {}, &Target::name);
-    return {};
+    if (!std::ranges::binary_search(targets_, selected_, {}, &Target::name)) {
+        selected_.clear();
+    }
+}
+
+Result<bool> Editor::reload(const std::string& path) {
+    if (path == document_.path()) {
+        const Result<Disk> found = document_.refresh();
+        if (!found) {
+            return std::unexpected(found.error());
+        }
+        conflict_ = *found == Disk::Conflict;
+        return *found == Disk::Reloaded;
+    }
+    if (Result<bool> prefab = document_.reload_prefab(path); !prefab || *prefab) {
+        return prefab;
+    }
+    Result<bool> drawn = extractor_.reload(path);
+    // It may be what was missing.
+    if (problems_.contains("")) {
+        captured_ = 0;
+    }
+    return drawn;
+}
+
+void Editor::hear(const game::Change& change) {
+    switch (change.kind) {
+    case game::Change::Kind::Clear:
+        told_.clear();
+        return;
+    case game::Change::Kind::Problem:
+        told_.push_back(change.what);
+        return;
+    case game::Change::Kind::Shader:
+        return;
+    case game::Change::Kind::Asset:
+        break;
+    }
+    const Result<bool> done = reload(change.what);
+    if (!done) {
+        problems_[change.what] = done.error().to_string();
+        return;
+    }
+    problems_.erase(change.what);
+    if (*done) {
+        notice_ = "Recarregado: " + change.what;
+    }
+}
+
+std::vector<std::string> Editor::problems() const {
+    std::vector<std::string> all = told_;
+    for (const auto& [file, problem] : problems_) {
+        all.push_back(problem);
+    }
+    return all;
 }
 
 Result<void> Editor::select(std::string_view entity) {
@@ -190,13 +248,67 @@ void Editor::draw_entities(float height) {
     ImGui::End();
 }
 
+void Editor::draw_conflict(platform::Extent size) {
+    constexpr const char* kTitle = "O arquivo mudou em disco";
+    if (conflict_ && !ImGui::IsPopupOpen(kTitle)) {
+        ImGui::OpenPopup(kTitle);
+    }
+    ImGui::SetNextWindowPos({static_cast<float>(size.width) * 0.5f, static_cast<float>(size.height) * 0.5f},
+                            ImGuiCond_Always, {0.5f, 0.5f});
+    if (!ImGui::BeginPopupModal(kTitle, nullptr, kFixed | ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    text(std::format("Alguém gravou {}, e aqui há mudanças por salvar.", document_.path()));
+    const auto choose = [&](const Result<void>& done, std::string_view notice) {
+        if (done) {
+            conflict_ = false;
+            problems_.erase(document_.path());
+            notice_ = notice;
+        } else {
+            problems_[document_.path()] = done.error().to_string();
+        }
+    };
+    if (ImGui::Button("Usar o do disco")) {
+        choose(document_.take_disk(), "Ficou o do disco. Desfazer traz de volta o que era daqui");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Manter o daqui")) {
+        choose(document_.keep_mine(), "Ficou o daqui. Salvar escreve por cima do arquivo");
+    }
+    if (!conflict_) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Editor::draw_problems(platform::Extent size) {
+    const std::vector<std::string> all = problems();
+    if (all.empty()) {
+        return;
+    }
+    constexpr float kMargin = 12.f;
+    ImGui::SetNextWindowPos({kListWidth + kMargin, kMargin});
+    ImGui::SetNextWindowSize(
+        {std::max(200.f, static_cast<float>(size.width) - kListWidth - 2.f * kMargin), 0.f});
+    if (ImGui::Begin("Problemas", nullptr, kFixed | ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::PushStyleColor(ImGuiCol_Text, {1.f, 0.55f, 0.45f, 1.f});
+        ImGui::PushTextWrapPos(0.f);
+        for (const std::string& problem : all) {
+            text(problem);
+        }
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    }
+    ImGui::End();
+}
+
 void Editor::draw_status(const platform::Extent& size) {
     ImGui::SetNextWindowPos({0.f, static_cast<float>(size.height) - kStatusHeight});
     ImGui::SetNextWindowSize({static_cast<float>(size.width), kStatusHeight});
     if (ImGui::Begin("##status", nullptr, kFixed | ImGuiWindowFlags_NoTitleBar)) {
-        text(std::format("{}   |   {} entidades   |   botão direito: olhar e voar (WASD, Q, E, Shift)   "
-                         "F: ir à seleção",
-                         document_.path(), targets_.size()));
+        text(std::format("{}   |   {} entidades   |   {}", document_.path(), targets_.size(),
+                         notice_.empty() ? "botão direito: olhar e voar (WASD, Q, E, Shift)   F: ir à seleção"
+                                         : notice_));
     }
     ImGui::End();
 }
@@ -216,10 +328,8 @@ void Editor::draw_marks() {
     }
 }
 
-Result<void> Editor::update(const Input& input) {
-    if (Result<void> captured = capture(); !captured) {
-        return captured;
-    }
+void Editor::update(const Input& input) {
+    capture();
     // The scene is seen in what the panels leave free.
     const auto width = static_cast<float>(input.size.width);
     const auto height = static_cast<float>(input.size.height);
@@ -231,13 +341,14 @@ Result<void> Editor::update(const Input& input) {
     renderer_.begin_ui(input.mouse, input.size, input.seconds, input.typing);
     draw_entities(height - kStatusHeight);
     draw_status(input.size);
+    draw_problems(input.size);
+    draw_conflict(input.size);
     const render::UiWants wants = renderer_.ui_wants();
 
     if (input.mouse.left && !was_left_ && !wants.mouse && !flying_) {
         const Target* target = under(input.mouse, input.size);
-        if (Result<void> chosen = select(target != nullptr ? target->name : std::string()); !chosen) {
-            return chosen;
-        }
+        reveal_ = target != nullptr;
+        selected_ = target != nullptr ? target->name : std::string();
     }
     // Starting over a panel does not fly, and crossing one while flying does not stop it.
     flying_ = input.mouse.right && (flying_ || (!was_right_ && !wants.mouse));
@@ -256,7 +367,6 @@ Result<void> Editor::update(const Input& input) {
     frame_.quality = extractor_.quality(1);
     extractor_.extract(1.f, frame_);
     draw_marks();
-    return {};
 }
 
 } // namespace nr::editor
