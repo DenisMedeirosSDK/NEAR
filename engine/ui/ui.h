@@ -98,6 +98,10 @@ public:
     // frame on. False when none uses it.
     bool reload_picture(std::string_view path);
 
+    // How many alphabets were drawn so far, one for each size and style of letters, in every document. A
+    // large one takes tens of milliseconds: draw something with it before the time matters.
+    uint64_t letters() const;
+
     // Before the first document of a frame. The time moves what the style animates.
     void begin_frame(float seconds);
 

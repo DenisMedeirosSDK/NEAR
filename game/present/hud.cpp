@@ -74,6 +74,48 @@ nr::ui::Place place_of(const nr::render::View& view, nr::platform::Extent size) 
     return place;
 }
 
+// The members and their types, with nothing to say.
+Value nothing_said() {
+    Value data = Value::object();
+    data.add("waiting", Value::from_bool(false));
+    data.add("countdown", Value::from_int(0));
+    data.add("clock", Value::from_string(""));
+    data.add("starting", Value::from_bool(false));
+    data.add("respawn", Value::from_int(0));
+    data.add("won", Value::from_bool(false));
+    data.add("winner", Value::from_int(0));
+    data.add("winner_color", Value::from_string("#ffffff"));
+    data.add("players", Value::array());
+    return data;
+}
+
+// All that the document can say, at once. For digits 0 to 9 it goes through every word and every digit of
+// each size of letters.
+Value everything_said(int32_t digit, int32_t countdown) {
+    const bool alone = digit % 2 == 0; // some words are only for who is
+    Value data = Value::object();
+    data.add("waiting", Value::from_bool(true));
+    data.add("countdown", Value::from_int(std::min(digit, countdown)));
+    data.add("clock", Value::from_string(std::format("{0}:{0}{0}", digit)));
+    data.add("starting", Value::from_bool(true));
+    data.add("respawn", Value::from_int(digit));
+    data.add("won", Value::from_bool(alone));
+    data.add("winner", Value::from_int(digit / 2 % 4 + 1));
+    data.add("winner_color", Value::from_string("#ffffff"));
+    Value& players = data.add("players", Value::array());
+    for (const bool own : {true, false}) {
+        if (own || !alone) {
+            Value player = Value::object();
+            player.add("color", Value::from_string("#ffffff"));
+            player.add("points", Value::from_int(own ? digit : digit * 11 - 1)); // 10, 32, 54, 76, 98
+            player.add("own", Value::from_bool(own));
+            player.add("crown", Value::from_bool(true));
+            players.push(std::move(player));
+        }
+    }
+    return data;
+}
+
 Value notes_data(std::string_view notice, std::span<const std::string> problems) {
     Value data = Value::object();
     data.add("notice", Value::from_string(std::string(notice)));
@@ -115,17 +157,7 @@ Value hud_data(const nr::World& world, uint8_t slot) {
 
 nr::Result<Hud::Documents> Hud::open_all() const {
     Documents documents;
-    // The members and their types; what they say comes before the first drawing.
-    Value player = Value::object();
-    player.add("waiting", Value::from_bool(false));
-    player.add("countdown", Value::from_int(0));
-    player.add("clock", Value::from_string(""));
-    player.add("starting", Value::from_bool(false));
-    player.add("respawn", Value::from_int(0));
-    player.add("won", Value::from_bool(false));
-    player.add("winner", Value::from_int(0));
-    player.add("winner_color", Value::from_string("#ffffff"));
-    player.add("players", Value::array());
+    const Value player = nothing_said(); // until the first drawing
     for (std::unique_ptr<nr::ui::Document>& document : documents.players) {
         nr::Result<std::unique_ptr<nr::ui::Document>> opened = ui_->open(kPlayer, player, {});
         if (!opened) {
@@ -170,17 +202,34 @@ nr::Result<bool> Hud::reload(std::string_view path) {
         return std::unexpected(std::move(documents).error());
     }
     documents_ = std::move(*documents);
+    prepared_ = 0.f;
     return true;
+}
+
+// RmlUi draws the letters of a size in pages, each when something on it is first written. With the dark edge,
+// a page of the countdown takes 80 ms on a whole screen: a player would see the game stop.
+void Hud::prepare_letters(nr::ui::Document& document, int32_t countdown) {
+    nr::render::UiLayer unseen;
+    for (int32_t digit = 0; digit < 10; ++digit) {
+        document.set_data(everything_said(digit, countdown));
+        document.draw(unseen);
+    }
 }
 
 void Hud::draw(const nr::World& world, std::span<const nr::render::View> views, nr::platform::Extent size,
                nr::render::UiLayer& out) {
-    if (find_match(world) == nullptr) {
+    const Match* match = find_match(world);
+    if (match == nullptr) {
         return;
     }
     for (const nr::render::View& view : views) {
         nr::ui::Document& document = *documents_.players[view.slot];
-        document.place(place_of(view, size));
+        const nr::ui::Place place = place_of(view, size);
+        document.place(place);
+        if (place.scale != prepared_) {
+            prepare_letters(document, match->countdown_s);
+            prepared_ = place.scale;
+        }
         document.set_data(hud_data(world, view.slot));
         document.draw(out);
     }

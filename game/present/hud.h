@@ -33,7 +33,8 @@ public:
     // When the new one is not valid, the one before stays.
     nr::Result<bool> reload(std::string_view path);
 
-    // `views` are the players' as they are drawn. Draws nothing when the scene has no match.
+    // `views` are the players' as they are drawn. Draws nothing when the scene has no match. The first time
+    // at each size takes up to half a second, because it also draws every letter that may be needed later.
     void draw(const nr::World& world, std::span<const nr::render::View> views, nr::platform::Extent size,
               nr::render::UiLayer& out);
 
@@ -57,10 +58,12 @@ private:
         : ui_(&ui) {}
 
     nr::Result<Documents> open_all() const;
+    static void prepare_letters(nr::ui::Document& document, int32_t countdown);
 
     nr::ui::Ui* ui_;
     std::optional<nr::json::Value> menu_; // the last, once it is open
     Documents documents_;
+    float prepared_ = 0.f; // the scale of the letters that are ready
 };
 
 } // namespace game

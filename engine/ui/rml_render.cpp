@@ -152,6 +152,7 @@ Rml::TextureHandle RmlRender::LoadTexture(Rml::Vector2i& size, const Rml::String
 }
 
 Rml::TextureHandle RmlRender::GenerateTexture(Rml::Span<const Rml::byte> source, Rml::Vector2i size) {
+    ++letters_;
     if (renderer_ == nullptr) {
         return kNoTexture;
     }

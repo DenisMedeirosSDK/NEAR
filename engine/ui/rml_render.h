@@ -36,6 +36,9 @@ public:
     // Boxes and lines of text turned into triangles so far.
     uint64_t geometries() const { return geometries_; }
 
+    // Alphabets drawn so far. Large ones take tens of milliseconds.
+    uint64_t letters() const { return letters_; }
+
     Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
                                                 Rml::Span<const int> indices) override;
     void RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
@@ -68,6 +71,7 @@ private:
     std::optional<Mat4> transform_;
     std::vector<render::TextureId> released_;
     uint64_t geometries_ = 0;
+    uint64_t letters_ = 0;
 };
 
 } // namespace nr::ui

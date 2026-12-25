@@ -2,7 +2,7 @@
 
 Orçamentos, regras e técnicas de desempenho. Estrutura em [ARQUITETURA.md](ARQUITETURA.md); ferramentas de medição em [FERRAMENTAL.md](FERRAMENTAL.md), seção 6.
 
-**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem partículas e som, tudo cabe com folga.
+**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; tudo cabe com folga.
 
 ---
 
@@ -78,21 +78,24 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 
 Se as regras do jogo mudam, os bots fazem outra coisa. O `near bench` avisa quando o estado final não é o da referência.
 
-Medido na fase 4, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99). A arena é o `split_4` com 4 bots, vista por 1, 2 e 4 jogadores; as outras cenas estão em `tests/bench/`.
+Medido na fase 5, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99). A arena é o `split_4` com 4 bots; as outras cenas estão em `tests/bench/`.
 
-| | Arena, 4 jogadores | `many_lights`, 4 jogadores | `many_bodies`, 1 câmera |
-| --- | --- | --- | --- |
-| Tick | 0,08 / 0,14 | 0,08 / 0,13 | 0,84 / 0,99 |
-| Extração | 0,02 / 0,02 | 0,06 / 0,07 | 0,08 / 0,09 |
-| Culling e gravação de comandos | 0,43 / 0,62 | 1,61 / 2,06 | 0,10 / 0,13 |
-| **CPU** | **0,59 / 0,82** | **1,76 / 2,21** | **1,03 / 1,20** |
-| Sombras (sol e lâmpadas) | 0,08 / 0,09 | 0,05 / 0,05 | 0,09 / 0,10 |
-| Pré-passo | 0,04 / 0,05 | 0,03 / 0,04 | 0,07 / 0,07 |
-| Iluminação e opacos | 0,98 / 1,13 | 0,90 / 1,08 | 0,43 / 0,43 |
-| Tone mapping e UI | 0,13 / 0,13 | 0,11 / 0,12 | 0,18 / 0,19 |
-| **GPU** | **1,24 / 1,39** | **1,10 / 1,29** | **0,78 / 0,80** |
+| | Arena, 4 jogadores | `many_lights`, 4 jogadores | `many_bodies`, 1 câmera | `fx_heavy`, 1 câmera |
+| --- | --- | --- | --- | --- |
+| Tick | 0,09 / 0,15 | 0,08 / 0,13 | 0,82 / 0,98 | 0,02 / 0,03 |
+| Extração, com animação e partículas | 0,05 / 0,07 | 0,08 / 0,10 | 0,12 / 0,14 | 0,20 / 0,28 |
+| Placar | 0,10 / 0,29 | – | – | – |
+| Culling e gravação de comandos | 0,46 / 0,68 | 1,66 / 2,11 | 0,13 / 0,18 | 0,46 / 0,63 |
+| **CPU** | **0,72 / 1,00** | **1,82 / 2,28** | **1,07 / 1,27** | **0,69 / 0,88** |
+| Skinning | 0,01 / 0,02 | 0,01 / 0,01 | 0,01 / 0,01 | – |
+| Sombras (sol e lâmpadas) | 0,08 / 0,10 | 0,05 / 0,06 | 0,09 / 0,10 | 0,09 / 0,10 |
+| Pré-passo | 0,05 / 0,06 | 0,04 / 0,04 | 0,07 / 0,08 | 0,05 / 0,06 |
+| Iluminação e opacos | 1,00 / 1,16 | 0,88 / 1,06 | 0,41 / 0,42 | 0,81 / 0,83 |
+| Partículas | 0,01 / 0,02 | 0,01 / 0,02 | 0,01 / 0,01 | 0,60 / 0,64 |
+| Tone mapping e UI | 0,12 / 0,13 | 0,11 / 0,12 | 0,18 / 0,18 | 0,18 / 0,19 |
+| **GPU** | **1,28 / 1,44** | **1,10 / 1,28** | **0,78 / 0,80** | **1,74 / 1,80** |
 
-Na arena, com outro programa usando a GPU, 1 jogador custou 1,31 ms de GPU no p50 e 2 jogadores, 1,40. Cinco minutos de partida com 4: pior quadro de 2,7 ms de CPU e 6,8 de GPU. Abrir o processo, carregar a cena e desenhar um quadro leva 0,53 s. A memória de vídeo fica em 193 MiB com 4 jogadores e 270 com 1. No meio da partida o tick não aloca, e um teste garante.
+Com outro programa usando a GPU, 1 jogador custa 1,43 ms de GPU no p50, e 2 jogadores, 1,57. Cinco minutos de partida com 4: pior quadro de 2,9 ms de CPU e 2,6 de GPU. Antes de o placar preparar as letras ao aparecer, uma troca de texto no meio do jogo travava a tela por 17 a 109 ms; agora tudo se paga no primeiro quadro da partida: 0,39 s com 1 jogador e 0,13 com 4. Abrir o jogo e desenhar um quadro leva 1,4 s. A memória de vídeo fica em 217 MiB com 4 jogadores e 312 com 1. No meio da partida o tick não aloca, e um teste garante.
 
 ---
 
@@ -212,6 +215,7 @@ O número de pixels é quase o mesmo; o que multiplica é o trabalho por view: c
 - **[BASE]** Com vários ouvintes, cada som toca **uma vez**, pelo ouvinte mais próximo. Tocar por jogador soma volume e custo.
 - **[BASE]** Música por streaming; efeitos curtos decodificados no carregamento.
 - **[BASE]** A UI só recalcula layout quando o dado muda.
+- **[BASE]** Letras são desenhadas antes de fazerem falta: o RmlUi rasteriza o alfabeto de cada tamanho na primeira vez que o usa, e o contorno custa 80% disso. Ver `Hud::prepare_letters`; um teste acusa letra nova no meio da partida.
 
 ---
 

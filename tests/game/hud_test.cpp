@@ -101,3 +101,47 @@ TEST_CASE("hud: its documents change with the game open, and a mistake keeps the
     CHECK(hud->reload("textures/tiles.png") == false);
     CHECK(hud->reload("materials/gold.json") == false);
 }
+
+TEST_CASE("hud: no letters are drawn in the middle of a match") {
+    World world(game::make_schema());
+    REQUIRE(load_scene_text(world, kScene, "hud.json"));
+    const Result<std::unique_ptr<ui::Ui>> screen =
+        ui::Ui::create({.assets = asset_folders().assets, .cooked = asset_folders().cooked});
+    REQUIRE(screen);
+    Result<game::Hud> hud = game::Hud::open(**screen);
+    REQUIRE_MESSAGE(hud, (hud ? "" : hud.error().to_string()));
+    const std::vector<render::View> views{{.camera = {}, .rect = {}, .slot = 0},
+                                          {.camera = {}, .rect = {}, .slot = 2}};
+    // How many alphabets exist after drawing what the World says now.
+    const auto letters = [&] {
+        render::UiLayer layer;
+        for (int frame = 0; frame < 2; ++frame) {
+            (*screen)->begin_frame(1.f / 60.f);
+            layer.clear();
+            hud->draw(world, views, {.width = 1920, .height = 1080}, layer);
+        }
+        CHECK_FALSE(layer.vertices.empty());
+        return (*screen)->letters();
+    };
+    const uint64_t ready = letters();
+    CHECK(ready > 0);
+
+    auto& match = world.registry.get<game::Match>(world.find("match"));
+    auto& respawning = world.registry.get<game::PlayerControlled>(world.find("a"));
+    for (const game::MatchState state : {game::MatchState::Waiting, game::MatchState::Countdown,
+                                         game::MatchState::Playing, game::MatchState::Finished}) {
+        CAPTURE(static_cast<int>(state));
+        match.state = state;
+        match.winner = state == game::MatchState::Finished ? world.find("a") : kNoEntity;
+        for (const int32_t wait : {0, 100}) {
+            for (const int32_t ticks : {0, 70, 130, 4000}) {
+                respawning.respawn_wait = wait;
+                match.ticks = ticks;
+                CHECK(letters() == ready);
+            }
+        }
+    }
+    world.registry.destroy(world.find("b")); // alone, with a word of advice
+    match.state = game::MatchState::Waiting;
+    CHECK(letters() == ready);
+}

@@ -278,6 +278,10 @@ Result<std::unique_ptr<Ui>> Ui::create(const Desc& desc) {
     return std::unique_ptr<Ui>(new Ui(std::move(state)));
 }
 
+uint64_t Ui::letters() const {
+    return state_->render.letters();
+}
+
 Ui::~Ui() {
     NR_ASSERT(state_->alive == 0, "{} documents are still open", state_->alive);
     Rml::Shutdown();
