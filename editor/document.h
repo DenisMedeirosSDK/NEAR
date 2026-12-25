@@ -47,6 +47,12 @@ public:
     // Another number whenever world() is another one.
     uint64_t revision() const { return revision_; }
 
+    // Every component there is. Unlike the one of world(), it stays.
+    const ComponentTable& components() const { return schema_.components; }
+
+    // Whether the entity has the component because its prefab does.
+    bool from_prefab(std::string_view entity, std::string_view component) const;
+
     // What save() writes.
     const std::string& text() const { return history_[now_].text; }
 

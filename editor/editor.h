@@ -5,6 +5,7 @@
 
 #include "core/error.h"
 #include "editor/document.h"
+#include "editor/inspector.h"
 #include "editor/viewport.h"
 #include "game/present/changes.h"
 #include "game/present/extract.h"
@@ -15,6 +16,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
@@ -36,7 +38,7 @@ class Editor {
 public:
     // The renderer must stay where it is, and outlive the editor.
     static Result<std::unique_ptr<Editor>> create(Document document, render::Renderer& renderer,
-                                                  game::Folders folders);
+                                                  const game::Folders& folders);
 
     // One frame. Then the renderer draws frame().
     void update(const Input& input);
@@ -47,6 +49,9 @@ public:
 
     // By name, which stays the same when the scene is read again. Empty when nothing is.
     const std::string& selected() const { return selected_; }
+
+    // Why the last value typed in the inspector was not accepted, or empty.
+    std::string_view refusal() const { return inspector_.refusal(); }
 
     // Error when there is no such entity. Empty selects nothing.
     Result<void> select(std::string_view entity);
@@ -62,6 +67,11 @@ public:
     // The scene changed in the file and here, and somebody has to choose: until then, a question is open.
     bool in_conflict() const { return conflict_; }
 
+    // The person wants to leave. When there is something to save, a question opens first.
+    void leave();
+
+    bool left() const { return left_; }
+
     // What is wrong with files, as the interface shows it: one line for each.
     std::vector<std::string> problems() const;
 
@@ -69,7 +79,7 @@ public:
     bool flying() const { return flying_; }
 
 private:
-    Editor(Document document, render::Renderer& renderer, game::Folders folders);
+    Editor(Document document, render::Renderer& renderer, const game::Folders& folders);
 
     // Something of the scene that can be pointed at.
     struct Target {
@@ -83,9 +93,14 @@ private:
     void capture();
     // False when nothing here uses the file.
     Result<bool> reload(const std::string& path);
+    void save();
+    void step(const Result<void>& done, std::string notice);
+    void draw_toolbar(float width);
+    void draw_leaving(platform::Extent size);
     void draw_conflict(platform::Extent size);
     void draw_problems(platform::Extent size);
     void draw_entities(float height);
+    void shortcuts();
     void draw_status(const platform::Extent& size);
     void fly(const Input& input);
     const Target* under(const platform::Mouse& mouse, platform::Extent size) const;
@@ -93,6 +108,7 @@ private:
 
     Document document_;
     render::Renderer& renderer_;
+    std::filesystem::path assets_;
     game::Extractor extractor_;
     render::Frame frame_;
     FlyCamera camera_;
@@ -102,7 +118,10 @@ private:
     std::map<std::string, std::string> problems_; // by the file, or empty for what cannot be drawn
     std::vector<std::string> told_;               // by near edit
     std::string notice_;                          // the last thing that happened, in the status line
+    Inspector inspector_;
     bool conflict_ = false;
+    bool leaving_ = false;
+    bool left_ = false;
     std::array<char, 64> filter_{};
     bool reveal_ = false; // scroll the list to what was selected elsewhere
     bool flying_ = false;

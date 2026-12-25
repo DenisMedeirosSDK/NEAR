@@ -55,6 +55,16 @@ Result<Document> Document::open(Schema schema, const std::filesystem::path& asse
     return document;
 }
 
+bool Document::from_prefab(std::string_view entity, std::string_view component) const {
+    const Entity found = world_->find(entity);
+    const auto* prefab = found != kNoEntity ? world_->registry.try_get<PrefabRef>(found) : nullptr;
+    if (prefab == nullptr) {
+        return false;
+    }
+    const Result<const json::Value*> components = assets_->prefab_components(prefab->path);
+    return components && (*components)->find(component) != nullptr;
+}
+
 Result<json::Value*> Document::component(json::Value& scene, std::string_view entity,
                                          std::string_view name) const {
     const Entity found = world_->find(entity);

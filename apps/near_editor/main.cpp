@@ -199,9 +199,13 @@ int run_window(const Options& options) {
     game::Changes changes(nr::path_from_utf8(options.watch));
     nr::Stopwatch watch_clock;
     uint64_t frames = 0;
+    bool changed = false;
     while (!options.frames || frames < *options.frames) {
         const nr::platform::Events events = platform->poll();
         if (events.quit) {
+            (*editor)->leave();
+        }
+        if ((*editor)->left()) {
             break;
         }
         if (events.resized) {
@@ -232,6 +236,10 @@ int run_window(const Options& options) {
         platform->set_cursor(wants.cursor);
         if (!report(renderer->draw((*editor)->frame()))) {
             return 1;
+        }
+        if (const bool now = (*editor)->document().changed(); now != changed) {
+            changed = now;
+            window->set_title("NEAR - " + options.scene + (changed ? " *" : ""));
         }
         ++frames;
         // Mailbox presentation does not wait for the display, so without a limit it would spin.

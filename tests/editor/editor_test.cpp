@@ -1,6 +1,7 @@
 // The editor with a mouse and a keyboard made of code. It needs a GPU, for the interface.
 
 #include "core/file.h"
+#include "data/describe.h"
 #include "editor/document.h"
 #include "editor/editor.h"
 #include "game/sim/schema.h"
@@ -12,6 +13,7 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -25,7 +27,7 @@ using input::Key;
 
 namespace {
 
-constexpr platform::Extent kSize{.width = 960, .height = 540};
+constexpr platform::Extent kSize{.width = 1200, .height = 640};
 constexpr Vec2 kNowhere{-1.f, -1.f};
 
 template <class T>
@@ -35,6 +37,8 @@ T must(Result<T> result) {
 }
 
 struct Desk {
+    static constexpr int kNotTwice = 30; // frames after which a click does not make a double one
+
     render::Renderer& renderer;
     std::unique_ptr<Editor> editor;
 
@@ -53,7 +57,11 @@ struct Desk {
     void frame(const Input& input) { editor->update(input); }
 
     static Input at(const Vec2& pixel) {
-        return {.mouse = {.x = pixel.x, .y = pixel.y}, .typing = {}, .keyboard = {}, .size = kSize};
+        return {.mouse = {.x = pixel.x, .y = pixel.y},
+                .typing = {},
+                .keyboard = {},
+                .size = kSize,
+                .seconds = 1.f / 60.f};
     }
 
     void rest(int frames = 1, const Vec2& pixel = kNowhere) {
@@ -78,6 +86,40 @@ struct Desk {
         rest();
     }
 
+    // With the button held from one place to the other.
+    void drag(const Vec2& from, const Vec2& to) {
+        rest(2, from);
+        constexpr int kSteps = 10;
+        for (int i = 0; i <= kSteps; ++i) {
+            Input down = at(glm::mix(from, to, static_cast<float>(i) / kSteps));
+            down.mouse.left = true;
+            frame(down);
+        }
+        rest(kNotTwice, to);
+    }
+
+    void double_click(const Vec2& pixel) {
+        click(pixel);
+        click(pixel);
+        rest(kNotTwice, pixel);
+    }
+
+    // As somebody who knows the shortcuts, or, with `text`, who fills a field.
+    void type(std::initializer_list<Key> keys, const std::string& text = {}, const Vec2& pixel = kNowhere) {
+        Input input = at(pixel);
+        input.typing.text = text;
+        for (const Key key : keys) {
+            input.typing.keys.push_back({.key = key, .down = true});
+        }
+        frame(input);
+        input.typing = {};
+        for (const Key key : keys) {
+            input.typing.keys.push_back({.key = key, .down = false});
+        }
+        frame(input);
+        rest(2, pixel);
+    }
+
     // Where the center of an entity is drawn.
     Vec2 pixel_of(std::string_view entity) const {
         const World& world = editor->document().world();
@@ -87,7 +129,7 @@ struct Desk {
         const Vec4 clip = render::world_to_clip(view.camera, size.x / size.y) * Vec4(position, 1.f);
         REQUIRE(clip.w > 0.f);
         return {view.rect.x * static_cast<float>(kSize.width) + (clip.x / clip.w * 0.5f + 0.5f) * size.x,
-                (0.5f - clip.y / clip.w * 0.5f) * size.y};
+                view.rect.y * static_cast<float>(kSize.height) + (0.5f - clip.y / clip.w * 0.5f) * size.y};
     }
 };
 
@@ -105,7 +147,7 @@ TEST_CASE("editor: a click selects what is there, also what is only a mark, and 
         desk.click(desk.pixel_of(entity));
         CHECK(desk.editor->selected() == entity);
     }
-    desk.click({600.f, 4.f});
+    desk.click({540.f, 40.f});
     CHECK(desk.editor->selected().empty());
 
     // The eye starts inside of the mark of the scene's camera, which would cross the whole picture.
@@ -120,8 +162,9 @@ TEST_CASE("editor: a click selects what is there, also what is only a mark, and 
     desk.press(Key::F);
     desk.rest();
     const Vec2 middle = desk.pixel_of("crate_02");
-    CHECK(middle.x == doctest::Approx(250.f + 710.f / 2.f).epsilon(0.01));
-    CHECK(middle.y == doctest::Approx(514.f / 2.f).epsilon(0.01));
+    const render::Rect rect = desk.editor->frame().views.front().rect;
+    CHECK(middle.x == doctest::Approx((rect.x + rect.width / 2.f) * kSize.width).epsilon(0.01));
+    CHECK(middle.y == doctest::Approx((rect.y + rect.height / 2.f) * kSize.height).epsilon(0.01));
 }
 
 TEST_CASE("editor: the list selects without clicking through to the scene, and the filter narrows it") {
@@ -130,18 +173,18 @@ TEST_CASE("editor: the list selects without clicking through to the scene, and t
         return;
     }
     Desk desk(*renderer, "scenes/sandbox.json");
-    desk.click({60.f, 54.f}); // the first of the list
+    desk.click({60.f, 88.f}); // the first of the list
     CHECK(desk.editor->selected() == "camera");
     // Typing in the filter is not a shortcut.
     const Vec3 before = desk.editor->camera().position;
-    desk.click({60.f, 32.f});
-    Input typing = Desk::at({60.f, 32.f});
+    desk.click({60.f, 66.f});
+    Input typing = Desk::at({60.f, 66.f});
     typing.typing.text = "DOOR_B";
     typing.keyboard.pressed.set(static_cast<size_t>(Key::F));
     desk.frame(typing);
-    desk.rest(2, {60.f, 32.f});
+    desk.rest(2, {60.f, 66.f});
     CHECK(desk.editor->camera().position == before);
-    desk.click({60.f, 54.f});
+    desk.click({60.f, 88.f});
     CHECK(desk.editor->selected() == "door_button");
 }
 
@@ -239,6 +282,111 @@ TEST_CASE("editor: a scene written by somebody else appears, and what is selecte
     copy.change("prefabs/crate.json", "models/none.glb", "models/axes.glb");
     desk.hear("prefabs/crate.json");
     CHECK(desk.editor->problems().empty());
+}
+
+TEST_CASE("editor: every field of every component can be edited without knowing the component") {
+    const Schema schema = game::make_schema();
+    for (const ComponentType& type : schema.components.types()) {
+        CHECK(!type.fields.empty());
+        for (const data::FieldType& field : type.fields) {
+            CAPTURE(type.name);
+            CAPTURE(field.name);
+            CHECK(field.kind != data::Kind::Other);
+            CHECK((field.kind == data::Kind::Choice) == !field.choices.empty());
+        }
+    }
+}
+
+namespace {
+
+// Where the inspector has them for a crate, in kSize.
+constexpr Vec2 kPositionX{997.f, 135.f};
+constexpr Vec2 kPositionReset{1163.f, 135.f};
+constexpr Vec2 kMass{1063.f, 277.f};
+
+const json::Value* said(const Editor& editor, std::string_view entity, std::string_view component,
+                        std::string_view field) {
+    const json::Value* found = editor.document().scene().find("entities")->find(entity)->find(component);
+    return found != nullptr ? found->find(field) : nullptr;
+}
+
+} // namespace
+
+TEST_CASE("editor: the inspector changes a field, one drag is one undo, and a refused value says why") {
+    std::optional<render::Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const Copy copy;
+    Desk desk(*renderer, kSandbox, copy.folders);
+    const std::string before = desk.editor->document().text();
+    REQUIRE(desk.editor->select("crate_01"));
+    desk.rest(3);
+    const auto position = [&] {
+        const World& world = desk.editor->document().world();
+        return world.registry.get<Transform>(world.find("crate_01")).position;
+    };
+
+    desk.drag(kPositionX, kPositionX + Vec2{60.f, 0.f});
+    CHECK(position().x > -1.5f);
+    CHECK(position().y == 3.f);
+    desk.drag(kPositionX, kPositionX + Vec2{60.f, 0.f});
+    const float twice = position().x;
+    desk.type({Key::LeftCtrl, Key::Z});
+    CHECK(position().x > -2.f); // the second drag alone
+    CHECK(position().x < twice);
+    desk.type({Key::LeftCtrl, Key::Z});
+    CHECK(desk.editor->document().text() == before);
+    desk.type({Key::LeftCtrl, Key::Y});
+    CHECK(position().x > -1.5f);
+
+    desk.click(kPositionReset);
+    CHECK(position() == Vec3(0.f));
+    CHECK(said(*desk.editor, "crate_01", "transform", "position") == nullptr);
+
+    // Typed. The scene then says only what differs from the prefab.
+    desk.double_click(kMass);
+    desk.type({}, "12.5", kMass);
+    desk.type({Key::Enter}, "", kMass);
+    REQUIRE(said(*desk.editor, "crate_01", "rigid_body", "mass") != nullptr);
+    CHECK(said(*desk.editor, "crate_01", "rigid_body", "mass")->number == 12.5);
+    CHECK(said(*desk.editor, "crate_01", "rigid_body", "friction") == nullptr);
+    const std::string good = desk.editor->document().text();
+    desk.double_click(kMass);
+    desk.type({}, "-5", kMass);
+    desk.type({Key::Enter}, "", kMass);
+    CHECK(desk.editor->document().text() == good);
+    CHECK(desk.editor->refusal().contains("mass"));
+
+    desk.type({Key::LeftCtrl, Key::S});
+    CHECK(!desk.editor->document().changed());
+    CHECK(must(read_text(copy.folders.assets / kSandbox)) == good);
+}
+
+TEST_CASE("editor: leaving asks first when there is something to save") {
+    std::optional<render::Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const Copy copy;
+    Desk desk(*renderer, kSandbox, copy.folders);
+    REQUIRE(desk.editor->select("crate_01"));
+    desk.rest(3);
+    desk.drag(kPositionX, kPositionX + Vec2{60.f, 0.f});
+    desk.editor->leave();
+    desk.rest(3);
+    CHECK(!desk.editor->left());
+    // While the question is open, nothing behind it changes.
+    const std::string text = desk.editor->document().text();
+    desk.drag(kPositionX, kPositionX + Vec2{60.f, 0.f});
+    desk.type({Key::LeftCtrl, Key::Z});
+    const bool untouched = desk.editor->document().text() == text; // without the whole scene in the message
+    CHECK(untouched);
+    CHECK(!desk.editor->left());
+
+    Desk clean(*renderer, kSandbox, copy.folders);
+    clean.editor->leave();
+    CHECK(clean.editor->left());
 }
 
 TEST_CASE("editor: what it looks like") {

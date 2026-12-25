@@ -6,6 +6,7 @@
 #include "core/error.h"
 #include "core/math.h"
 #include "data/binary.h"
+#include "data/describe.h"
 #include "data/reflect.h"
 #include "data/serialize.h"
 
@@ -126,6 +127,8 @@ Result<void> nr_validate(const Viewpoint& viewpoint);
 
 template <>
 struct nr::data::Codec<nr::AssetRef> {
+    static constexpr Kind kKind = Kind::Asset;
+
     static json::Value write(const nr::AssetRef& asset, const WriteContext& context);
     static Result<void> read(const json::Value& json, nr::AssetRef& out, const ReadContext& context);
 
@@ -141,6 +144,8 @@ struct nr::data::Codec<nr::AssetRef> {
 // Entity references in files and dumps are names ("door_01"), and null when empty.
 template <>
 struct nr::data::Codec<nr::Entity> {
+    static constexpr Kind kKind = Kind::Entity;
+
     static json::Value write(nr::Entity entity, const WriteContext& context);
     static Result<void> read(const json::Value& json, nr::Entity& out, const ReadContext& context);
 

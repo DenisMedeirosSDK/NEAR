@@ -3,6 +3,7 @@ find_package(imgui CONFIG REQUIRED)
 add_library(near_editor_core STATIC
     document.cpp
     editor.cpp
+    inspector.cpp
     viewport.cpp
 )
 add_library(near::editor ALIAS near_editor_core)

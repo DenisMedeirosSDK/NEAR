@@ -18,6 +18,8 @@ namespace {
 using input::Key;
 
 constexpr float kListWidth = 250.f;
+constexpr float kInspectorWidth = 380.f;
+constexpr float kToolbarHeight = 34.f;
 constexpr float kStatusHeight = 26.f;
 constexpr float kMetersPerSecond = 8.f;
 constexpr float kFaster = 4.f; // with Shift
@@ -64,14 +66,15 @@ Vec3 mark_color(const World& world, Entity entity) {
 
 } // namespace
 
-Editor::Editor(Document document, render::Renderer& renderer, game::Folders folders)
+Editor::Editor(Document document, render::Renderer& renderer, const game::Folders& folders)
     : document_(std::move(document))
     , renderer_(renderer)
-    , extractor_(game::loader_for(renderer), std::move(folders)) {}
+    , assets_(folders.assets)
+    , extractor_(game::loader_for(renderer), folders) {}
 
 Result<std::unique_ptr<Editor>> Editor::create(Document document, render::Renderer& renderer,
-                                               game::Folders folders) {
-    std::unique_ptr<Editor> editor(new Editor(std::move(document), renderer, std::move(folders)));
+                                               const game::Folders& folders) {
+    std::unique_ptr<Editor> editor(new Editor(std::move(document), renderer, folders));
     editor->capture();
     if (!editor->problems_.empty()) {
         return std::unexpected(Error{editor->problems_.begin()->second, {}});
@@ -221,7 +224,7 @@ void Editor::fly(const Input& input) {
 }
 
 void Editor::draw_entities(float height) {
-    ImGui::SetNextWindowPos({0.f, 0.f});
+    ImGui::SetNextWindowPos({0.f, kToolbarHeight});
     ImGui::SetNextWindowSize({kListWidth, height});
     if (ImGui::Begin("Entidades", nullptr, kFixed)) {
         ImGui::SetNextItemWidth(-1.f);
@@ -246,6 +249,114 @@ void Editor::draw_entities(float height) {
         ImGui::EndChild();
     }
     ImGui::End();
+}
+
+void Editor::leave() {
+    leaving_ = document_.changed();
+    left_ = !leaving_;
+}
+
+void Editor::save() {
+    const Result<void> done = document_.save();
+    if (done) {
+        problems_.erase(document_.path());
+        notice_ = "Salvo";
+        return;
+    }
+    // Most likely somebody wrote it in this very moment.
+    if (const Result<Disk> found = document_.refresh(); found && *found == Disk::Conflict) {
+        conflict_ = true;
+        return;
+    }
+    problems_[document_.path()] = done.error().to_string();
+}
+
+void Editor::step(const Result<void>& done, std::string notice) {
+    notice_ = done ? std::move(notice) : done.error().to_string();
+}
+
+void Editor::draw_toolbar(float width) {
+    ImGui::SetNextWindowPos({0.f, 0.f});
+    ImGui::SetNextWindowSize({width, kToolbarHeight});
+    if (ImGui::Begin("##toolbar", nullptr,
+                     kFixed | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar)) {
+        const std::string undo(document_.undo_label());
+        const std::string redo(document_.redo_label());
+        const auto button = [](const char* label, bool enabled, const std::string& about) {
+            ImGui::BeginDisabled(!enabled);
+            const bool pushed = ImGui::Button(label);
+            ImGui::EndDisabled();
+            if (enabled && !about.empty()) {
+                ImGui::SetItemTooltip("%s", about.c_str());
+            }
+            ImGui::SameLine();
+            return pushed;
+        };
+        if (button("Salvar", document_.changed(), "Ctrl+S")) {
+            save();
+        }
+        if (button("Desfazer", !undo.empty(), "Ctrl+Z: " + undo)) {
+            step(document_.undo(), "Desfeito: " + undo);
+        }
+        if (button("Refazer", !redo.empty(), "Ctrl+Y: " + redo)) {
+            step(document_.redo(), "Refeito: " + redo);
+        }
+        text(document_.changed() ? "mudanças por salvar" : "");
+    }
+    ImGui::End();
+}
+
+void Editor::shortcuts() {
+    if (conflict_ || leaving_) {
+        return; // a question comes first
+    }
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
+        save();
+    }
+    // In a field, they are about what is typed.
+    if (ImGui::GetIO().WantTextInput) {
+        return;
+    }
+    if (const std::string undo(document_.undo_label());
+        !undo.empty() && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) {
+        step(document_.undo(), "Desfeito: " + undo);
+    }
+    if (const std::string redo(document_.redo_label());
+        !redo.empty() && (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) ||
+                          ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))) {
+        step(document_.redo(), "Refeito: " + redo);
+    }
+}
+
+void Editor::draw_leaving(platform::Extent size) {
+    constexpr const char* kTitle = "Sair do editor";
+    if (leaving_ && !ImGui::IsPopupOpen(kTitle)) {
+        ImGui::OpenPopup(kTitle);
+    }
+    ImGui::SetNextWindowPos({static_cast<float>(size.width) * 0.5f, static_cast<float>(size.height) * 0.5f},
+                            ImGuiCond_Always, {0.5f, 0.5f});
+    if (!ImGui::BeginPopupModal(kTitle, nullptr, kFixed | ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    text(std::format("Há mudanças por salvar em {}.", document_.path()));
+    if (ImGui::Button("Salvar e sair")) {
+        leaving_ = false;
+        save();
+        left_ = !document_.changed(); // otherwise there is a question or a problem to see first
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Sair sem salvar")) {
+        leaving_ = false;
+        left_ = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Continuar aqui")) {
+        leaving_ = false;
+    }
+    if (!leaving_) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Editor::draw_conflict(platform::Extent size) {
@@ -287,9 +398,10 @@ void Editor::draw_problems(platform::Extent size) {
         return;
     }
     constexpr float kMargin = 12.f;
-    ImGui::SetNextWindowPos({kListWidth + kMargin, kMargin});
+    ImGui::SetNextWindowPos({kListWidth + kMargin, kToolbarHeight + kMargin});
     ImGui::SetNextWindowSize(
-        {std::max(200.f, static_cast<float>(size.width) - kListWidth - 2.f * kMargin), 0.f});
+        {std::max(200.f, static_cast<float>(size.width) - kListWidth - kInspectorWidth - 2.f * kMargin),
+         0.f});
     if (ImGui::Begin("Problemas", nullptr, kFixed | ImGuiWindowFlags_NoFocusOnAppearing)) {
         ImGui::PushStyleColor(ImGuiCol_Text, {1.f, 0.55f, 0.45f, 1.f});
         ImGui::PushTextWrapPos(0.f);
@@ -333,16 +445,35 @@ void Editor::update(const Input& input) {
     // The scene is seen in what the panels leave free.
     const auto width = static_cast<float>(input.size.width);
     const auto height = static_cast<float>(input.size.height);
-    const float left = std::min(kListWidth, width * 0.5f) / width;
-    const float bottom = std::min(kStatusHeight, height * 0.5f) / height;
+    const float across = std::max(width - kListWidth - kInspectorWidth, 1.f);
+    const float down = std::max(height - kToolbarHeight - kStatusHeight, 1.f);
     frame_.views = {{.camera = camera_.camera(),
-                     .rect = {.x = left, .y = 0.f, .width = 1.f - left, .height = 1.f - bottom}}};
+                     .rect = {.x = std::min(kListWidth, width - 1.f) / width,
+                              .y = std::min(kToolbarHeight, height - 1.f) / height,
+                              .width = across / width,
+                              .height = down / height}}};
 
     renderer_.begin_ui(input.mouse, input.size, input.seconds, input.typing);
-    draw_entities(height - kStatusHeight);
+    shortcuts();
+    draw_toolbar(width);
+    draw_entities(down);
+    ImGui::SetNextWindowPos({width - kInspectorWidth, kToolbarHeight});
+    ImGui::SetNextWindowSize({kInspectorWidth, down});
+    if (ImGui::Begin("Componentes", nullptr, kFixed)) {
+        if (selected_.empty()) {
+            text("Escolha uma entidade na cena ou na lista.");
+        } else {
+            inspector_.draw(document_, selected_, assets_);
+        }
+    }
+    ImGui::End();
     draw_status(input.size);
     draw_problems(input.size);
-    draw_conflict(input.size);
+    if (conflict_) {
+        draw_conflict(input.size);
+    } else {
+        draw_leaving(input.size); // one question at a time
+    }
     const render::UiWants wants = renderer_.ui_wants();
 
     if (input.mouse.left && !was_left_ && !wants.mouse && !flying_) {
