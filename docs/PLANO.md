@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** nenhuma; as fases 0 a 7 estão concluídas. **Próxima etapa:** a que o usuário decidir (seção 4).
+**Fase atual:** 8. **Próxima etapa:** 8.2, o README.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -298,11 +298,35 @@ Resultado: `near edit arena` abre uma janela em que uma pessoa vê a cena, escol
 
 ---
 
+### Fase 8: Guia para outros jogos
+
+Resultado: uma pessoa que nunca viu o projeto copia o repositório, prepara o computador e faz o próprio jogo conversando com uma IA, só com o que está escrito aqui.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **8.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 8` |
+| [ ] | **8.2** `README.md`: o que é, uma imagem, o que é preciso e os comandos até o jogo abrir | Os comandos funcionam num clone limpo do GitHub | `docs: adiciona o README` |
+| [ ] | **8.3** `docs/RECEITAS.md`, para a IA: onde mexer para cada tipo de mudança, com uma mecânica inteira de exemplo | O exemplo, copiado do documento para um clone, compila, e o teste dele passa | `docs: adiciona receitas` |
+| [ ] | **8.4** `docs/GUIA.md`, para a pessoa: do computador vazio ao jogo empacotado, com o que pedir à IA em cada passo | Cada comando e cada passo que não depende de outra pessoa é feito no clone | `docs: adiciona o guia` |
+| [ ] | **8.5** Um teste acusa link quebrado e comando inexistente nos documentos | Falha com um link e um comando errados | `test(tools): confere links e comandos dos documentos` |
+| [ ] | **8.6** **[VOCÊ]** Ler o guia; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 8` |
+
+**Decisões:**
+- **Dois documentos, porque são dois leitores.** O guia fala com a pessoa, que pode não programar; as receitas falam com a IA dela, que vai escrever o código.
+- **O Coroa fica como exemplo, e se muda a partir dele.** Um modelo vazio à parte seria um segundo jogo para manter funcionando.
+- **Só documentação.** Defeito da engine ou da CLI achado ao seguir o guia vira commit `fix` separado, com teste.
+
+**Fica de fora:** tradução para outros idiomas, vídeo, e tutorial de C++.
+
+**Risco:** documento envelhece calado. O teste da 8.5 pega links e comandos; o código do exemplo só foi provado na data em que se escreveu, e o documento diz isso.
+
+---
+
 ## 4. Fases em linhas gerais
 
 Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
 
-A fase 7 é a última planejada. O que vier depois entra aqui quando o usuário decidir.
+A fase 8 é a última planejada. O que vier depois entra aqui quando o usuário decidir.
 
 ---
 

@@ -457,5 +457,6 @@ As etapas de cada fase e os pontos de commit estão em [PLANO.md](PLANO.md). Cad
 | **5. Sistemas** | Áudio, RmlUi, animação com skinning, partículas, navegação | Menu, partida e fim de jogo completos |
 | **6. Rede local** | ENet, snapshots, predição, descoberta | Dois PCs jogam; testes passam com 100 ms e 5% de perda simulados |
 | **7. Editor** | App separado: hierarquia, inspetor por reflexão, gizmos | Abrir e salvar sem mudanças não gera diff; alteração da IA no arquivo aparece no editor aberto |
+| **8. Guia** | README, guia para a pessoa e receitas para a IA dela | Num clone limpo, seguir o guia leva a um jogo diferente do Coroa, que abre e passa nos testes |
 
 Regra de escopo: só entra na engine o que o jogo da fase precisa.
