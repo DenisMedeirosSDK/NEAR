@@ -3,6 +3,7 @@
 // Triangle meshes in main memory: as importers and code make them (MeshData), and as the renderer takes them
 // (Mesh), with small vertices and less detailed versions for when it is far.
 
+#include "assets/skeleton.h"
 #include "core/math.h"
 
 #include <array>
@@ -25,6 +26,7 @@ static_assert(sizeof(Vertex) == 32);
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
+    std::vector<VertexSkin> skin{}; // empty, or one for each vertex
 };
 
 struct Sphere {
@@ -59,11 +61,12 @@ struct Lod {
 struct Mesh {
     std::vector<PackedVertex> vertices;
     std::vector<uint32_t> indices;
-    std::vector<Lod> lods; // from the most detailed on
+    std::vector<Lod> lods;        // from the most detailed on
+    std::vector<VertexSkin> skin; // empty, or one for each vertex
     Cube cube;
     Vec2 uv_low{0.f};
     Vec2 uv_high{1.f};
-    Sphere bounds;
+    Sphere bounds; // of every pose of every clip, when it has a skin
 };
 
 // The smallest one around every vertex, from the lowest corner.

@@ -7,6 +7,7 @@ near_module(assets
         mesh.cpp
         picture.cpp
         quality.cpp
+        skeleton.cpp
         sound.cpp
         stb.cpp
     PUBLIC

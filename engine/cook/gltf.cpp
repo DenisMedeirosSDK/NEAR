@@ -7,9 +7,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -58,6 +60,7 @@ Result<const fastgltf::Accessor*> attribute(const fastgltf::Asset& asset,
 // normals.
 MeshData flat_shaded(const MeshData& mesh) {
     MeshData flat;
+    flat.skin.reserve(mesh.skin.empty() ? 0 : mesh.indices.size());
     flat.vertices.reserve(mesh.indices.size());
     flat.indices.reserve(mesh.indices.size());
     for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
@@ -71,11 +74,82 @@ MeshData flat_shaded(const MeshData& mesh) {
             flat.indices.push_back(static_cast<uint32_t>(flat.vertices.size()));
             flat.vertices.push_back(corner);
         }
+        for (size_t corner = i; corner < i + 3 && !mesh.skin.empty(); ++corner) {
+            flat.skin.push_back(mesh.skin[mesh.indices[corner]]);
+        }
     }
     return flat;
 }
 
-Result<MeshData> read_primitive(const fastgltf::Asset& asset, const fastgltf::Primitive& primitive) {
+// Whole numbers that add up to 255, the largest taking what is left of the rounding.
+std::array<uint8_t, 4> to_weights(const Vec4& weights) {
+    const float sum = weights.x + weights.y + weights.z + weights.w;
+    std::array<uint8_t, 4> result{};
+    int left = 255;
+    size_t largest = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        const float weight = weights[static_cast<int>(i)];
+        result[i] = static_cast<uint8_t>(std::floor(std::clamp(weight / sum, 0.f, 1.f) * 255.f));
+        left -= result[i];
+        largest = weight > weights[static_cast<int>(largest)] ? i : largest;
+    }
+    result[largest] = static_cast<uint8_t>(result[largest] + left);
+    return result;
+}
+
+// `joints` has the place in the skeleton of each joint of the skin.
+Result<std::vector<VertexSkin>> read_skin(const fastgltf::Asset& asset, const fastgltf::Primitive& primitive,
+                                          std::span<const uint32_t> joints, size_t count) {
+    if (primitive.findAttribute("JOINTS_1") != primitive.attributes.end()) {
+        return fail("more than 4 joints move a vertex; export with at most 4");
+    }
+    const Result<const fastgltf::Accessor*> which =
+        attribute(asset, primitive, "JOINTS_0", fastgltf::AccessorType::Vec4, count);
+    const Result<const fastgltf::Accessor*> weights =
+        attribute(asset, primitive, "WEIGHTS_0", fastgltf::AccessorType::Vec4, count);
+    if (!which || !weights) {
+        return std::unexpected(which ? weights.error() : which.error());
+    }
+    if (*which == nullptr || *weights == nullptr) {
+        return fail("it has no JOINTS_0 and WEIGHTS_0, though its node has a skin");
+    }
+    std::vector<VertexSkin> skin(count);
+    std::optional<Error> failure;
+    fastgltf::iterateAccessorWithIndex<fastgltf::math::u16vec4>(
+        asset, **which, [&](const fastgltf::math::u16vec4& vertex, size_t i) {
+            for (size_t k = 0; k < 4; ++k) {
+                if (vertex[k] < joints.size()) {
+                    skin[i].joints[k] = static_cast<uint8_t>(joints[vertex[k]]);
+                } else {
+                    failure =
+                        Error{std::format("vertex {} uses joint {} of {}", i, vertex[k], joints.size()), {}};
+                }
+            }
+        });
+    fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec4>(
+        asset, **weights, [&](const fastgltf::math::fvec4& w, size_t i) {
+            const Vec4 vertex{w.x(), w.y(), w.z(), w.w()};
+            if (vertex.x + vertex.y + vertex.z + vertex.w > 0.f) {
+                skin[i].weights = to_weights(vertex);
+            } else {
+                failure = Error{std::format("no joint moves vertex {}", i), {}};
+            }
+        });
+    if (failure) {
+        return std::unexpected(std::move(*failure));
+    }
+    for (VertexSkin& vertex : skin) {
+        for (size_t k = 0; k < 4; ++k) {
+            vertex.joints[k] =
+                vertex.weights[k] == 0 ? uint8_t{0} : vertex.joints[k]; // equal ones look equal
+        }
+    }
+    return skin;
+}
+
+// `joints` is empty when the mesh has no skin.
+Result<MeshData> read_primitive(const fastgltf::Asset& asset, const fastgltf::Primitive& primitive,
+                                std::span<const uint32_t> joints) {
     if (primitive.type != fastgltf::PrimitiveType::Triangles) {
         return fail("only triangle lists are supported; export the mesh as triangles");
     }
@@ -123,6 +197,13 @@ Result<MeshData> read_primitive(const fastgltf::Asset& asset, const fastgltf::Pr
                 mesh.vertices[i].v = uv.y();
             });
     }
+    if (!joints.empty()) {
+        Result<std::vector<VertexSkin>> skin = read_skin(asset, primitive, joints, count);
+        if (!skin) {
+            return std::unexpected(std::move(skin).error());
+        }
+        mesh.skin = std::move(*skin);
+    }
     if (primitive.indicesAccessor) {
         const Result<const fastgltf::Accessor*> indices =
             checked_accessor(asset, *primitive.indicesAccessor, fastgltf::AccessorType::Scalar, "indices");
@@ -161,6 +242,7 @@ void append(MeshData& to, const MeshData& mesh, const Mat4& transform) {
         vertex.normal = length > 0.f ? normal / length : kUp;
         to.vertices.push_back(vertex);
     }
+    to.skin.insert(to.skin.end(), mesh.skin.begin(), mesh.skin.end());
     to.indices.reserve(to.indices.size() + mesh.indices.size());
     for (size_t i = 0; i < mesh.indices.size(); i += 3) {
         // A mirrored node turns its triangles inside out.
@@ -333,11 +415,189 @@ Result<ModelMaterial> read_material(const fastgltf::Material& source, PictureRea
     return material;
 }
 
+JointPose pose_of(const fastgltf::Node& node) {
+    const auto& trs = std::get<fastgltf::TRS>(node.transform); // DecomposeNodeMatrices
+    const auto number = [](auto value) { return static_cast<float>(value); };
+    return {.translation = {number(trs.translation.x()), number(trs.translation.y()),
+                            number(trs.translation.z())},
+            .rotation = glm::normalize(quat_from_xyzw(number(trs.rotation.x()), number(trs.rotation.y()),
+                                                      number(trs.rotation.z()), number(trs.rotation.w()))),
+            .scale = {number(trs.scale.x()), number(trs.scale.y()), number(trs.scale.z())}};
+}
+
+// The skeleton of the file, and the place in it of what the file numbers.
+struct Rig {
+    Skeleton skeleton;
+    std::vector<uint32_t> of_node;  // kNoJoint for a node that is not in the skeleton
+    std::vector<uint32_t> of_joint; // by the numbers of the skin
+};
+
+Result<Rig> read_rig(const fastgltf::Asset& asset) {
+    Rig rig;
+    rig.of_node.assign(asset.nodes.size(), kNoJoint);
+    if (asset.skins.empty()) {
+        return rig;
+    }
+    if (asset.skins.size() > 1) {
+        return fail("it has {} skins; join them into one", asset.skins.size());
+    }
+    const fastgltf::Skin& skin = asset.skins.front();
+    std::vector<size_t> above(asset.nodes.size(), SIZE_MAX);
+    for (size_t i = 0; i < asset.nodes.size(); ++i) {
+        for (const size_t child : asset.nodes[i].children) {
+            above[child] = i;
+        }
+    }
+    // The nodes above the joints also place them, and may move. In the order of the scene, parents first.
+    std::vector<bool> wanted(asset.nodes.size(), false);
+    for (const size_t joint : skin.joints) {
+        for (size_t node = joint; node != SIZE_MAX && !wanted[node]; node = above[node]) {
+            wanted[node] = true;
+        }
+    }
+    std::vector<size_t> waiting;
+    for (size_t i = asset.nodes.size(); i-- > 0;) {
+        if (wanted[i] && above[i] == SIZE_MAX) {
+            waiting.push_back(i);
+        }
+    }
+    while (!waiting.empty()) {
+        const size_t node = waiting.back();
+        waiting.pop_back();
+        rig.of_node[node] = static_cast<uint32_t>(rig.skeleton.joints.size());
+        rig.skeleton.joints.push_back(
+            {.name = std::string(asset.nodes[node].name),
+             .parent = above[node] == SIZE_MAX ? kNoJoint : rig.of_node[above[node]],
+             .rest = pose_of(asset.nodes[node])});
+        const auto& children = asset.nodes[node].children;
+        for (size_t i = children.size(); i-- > 0;) {
+            if (wanted[children[i]]) {
+                waiting.push_back(children[i]);
+            }
+        }
+    }
+    if (rig.skeleton.joints.size() > kMaxJoints) {
+        return fail(
+            "its skeleton has {} joints, counting the nodes above them, and the engine takes up to {}",
+            rig.skeleton.joints.size(), kMaxJoints);
+    }
+    rig.of_joint.reserve(skin.joints.size());
+    for (const size_t joint : skin.joints) {
+        rig.of_joint.push_back(rig.of_node[joint]);
+    }
+    if (skin.inverseBindMatrices) {
+        const Result<const fastgltf::Accessor*> matrices = checked_accessor(
+            asset, *skin.inverseBindMatrices, fastgltf::AccessorType::Mat4, "inverseBindMatrices");
+        if (!matrices) {
+            return std::unexpected(matrices.error());
+        }
+        if ((*matrices)->count < skin.joints.size()) {
+            return fail("inverseBindMatrices has {} elements for {} joints", (*matrices)->count,
+                        skin.joints.size());
+        }
+        fastgltf::iterateAccessorWithIndex<fastgltf::math::fmat4x4>(
+            asset, **matrices, [&](const fastgltf::math::fmat4x4& matrix, size_t i) {
+                if (i < rig.of_joint.size()) {
+                    Mat4& out = rig.skeleton.joints[rig.of_joint[i]].inverse_bind;
+                    for (int column = 0; column < 4; ++column) {
+                        for (int row = 0; row < 4; ++row) {
+                            out[column][row] =
+                                matrix.col(static_cast<size_t>(column))[static_cast<size_t>(row)];
+                        }
+                    }
+                }
+            });
+    }
+    return rig;
+}
+
+template <class From, class T, class Convert>
+Result<void> read_track(const fastgltf::Asset& asset, const fastgltf::AnimationSampler& sampler,
+                        fastgltf::AccessorType type, Track<T>& track, Convert convert) {
+    if (sampler.interpolation == fastgltf::AnimationInterpolation::CubicSpline) {
+        return fail("its curves are cubic splines; export them sampled, as linear");
+    }
+    const Result<const fastgltf::Accessor*> times =
+        checked_accessor(asset, sampler.inputAccessor, fastgltf::AccessorType::Scalar, "the times");
+    const Result<const fastgltf::Accessor*> values =
+        checked_accessor(asset, sampler.outputAccessor, type, "the values");
+    if (!times || !values) {
+        return std::unexpected(times ? values.error() : times.error());
+    }
+    if ((*times)->count != (*values)->count || (*times)->count == 0) {
+        return fail("it has {} times for {} values", (*times)->count, (*values)->count);
+    }
+    track.steps = sampler.interpolation == fastgltf::AnimationInterpolation::Step;
+    track.times.reserve((*times)->count);
+    track.values.reserve((*values)->count);
+    fastgltf::iterateAccessor<float>(asset, **times, [&](float time) { track.times.push_back(time); });
+    fastgltf::iterateAccessor<From>(asset, **values,
+                                    [&](const From& value) { track.values.push_back(convert(value)); });
+    if (std::ranges::adjacent_find(track.times, std::greater_equal{}) != track.times.end()) {
+        return fail("its times do not grow");
+    }
+    return {};
+}
+
+Result<Clip> read_clip(const fastgltf::Asset& asset, const fastgltf::Animation& animation, const Rig& rig) {
+    Clip clip{.name = std::string(animation.name)};
+    clip.joints.resize(rig.skeleton.joints.size());
+    const auto vector = [](const fastgltf::math::fvec3& v) { return Vec3(v.x(), v.y(), v.z()); };
+    const auto rotation = [](const fastgltf::math::fvec4& q) {
+        return glm::normalize(quat_from_xyzw(q.x(), q.y(), q.z(), q.w()));
+    };
+    for (const fastgltf::AnimationChannel& channel : animation.channels) {
+        const uint32_t joint = channel.nodeIndex ? rig.of_node[*channel.nodeIndex] : kNoJoint;
+        if (joint == kNoJoint) {
+            continue; // a camera, a lamp or a mesh that the skeleton does not hold
+        }
+        JointTracks& tracks = clip.joints[joint];
+        const fastgltf::AnimationSampler& sampler = animation.samplers[channel.samplerIndex];
+        Result<void> read;
+        if (channel.path == fastgltf::AnimationPath::Translation) {
+            read = read_track<fastgltf::math::fvec3>(asset, sampler, fastgltf::AccessorType::Vec3,
+                                                     tracks.translation, vector);
+        } else if (channel.path == fastgltf::AnimationPath::Rotation) {
+            read = read_track<fastgltf::math::fvec4>(asset, sampler, fastgltf::AccessorType::Vec4,
+                                                     tracks.rotation, rotation);
+        } else if (channel.path == fastgltf::AnimationPath::Scale) {
+            read = read_track<fastgltf::math::fvec3>(asset, sampler, fastgltf::AccessorType::Vec3,
+                                                     tracks.scale, vector);
+        }
+        if (!read) {
+            return forward_error(std::move(read), "in animation '{}', joint '{}'", clip.name,
+                                 rig.skeleton.joints[joint].name);
+        }
+        for (const float last : {tracks.translation.times.empty() ? 0.f : tracks.translation.times.back(),
+                                 tracks.rotation.times.empty() ? 0.f : tracks.rotation.times.back(),
+                                 tracks.scale.times.empty() ? 0.f : tracks.scale.times.back()}) {
+            clip.seconds = std::max(clip.seconds, last);
+        }
+    }
+    return clip;
+}
+
 Result<ImportedModel> convert(const fastgltf::Asset& asset) {
     if (asset.scenes.empty()) {
         return fail("it has no scene");
     }
     ImportedModel model;
+    Result<Rig> rig = read_rig(asset);
+    if (!rig) {
+        return std::unexpected(std::move(rig).error());
+    }
+    if (!asset.skins.empty()) {
+        for (const fastgltf::Animation& animation : asset.animations) {
+            Result<Clip> clip = read_clip(asset, animation, *rig);
+            if (!clip) {
+                return std::unexpected(std::move(clip).error());
+            }
+            if (std::ranges::contains(model.clips, clip->name, &Clip::name)) {
+                return fail("two animations are called '{}'", clip->name);
+            }
+            model.clips.push_back(std::move(*clip));
+        }
+    }
     PictureReader pictures(asset, model);
     for (const fastgltf::Material& source : asset.materials) {
         Result<ModelMaterial> material = read_material(source, pictures);
@@ -359,8 +619,18 @@ Result<ImportedModel> convert(const fastgltf::Asset& asset) {
                     static_cast<float>(to_scene.col(static_cast<size_t>(column))[static_cast<size_t>(row)]);
             }
         }
+        if (!asset.skins.empty()) {
+            if (!node.skinIndex) {
+                failure =
+                    Error{std::format("mesh '{}' has no skin, and the model has one; give it to a joint",
+                                      std::string_view(asset.meshes[*node.meshIndex].name)),
+                          {}};
+                return;
+            }
+            transform = Mat4(1.f); // the joints alone place it
+        }
         for (const fastgltf::Primitive& primitive : asset.meshes[*node.meshIndex].primitives) {
-            Result<MeshData> mesh = read_primitive(asset, primitive);
+            Result<MeshData> mesh = read_primitive(asset, primitive, rig->of_joint);
             if (!mesh) {
                 failure = std::move(mesh).error().with(
                     std::format("in mesh '{}'", std::string_view(asset.meshes[*node.meshIndex].name)));
@@ -382,6 +652,7 @@ Result<ImportedModel> convert(const fastgltf::Asset& asset) {
     if (model.parts.empty()) {
         return fail("its scene has no mesh");
     }
+    model.skeleton = std::move(rig->skeleton);
     return model;
 }
 
@@ -420,7 +691,8 @@ Result<ImportedModel> read_gltf(const std::filesystem::path& path) {
     constexpr auto kLoadExternal =
         // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
         static_cast<fastgltf::Options>(std::to_underlying(fastgltf::Options::LoadExternalBuffers) |
-                                       std::to_underlying(fastgltf::Options::LoadExternalImages));
+                                       std::to_underlying(fastgltf::Options::LoadExternalImages) |
+                                       std::to_underlying(fastgltf::Options::DecomposeNodeMatrices));
     const Result<fastgltf::Asset> asset = parse(path, kLoadExternal);
     if (!asset) {
         return std::unexpected(asset.error());

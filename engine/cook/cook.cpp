@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <system_error>
@@ -66,6 +68,41 @@ bool is_current(const std::filesystem::path& source, const std::filesystem::path
     return key && *key == made_from->key;
 }
 
+// Around the model in every clip, so that nothing it reaches is left out of the picture or of a shadow. Clips
+// are looked at from time to time and mixed when played, so with some room. One for all the parts: where they
+// meet, their moved vertices are rounded in the same way.
+assets::Sphere moving_bounds(const ImportedModel& model) {
+    constexpr float kStep = 1.f / 15.f;
+    constexpr float kRoom = 1.1f;
+    const size_t joints = model.skeleton.joints.size();
+    std::vector<assets::JointPose> pose(joints);
+    std::vector<Mat4> places(joints);
+    std::vector<Mat4> skin(joints);
+    Vec3 low(std::numeric_limits<float>::max());
+    Vec3 high(std::numeric_limits<float>::lowest());
+    const auto look = [&] {
+        for (const ImportedPart& part : model.parts) {
+            for (size_t i = 0; i < part.mesh.vertices.size(); ++i) {
+                const Vec3 at = assets::skinned(part.mesh.vertices[i].position, part.mesh.skin[i], skin);
+                low = glm::min(low, at);
+                high = glm::max(high, at);
+            }
+        }
+    };
+    std::ranges::fill(skin, Mat4(1.f)); // as it was made
+    look();
+    for (const assets::Clip& clip : model.clips) {
+        const auto steps = static_cast<int>(std::ceil(clip.seconds / kStep));
+        for (int step = 0; step <= steps; ++step) {
+            assets::sample(model.skeleton, clip, static_cast<float>(step) * kStep, pose);
+            assets::to_model(model.skeleton, pose, places);
+            assets::to_skin(model.skeleton, places, skin);
+            look();
+        }
+    }
+    return {.center = (low + high) * 0.5f, .radius = glm::distance(low, high) * 0.5f * kRoom};
+}
+
 assets::Model cook_model(const ImportedModel& imported) {
     assets::Model model{.parts = {}, .materials = imported.materials, .textures = {}};
     assets::Cube cube = assets::cube_around(imported.parts.front().mesh);
@@ -76,6 +113,14 @@ assets::Model cook_model(const ImportedModel& imported) {
     for (const ImportedPart& part : imported.parts) {
         model.parts.push_back({.mesh = make_mesh(part.mesh, cube), .material = part.material});
     }
+    if (!imported.skeleton.joints.empty()) {
+        const assets::Sphere bounds = moving_bounds(imported);
+        for (assets::ModelPart& part : model.parts) {
+            part.mesh.bounds = bounds;
+        }
+    }
+    model.skeleton = imported.skeleton;
+    model.clips = imported.clips;
     model.textures.reserve(imported.pictures.size());
     for (const ImportedPicture& imported_picture : imported.pictures) {
         model.textures.push_back(make_texture(imported_picture.picture, imported_picture.format));

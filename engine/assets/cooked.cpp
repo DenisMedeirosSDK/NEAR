@@ -148,6 +148,25 @@ Texture read_texture(data::BinaryReader& in) {
     return texture;
 }
 
+static_assert(std::is_trivially_copyable_v<JointPose> && sizeof(JointPose) == 40);
+
+template <class T>
+void write_track(data::BinaryWriter& body, const Track<T>& track) {
+    body.pod(track.steps);
+    write_array(body, track.times);
+    write_array(body, track.values);
+}
+
+template <class T>
+void read_track(data::BinaryReader& in, Track<T>& track) {
+    track.steps = in.pod<bool>();
+    track.times = read_array<float>(in);
+    track.values = read_array<T>(in);
+    if (track.times.size() != track.values.size()) {
+        in.fail();
+    }
+}
+
 // Says which asset it was and how to make it again.
 template <class T>
 Result<T> load(const std::filesystem::path& folder, std::string_view asset,
@@ -178,6 +197,7 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
         write_array(body, part.mesh.vertices);
         write_array(body, part.mesh.indices);
         write_array(body, part.mesh.lods);
+        write_array(body, part.mesh.skin);
         body.raw(&part.mesh.cube, sizeof(part.mesh.cube));
         body.raw(&part.mesh.uv_low, sizeof(part.mesh.uv_low));
         body.raw(&part.mesh.uv_high, sizeof(part.mesh.uv_high));
@@ -198,6 +218,23 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
     body.pod(static_cast<uint32_t>(model.textures.size()));
     for (const Texture& texture : model.textures) {
         write_texture(body, texture);
+    }
+    body.pod(static_cast<uint32_t>(model.skeleton.joints.size()));
+    for (const Joint& joint : model.skeleton.joints) {
+        body.string(joint.name);
+        body.pod(joint.parent);
+        body.raw(&joint.rest, sizeof(joint.rest));
+        body.raw(&joint.inverse_bind, sizeof(joint.inverse_bind));
+    }
+    body.pod(static_cast<uint32_t>(model.clips.size()));
+    for (const Clip& clip : model.clips) {
+        body.string(clip.name);
+        body.pod(clip.seconds);
+        for (const JointTracks& tracks : clip.joints) {
+            write_track(body, tracks.translation);
+            write_track(body, tracks.rotation);
+            write_track(body, tracks.scale);
+        }
     }
     return finish(body);
 }
@@ -236,6 +273,7 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
         part.mesh.vertices = read_array<PackedVertex>(in);
         part.mesh.indices = read_array<uint32_t>(in);
         part.mesh.lods = read_array<Lod>(in);
+        part.mesh.skin = read_array<VertexSkin>(in);
         in.raw(&part.mesh.cube, sizeof(part.mesh.cube));
         in.raw(&part.mesh.uv_low, sizeof(part.mesh.uv_low));
         in.raw(&part.mesh.uv_high, sizeof(part.mesh.uv_high));
@@ -256,6 +294,24 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
     model.textures.resize(read_count(in));
     for (Texture& texture : model.textures) {
         texture = read_texture(in);
+    }
+    model.skeleton.joints.resize(read_count(in));
+    for (Joint& joint : model.skeleton.joints) {
+        joint.name = in.string();
+        joint.parent = in.pod<uint32_t>();
+        in.raw(&joint.rest, sizeof(joint.rest));
+        in.raw(&joint.inverse_bind, sizeof(joint.inverse_bind));
+    }
+    model.clips.resize(read_count(in));
+    for (Clip& clip : model.clips) {
+        clip.name = in.string();
+        clip.seconds = in.pod<float>();
+        clip.joints.resize(model.skeleton.joints.size());
+        for (JointTracks& tracks : clip.joints) {
+            read_track(in, tracks.translation);
+            read_track(in, tracks.rotation);
+            read_track(in, tracks.scale);
+        }
     }
     if (Result<void> ended = check_end(in); !ended) {
         return std::unexpected(std::move(ended).error());
