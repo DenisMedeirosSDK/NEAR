@@ -5,6 +5,7 @@
 #include "lights.slang"
 #include "mesh.slang"
 #include "sun.slang"
+#include "view.slang"
 
 struct SceneMaterial
 {
@@ -19,17 +20,6 @@ struct SceneMaterial
     uint emission_texture;
     float tiles_per_meter; // 0 to lay the textures as the mesh says
     uint2 unused;
-};
-
-struct SceneView
-{
-    float4x4 world_to_clip;
-    float4 to_sun;
-    float4 sun_color;
-    float4 ambient; // from straight above; half of it from below
-    float4 eye;
-    LightList lamps;
-    SunShadow sun_shadow;
 };
 
 struct Constants

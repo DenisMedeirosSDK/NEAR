@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 5. **Próxima etapa:** 5.11.
+**Fase atual:** 5. **Próxima etapa:** 5.12.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 5 estão detalhadas. As fases 6 e 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -203,7 +203,7 @@ Resultado: o Coroa tem som, menus, personagens animados e partículas, e vai do 
 | [x] | **5.8** Esqueleto e animação do glTF na cozinha, com amostragem dos clipes | A pose num instante é a do arquivo, em teste; arquivo com ossos demais dá erro claro | `feat(cook): importa animações` |
 | [x] | **5.9** Skinning em compute, uma vez por quadro, para todas as views e sombras | Imagem igual à do mesmo cálculo na CPU; custo com 1 e 4 views | `feat(render): adiciona skinning` |
 | [x] | **5.10** Mistura e estados de animação em `game/present`, e um personagem no lugar da cápsula: parado, andar, correr, pular, empurrar, cair e vencer | A simulação tem o mesmo hash com e sem animação; imagem de cada estado; as cores dos jogadores continuam legíveis | `feat(game): anima os personagens` |
-| [ ] | **5.11** Partículas e transparência: emissores em JSON, ligados a eventos; cena `fx_heavy` no `near bench` | Imagem de referência; dentro do 1,5 ms de GPU com 1 e 4 views, seguindo o `quality.json` | `feat(render): adiciona partículas` |
+| [x] | **5.11** Partículas e transparência: emissores em JSON, ligados a eventos; cena `fx_heavy` no `near bench` | Imagem de referência; dentro do 1,5 ms de GPU com 1 e 4 views, seguindo o `quality.json` | `feat(render): adiciona partículas` |
 | [ ] | **5.12** Módulo `nav` (Recast/Detour): malha de navegação feita dos colisores estáticos, e bots que contornam obstáculos | Caminho conhecido em teste; `near shot --nav` mostra a malha; o replay com bots continua determinístico | `feat(nav): adiciona navegação` |
 | [ ] | **5.13** Ajuste ao orçamento, só do que o `near bench` apontar | OTIMIZACOES, seção 2, com número antes e depois | `perf(...)`, um por otimização |
 | [ ] | **5.14** **[VOCÊ]** Jogar do menu ao fim, ouvir e julgar; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 5` |

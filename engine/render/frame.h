@@ -3,6 +3,7 @@
 // What to draw in one frame, as plain data: the renderer never sees the World (docs/ARQUITETURA.md, section
 // 8).
 
+#include "assets/effect.h"
 #include "assets/mesh.h"
 #include "assets/quality.h"
 #include "core/math.h"
@@ -107,6 +108,20 @@ struct Light {
     bool shadow = false;
 };
 
+// A square that always faces the camera. Transparent, hidden by what is in front, and without a shadow.
+struct Particle {
+    Vec3 position{0.f};
+    float size = 0.1f; // meters across
+    Vec3 color{1.f};   // linear
+    float opacity = 1.f;
+    Vec3 stretch{0.f};    // meters longer, in this direction
+    float glow = 0.f;     // 0 covers what is behind, 1 only adds light to it
+    float angle = 0.f;    // radians, when it is not stretched
+    float strength = 0.f; // of its own light; 0 is lit by the scene
+    assets::ParticleShape shape = assets::ParticleShape::Soft;
+    float rank = 0.f; // 0..1: appears only when Quality::particles is more than this
+};
+
 // For debugging: one pixel wide, darker where something is in front of it.
 struct Line {
     Vec3 from{0.f};
@@ -118,6 +133,7 @@ struct Frame {
     std::vector<Instance> instances;
     std::vector<Mat4> joints; // from where the vertices were made to the pose (assets::to_skin)
     std::vector<Light> lights;
+    std::vector<Particle> particles; // in any order
     std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;
@@ -133,6 +149,7 @@ struct ViewStats {
     uint32_t instances = 0;
     uint32_t draws = 0;
     uint64_t triangles = 0;
+    uint32_t particles = 0;
 };
 
 // The planes of a view, normals inward. There is no far plane.

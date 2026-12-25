@@ -15,7 +15,7 @@ namespace nr::render {
 
 namespace {
 
-// Mirrors of the structures in shaders/mesh.slang and shaders/scene.slang.
+// Mirrors of the structures in shaders/mesh.slang, shaders/scene.slang and shaders/view.slang.
 struct GpuInstance {
     std::array<Vec4, 3> to_world; // rows
     Vec4 tint;
@@ -837,6 +837,15 @@ void Scene::draw_sun(VkCommandBuffer commands) const {
 
 void Scene::draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {
     draw_views(commands, depth_only_.get(samples), views_);
+}
+
+std::vector<VkDeviceAddress> Scene::view_addresses() const {
+    std::vector<VkDeviceAddress> addresses;
+    addresses.reserve(views_.size());
+    for (const ViewDraw& view : views_) {
+        addresses.push_back(view.view);
+    }
+    return addresses;
 }
 
 void Scene::draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const {

@@ -38,8 +38,11 @@ UiPass::~UiPass() {
 }
 
 Result<void> UiPass::set_shader(std::span<const uint32_t> code) {
-    const Result<VkPipeline> pipeline = device_.create_pipeline(
-        {.name = "ui", .code = code, .color = color_, .cull = VK_CULL_MODE_NONE, .blend = true});
+    const Result<VkPipeline> pipeline = device_.create_pipeline({.name = "ui",
+                                                                 .code = code,
+                                                                 .color = color_,
+                                                                 .cull = VK_CULL_MODE_NONE,
+                                                                 .blend = rhi::Blend::Straight});
     if (!pipeline) {
         return std::unexpected(pipeline.error());
     }

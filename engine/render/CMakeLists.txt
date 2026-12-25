@@ -7,6 +7,7 @@ near_module(render
         frame.cpp
         frame_data.cpp
         lines.cpp
+        particles.cpp
         passes.cpp
         pipelines.cpp
         ranges.cpp
@@ -27,6 +28,7 @@ near_module(render
 )
 near_shaders(near_render
     shaders/lines.slang
+    shaders/particles.slang
     shaders/scene.slang
     shaders/skin.slang
     shaders/tonemap.slang

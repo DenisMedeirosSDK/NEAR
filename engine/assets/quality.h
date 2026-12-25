@@ -22,15 +22,21 @@ struct Quality {
     uint32_t sun_cascades = 4;        // up to 4; 0 for no shadow
     uint32_t sun_shadow_size = 2048;  // pixels on the side of each
     float sun_shadow_distance = 60.f; // meters; nothing farther is in shadow
+    float particles = 1.f;            // the share of them that appears, from 0 to 1
 };
-NR_REFLECT(Quality, samples, sun_cascades, sun_shadow_size, sun_shadow_distance)
+NR_REFLECT(Quality, samples, sun_cascades, sun_shadow_size, sun_shadow_distance, particles)
 Result<void> nr_validate(const Quality& quality);
 
 struct QualityProfile {
     uint32_t version = 1;
     Quality one_view;
-    Quality two_views{.sun_cascades = 3, .sun_shadow_size = 1536, .sun_shadow_distance = 50.f};
-    Quality four_views{.samples = 2, .sun_cascades = 2, .sun_shadow_size = 1024, .sun_shadow_distance = 40.f};
+    Quality two_views{
+        .sun_cascades = 3, .sun_shadow_size = 1536, .sun_shadow_distance = 50.f, .particles = 0.75f};
+    Quality four_views{.samples = 2,
+                       .sun_cascades = 2,
+                       .sun_shadow_size = 1024,
+                       .sun_shadow_distance = 40.f,
+                       .particles = 0.5f};
 
     // Three views are as small as four.
     const Quality& of(size_t views) const {

@@ -10,6 +10,7 @@
 namespace nr::render::shaders {
 
 std::span<const uint32_t> lines();
+std::span<const uint32_t> particles();
 std::span<const uint32_t> scene();
 std::span<const uint32_t> skin();
 std::span<const uint32_t> tonemap();

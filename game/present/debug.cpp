@@ -60,8 +60,8 @@ void draw_debug_panel(DebugPanel& panel, const nr::World& world, const nr::rende
             text(std::format("{:<8} {:6.3f} ms", time.pass, time.milliseconds));
         }
         for (const nr::render::ViewStats& view : renderer.view_stats()) {
-            text(std::format("view: {} instances, {} draws, {} triangles", view.instances, view.draws,
-                             view.triangles));
+            text(std::format("view: {} instances, {} draws, {} triangles, {} particles", view.instances,
+                             view.draws, view.triangles, view.particles));
         }
         text(std::format("memory {:.1f} MiB", static_cast<double>(renderer.gpu_memory_bytes()) / (1 << 20)));
         ImGui::Separator();

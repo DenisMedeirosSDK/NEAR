@@ -4,6 +4,7 @@
 #include "assets/material.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "game/present/color.h"
 #include "game/sim/components.h"
 
 #include <algorithm>
@@ -18,10 +19,7 @@ namespace {
 constexpr uint32_t kNowhere = UINT32_MAX;
 
 nr::Vec4 linear(const nr::Vec3& srgb) {
-    const auto channel = [](float c) {
-        return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
-    };
-    return {channel(srgb.x), channel(srgb.y), channel(srgb.z), 1.f};
+    return {to_linear(srgb), 1.f};
 }
 
 nr::Mat4 matrix(const nr::Transform& transform, const nr::Vec3& size) {
@@ -217,6 +215,9 @@ nr::Result<bool> Extractor::reload(const std::string& path) {
     if (path == nr::assets::kQualityPath) {
         return load_quality().transform([] { return true; });
     }
+    if (nr::Result<bool> effect = effects_.reload(path); !effect || *effect) {
+        return effect;
+    }
     const uint64_t key = nr::hash_string(path);
     if (const auto known = textures_.find(key); known != textures_.end()) {
         const nr::Result<nr::assets::Texture> texture = nr::assets::load_texture(folders_.cooked, path);
@@ -276,6 +277,7 @@ void Extractor::restart() {
     previous_ = {};
     current_ = {};
     bodies_.clear();
+    effects_.restart();
 }
 
 std::optional<Motion> Extractor::motion(uint8_t slot) const {
@@ -431,6 +433,9 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
     }
 
     scene_cameras(world, cameras_);
+    if (nr::Result<void> updated = effects_.update(world); !updated) {
+        return updated;
+    }
 
     before_.assign(before_.size(), kNowhere);
     for (size_t i = 0; i < previous_.drawn.size(); ++i) {
@@ -478,6 +483,7 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
                                        .joint_count = joint_count});
         }
     }
+    effects_.extract(alpha, frame.particles);
     const nr::render::Frame defaults;
     frame.sun = defaults.sun;
     frame.sky = defaults.sky;

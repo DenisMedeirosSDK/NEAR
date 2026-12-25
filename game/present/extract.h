@@ -7,6 +7,7 @@
 #include "assets/quality.h"
 #include "assets/texture.h"
 #include "game/present/animation.h"
+#include "game/present/effects.h"
 #include "physics/components.h"
 #include "render/frame.h"
 #include "render/renderer.h"
@@ -61,7 +62,8 @@ class Extractor {
 public:
     Extractor(Loader loader, Folders folders)
         : loader_(std::move(loader))
-        , folders_(std::move(folders)) {}
+        , folders_(std::move(folders))
+        , effects_(folders_.assets) {}
 
     // After loading and after every tick. The state before it becomes the start of the interpolation. Loads
     // models and materials seen for the first time, and fails when one cannot be loaded.
@@ -81,7 +83,7 @@ public:
     std::optional<Motion> motion(uint8_t slot) const;
 
     // The last two captures mixed: alpha 0 is the one before, 1 the last. What did not exist before appears
-    // where it is. Replaces frame.instances, joints, lights, sun, sky and exposure.
+    // where it is. Replaces frame.instances, joints, lights, particles, sun, sky and exposure.
     void extract(float alpha, nr::render::Frame& frame) const;
 
     // A Viewpoint by entity name, or the scene's default when empty. When the scene has none, a camera that
@@ -167,6 +169,7 @@ private:
     nr::assets::QualityProfile quality_;
     bool quality_loaded_ = false;
     Folders folders_;
+    Effects effects_;
     std::vector<Loaded> models_;
     std::vector<Body> bodies_;
     // By the hash of the path, so no string is compared in a tick. Only looked up, never iterated.

@@ -28,6 +28,7 @@ add_executable(near_tests
     game/changes_test.cpp
     game/character_test.cpp
     game/door_test.cpp
+    game/effects_test.cpp
     game/animation_test.cpp
     game/extract_test.cpp
     game/flow_test.cpp
@@ -44,6 +45,7 @@ add_executable(near_tests
     render/frame_test.cpp
     render/furnace_test.cpp
     render/image_test.cpp
+    render/particles_test.cpp
     render/passes_test.cpp
     render/ranges_test.cpp
     render/reload_test.cpp

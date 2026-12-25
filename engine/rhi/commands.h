@@ -38,6 +38,9 @@ constexpr ImageUse kCopyTarget{.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
 constexpr ImageUse kSampled{.stage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                             .access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
                             .layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+constexpr ImageUse kSampledByVertices{.stage = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT,
+                                      .access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+                                      .layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
 // The semaphore given to vkQueuePresentKHR makes the writes visible, so no access is needed.
 constexpr ImageUse kPresent{
     .stage = VK_PIPELINE_STAGE_2_NONE, .access = VK_ACCESS_2_NONE, .layout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR};

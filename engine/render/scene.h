@@ -76,6 +76,10 @@ public:
     void draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
     void draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
 
+    // Where the last prepare() wrote what each view knows about the light (shaders/view.slang), for other
+    // passes. Only of the views that have pixels.
+    std::vector<VkDeviceAddress> view_addresses() const;
+
     // Of the last prepare().
     std::vector<ViewStats> stats() const;
 

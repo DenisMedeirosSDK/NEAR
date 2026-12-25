@@ -54,6 +54,14 @@ Result<void> nr_validate(const Light& light) {
     return {};
 }
 
+Result<void> nr_validate(const Emitter& emitter) {
+    if (!emitter.effect.path.starts_with("effects/") || !emitter.effect.path.ends_with(".json")) {
+        return fail("an emitter needs an effect, a .json in effects/ as in \"effects/fire.json\"; got '{}'",
+                    emitter.effect.path);
+    }
+    return {};
+}
+
 Result<void> nr_validate(const Environment& environment) {
     for (const Vec3& color : {environment.sun_color, environment.ambient_color, environment.sky_color}) {
         for (int i = 0; i < 3; ++i) {

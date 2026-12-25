@@ -43,6 +43,7 @@ struct Fixture {
             std::filesystem::create_directories(dir / "assets" / folder);
         }
         copy("config/quality.json", "config/quality.json");
+        REQUIRE(write_text_atomic(dir / "assets" / "config/effects.json", R"({"version": 1})"));
         copy("models/crown.glb", "models/thing.glb");
         copy("textures/tiles.png", "textures/a.png");
         material(R"({"version": 1, "color_texture": "textures/a.png"})");

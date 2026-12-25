@@ -35,6 +35,8 @@ TEST_CASE("quality: the project's file is valid, and gives less to each view whe
     };
     CHECK(pixels(profile->two_views) < pixels(profile->one_view));
     CHECK(pixels(profile->four_views) < pixels(profile->two_views));
+    CHECK(profile->two_views.particles < profile->one_view.particles);
+    CHECK(profile->four_views.particles < profile->two_views.particles);
 }
 
 TEST_CASE("quality: mistakes are named") {
@@ -43,6 +45,8 @@ TEST_CASE("quality: mistakes are named") {
     CHECK(error(R"({"version": 1, "one_view": {"sampels": 4}})").find("unknown field 'sampels'") !=
           std::string::npos);
     CHECK(error(R"({"version": 1, "one_view": {"sun_cascades": 5}})").find("from 0 to 4, got 5") !=
+          std::string::npos);
+    CHECK(error(R"({"version": 1, "one_view": {"particles": 2}})").find("particles goes from 0 to 1") !=
           std::string::npos);
     CHECK(error(R"({"version": 1, "one_view": {"sun_shadow_size": 4096}})").find("from 128 to 2048") !=
           std::string::npos);

@@ -1,0 +1,1639 @@
+{
+  "version": 1,
+  "entities": {
+    "bowl_00": {
+      "transform": {
+        "position": [-11.9, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_01": {
+      "transform": {
+        "position": [-8.5, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_02": {
+      "transform": {
+        "position": [-5.1, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_03": {
+      "transform": {
+        "position": [-1.7, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_04": {
+      "transform": {
+        "position": [1.7, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_05": {
+      "transform": {
+        "position": [5.1, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_06": {
+      "transform": {
+        "position": [8.5, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_07": {
+      "transform": {
+        "position": [11.9, 0.15, -14.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_08": {
+      "transform": {
+        "position": [-11.9, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_09": {
+      "transform": {
+        "position": [-8.5, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_10": {
+      "transform": {
+        "position": [-5.1, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_11": {
+      "transform": {
+        "position": [-1.7, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_12": {
+      "transform": {
+        "position": [1.7, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_13": {
+      "transform": {
+        "position": [5.1, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_14": {
+      "transform": {
+        "position": [8.5, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_15": {
+      "transform": {
+        "position": [11.9, 0.15, -11.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_16": {
+      "transform": {
+        "position": [-11.9, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_17": {
+      "transform": {
+        "position": [-8.5, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_18": {
+      "transform": {
+        "position": [-5.1, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_19": {
+      "transform": {
+        "position": [-1.7, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_20": {
+      "transform": {
+        "position": [1.7, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_21": {
+      "transform": {
+        "position": [5.1, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_22": {
+      "transform": {
+        "position": [8.5, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_23": {
+      "transform": {
+        "position": [11.9, 0.15, -8.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_24": {
+      "transform": {
+        "position": [-11.9, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_25": {
+      "transform": {
+        "position": [-8.5, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_26": {
+      "transform": {
+        "position": [-5.1, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_27": {
+      "transform": {
+        "position": [-1.7, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_28": {
+      "transform": {
+        "position": [1.7, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_29": {
+      "transform": {
+        "position": [5.1, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_30": {
+      "transform": {
+        "position": [8.5, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_31": {
+      "transform": {
+        "position": [11.9, 0.15, -4.7]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_32": {
+      "transform": {
+        "position": [-11.9, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_33": {
+      "transform": {
+        "position": [-8.5, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_34": {
+      "transform": {
+        "position": [-5.1, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_35": {
+      "transform": {
+        "position": [-1.7, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_36": {
+      "transform": {
+        "position": [1.7, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_37": {
+      "transform": {
+        "position": [5.1, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_38": {
+      "transform": {
+        "position": [8.5, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_39": {
+      "transform": {
+        "position": [11.9, 0.15, -1.3]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_40": {
+      "transform": {
+        "position": [-11.9, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_41": {
+      "transform": {
+        "position": [-8.5, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_42": {
+      "transform": {
+        "position": [-5.1, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_43": {
+      "transform": {
+        "position": [-1.7, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_44": {
+      "transform": {
+        "position": [1.7, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_45": {
+      "transform": {
+        "position": [5.1, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_46": {
+      "transform": {
+        "position": [8.5, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_47": {
+      "transform": {
+        "position": [11.9, 0.15, 2.1]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_48": {
+      "transform": {
+        "position": [-11.9, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_49": {
+      "transform": {
+        "position": [-8.5, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_50": {
+      "transform": {
+        "position": [-5.1, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_51": {
+      "transform": {
+        "position": [-1.7, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_52": {
+      "transform": {
+        "position": [1.7, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_53": {
+      "transform": {
+        "position": [5.1, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_54": {
+      "transform": {
+        "position": [8.5, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_55": {
+      "transform": {
+        "position": [11.9, 0.15, 5.5]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_56": {
+      "transform": {
+        "position": [-11.9, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_57": {
+      "transform": {
+        "position": [-8.5, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_58": {
+      "transform": {
+        "position": [-5.1, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_59": {
+      "transform": {
+        "position": [-1.7, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_60": {
+      "transform": {
+        "position": [1.7, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_61": {
+      "transform": {
+        "position": [5.1, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_62": {
+      "transform": {
+        "position": [8.5, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "bowl_63": {
+      "transform": {
+        "position": [11.9, 0.15, 8.9]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [0.3, 0.15, 0.3]
+      },
+      "visual": {
+        "color": [0.35, 0.33, 0.32]
+      }
+    },
+    "camera": {
+      "transform": {
+        "position": [0, 1.8, 11.5]
+      },
+      "viewpoint": {
+        "target": [0, 1.5, -4]
+      }
+    },
+    "environment": {
+      "environment": {
+        "sun_direction": [-0.55, -0.6, -0.45],
+        "sun_color": [1, 0.86, 0.72],
+        "sun_strength": 0.8,
+        "ambient_strength": 0.2,
+        "sky_color": [0.12, 0.13, 0.2]
+      }
+    },
+    "fire_00": {
+      "transform": {
+        "position": [-11.9, 0.35, -14.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_01": {
+      "transform": {
+        "position": [-8.5, 0.35, -14.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_02": {
+      "transform": {
+        "position": [-5.1, 0.35, -14.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_03": {
+      "transform": {
+        "position": [-1.7, 0.35, -14.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_04": {
+      "transform": {
+        "position": [1.7, 0.35, -14.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_05": {
+      "transform": {
+        "position": [5.1, 0.35, -14.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_06": {
+      "transform": {
+        "position": [8.5, 0.35, -14.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_07": {
+      "transform": {
+        "position": [11.9, 0.35, -14.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_08": {
+      "transform": {
+        "position": [-11.9, 0.35, -11.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_09": {
+      "transform": {
+        "position": [-8.5, 0.35, -11.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_10": {
+      "transform": {
+        "position": [-5.1, 0.35, -11.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_11": {
+      "transform": {
+        "position": [-1.7, 0.35, -11.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_12": {
+      "transform": {
+        "position": [1.7, 0.35, -11.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_13": {
+      "transform": {
+        "position": [5.1, 0.35, -11.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_14": {
+      "transform": {
+        "position": [8.5, 0.35, -11.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_15": {
+      "transform": {
+        "position": [11.9, 0.35, -11.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_16": {
+      "transform": {
+        "position": [-11.9, 0.35, -8.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_17": {
+      "transform": {
+        "position": [-8.5, 0.35, -8.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_18": {
+      "transform": {
+        "position": [-5.1, 0.35, -8.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_19": {
+      "transform": {
+        "position": [-1.7, 0.35, -8.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_20": {
+      "transform": {
+        "position": [1.7, 0.35, -8.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_21": {
+      "transform": {
+        "position": [5.1, 0.35, -8.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_22": {
+      "transform": {
+        "position": [8.5, 0.35, -8.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_23": {
+      "transform": {
+        "position": [11.9, 0.35, -8.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_24": {
+      "transform": {
+        "position": [-11.9, 0.35, -4.7]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_25": {
+      "transform": {
+        "position": [-8.5, 0.35, -4.7]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_26": {
+      "transform": {
+        "position": [-5.1, 0.35, -4.7]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_27": {
+      "transform": {
+        "position": [-1.7, 0.35, -4.7]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_28": {
+      "transform": {
+        "position": [1.7, 0.35, -4.7]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_29": {
+      "transform": {
+        "position": [5.1, 0.35, -4.7]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_30": {
+      "transform": {
+        "position": [8.5, 0.35, -4.7]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_31": {
+      "transform": {
+        "position": [11.9, 0.35, -4.7]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_32": {
+      "transform": {
+        "position": [-11.9, 0.35, -1.3]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_33": {
+      "transform": {
+        "position": [-8.5, 0.35, -1.3]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_34": {
+      "transform": {
+        "position": [-5.1, 0.35, -1.3]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_35": {
+      "transform": {
+        "position": [-1.7, 0.35, -1.3]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_36": {
+      "transform": {
+        "position": [1.7, 0.35, -1.3]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_37": {
+      "transform": {
+        "position": [5.1, 0.35, -1.3]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_38": {
+      "transform": {
+        "position": [8.5, 0.35, -1.3]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_39": {
+      "transform": {
+        "position": [11.9, 0.35, -1.3]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_40": {
+      "transform": {
+        "position": [-11.9, 0.35, 2.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_41": {
+      "transform": {
+        "position": [-8.5, 0.35, 2.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_42": {
+      "transform": {
+        "position": [-5.1, 0.35, 2.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_43": {
+      "transform": {
+        "position": [-1.7, 0.35, 2.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_44": {
+      "transform": {
+        "position": [1.7, 0.35, 2.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_45": {
+      "transform": {
+        "position": [5.1, 0.35, 2.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_46": {
+      "transform": {
+        "position": [8.5, 0.35, 2.1]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_47": {
+      "transform": {
+        "position": [11.9, 0.35, 2.1]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_48": {
+      "transform": {
+        "position": [-11.9, 0.35, 5.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_49": {
+      "transform": {
+        "position": [-8.5, 0.35, 5.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_50": {
+      "transform": {
+        "position": [-5.1, 0.35, 5.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_51": {
+      "transform": {
+        "position": [-1.7, 0.35, 5.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_52": {
+      "transform": {
+        "position": [1.7, 0.35, 5.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_53": {
+      "transform": {
+        "position": [5.1, 0.35, 5.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_54": {
+      "transform": {
+        "position": [8.5, 0.35, 5.5]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_55": {
+      "transform": {
+        "position": [11.9, 0.35, 5.5]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_56": {
+      "transform": {
+        "position": [-11.9, 0.35, 8.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_57": {
+      "transform": {
+        "position": [-8.5, 0.35, 8.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_58": {
+      "transform": {
+        "position": [-5.1, 0.35, 8.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_59": {
+      "transform": {
+        "position": [-1.7, 0.35, 8.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_60": {
+      "transform": {
+        "position": [1.7, 0.35, 8.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_61": {
+      "transform": {
+        "position": [5.1, 0.35, 8.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_62": {
+      "transform": {
+        "position": [8.5, 0.35, 8.9]
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "fire_63": {
+      "transform": {
+        "position": [11.9, 0.35, 8.9]
+      },
+      "light": {
+        "color": [1, 0.6, 0.3],
+        "intensity": 8,
+        "range": 6
+      },
+      "emitter": {
+        "effect": "effects/fire.json"
+      }
+    },
+    "floor": {
+      "transform": {
+        "position": [0, -0.5, 0]
+      },
+      "rigid_body": {
+        "motion": "static"
+      },
+      "collider": {
+        "half_extents": [20, 0.5, 20]
+      },
+      "visual": {
+        "color": [0.6, 0.6, 0.62]
+      }
+    },
+    "start_1": {
+      "transform": {
+        "position": [-9, 0.95, 14]
+      },
+      "player_start": {
+        "prefab": "prefabs/player.json"
+      }
+    },
+    "start_2": {
+      "transform": {
+        "position": [-3, 0.95, 14]
+      },
+      "player_start": {
+        "slot": 1,
+        "prefab": "prefabs/player.json"
+      }
+    },
+    "start_3": {
+      "transform": {
+        "position": [3, 0.95, 14]
+      },
+      "player_start": {
+        "slot": 2,
+        "prefab": "prefabs/player.json"
+      }
+    },
+    "start_4": {
+      "transform": {
+        "position": [9, 0.95, 14]
+      },
+      "player_start": {
+        "slot": 3,
+        "prefab": "prefabs/player.json"
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@
 #include "core/time.h"
 #include "render/debug_ui.h"
 #include "render/lines.h"
+#include "render/particles.h"
 #include "render/passes.h"
 #include "render/scene.h"
 #include "render/skin.h"
@@ -44,6 +45,7 @@ struct Renderer::Impl {
     std::unique_ptr<rhi::Frames> frames;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<SkinPass> skin;
+    std::unique_ptr<Particles> particles;
     std::unique_ptr<Lines> lines;
     std::unique_ptr<Tonemap> tonemap;
     std::unique_ptr<DebugUi> debug_ui;
@@ -185,6 +187,10 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
     if (Result<void> ready = scene->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
+    if (Result<void> ready = particles->prepare(frame, frames->slot(), size, scene->view_addresses());
+        !ready) {
+        return ready;
+    }
     if (Result<void> ready = lines->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
@@ -224,7 +230,7 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
     passes.run({.name = "scene",
                 .extent = extent,
                 .color = {.target = &light.target, .clear = VkClearValue{.color = scene->background()}},
-                .depth = {.target = &depth.target, .clear = {}, .keep = false},
+                .depth = {.target = &depth.target, .clear = {}, .keep = !particles->empty()},
                 .uses = {{.target = shadows.target, .use = rhi::use::kSampled},
                          {.target = sun.target, .use = rhi::use::kSampled}}},
                [&](VkCommandBuffer commands) {
@@ -233,6 +239,15 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
                        lines->draw(commands, samples);
                    }
                });
+    if (!particles->empty()) {
+        passes.run({.name = "particles",
+                    .extent = extent,
+                    .color = {.target = &light.target},
+                    .depth = {.target = &depth.target, .clear = {}, .keep = false},
+                    .uses = {{.target = shadows.target, .use = rhi::use::kSampledByVertices},
+                             {.target = sun.target, .use = rhi::use::kSampledByVertices}}},
+                   [&](VkCommandBuffer commands) { particles->draw(commands, samples); });
+    }
     passes.run({.name = "tonemap",
                 .extent = extent,
                 .color = {.target = &color.target, .clear = VkClearValue{}},
@@ -324,6 +339,12 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(skin).error());
     }
     impl->skin = std::move(*skin);
+    Result<std::unique_ptr<Particles>> particles =
+        Particles::create(*impl->device, kLightFormat, kDepthFormat);
+    if (!particles) {
+        return std::unexpected(std::move(particles).error());
+    }
+    impl->particles = std::move(*particles);
     Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kLightFormat, kDepthFormat);
     if (!lines) {
         return std::unexpected(std::move(lines).error());
@@ -395,6 +416,9 @@ Result<void> Renderer::replace_shader(std::string_view name, std::span<const uin
         }
         if (name == "skin") {
             return impl_->skin->set_shader(spirv);
+        }
+        if (name == "particles") {
+            return impl_->particles->set_shader(spirv);
         }
         if (name == "lines") {
             return impl_->lines->set_shader(spirv);
@@ -476,7 +500,11 @@ std::vector<GpuTime> Renderer::gpu_times() const {
 }
 
 std::vector<ViewStats> Renderer::view_stats() const {
-    return impl_->scene->stats();
+    std::vector<ViewStats> stats = impl_->scene->stats();
+    for (size_t i = 0; i < stats.size(); ++i) {
+        stats[i].particles = impl_->particles->count(i);
+    }
+    return stats;
 }
 
 size_t Renderer::meshes_posed() const {

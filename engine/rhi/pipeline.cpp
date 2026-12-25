@@ -198,8 +198,9 @@ Result<VkPipeline> Device::create_pipeline(const PipelineDesc& desc) {
         .depthWriteEnable = has_depth && desc.depth_write ? VK_TRUE : VK_FALSE,
         .depthCompareOp = desc.depth_compare};
     const VkPipelineColorBlendAttachmentState attachment{
-        .blendEnable = desc.blend ? VK_TRUE : VK_FALSE,
-        .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+        .blendEnable = desc.blend != Blend::None ? VK_TRUE : VK_FALSE,
+        .srcColorBlendFactor =
+            desc.blend == Blend::Premultiplied ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA,
         .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
         .colorBlendOp = VK_BLEND_OP_ADD,
         .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,

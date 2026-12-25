@@ -2,6 +2,7 @@
 // Contract (docs/FERRAMENTAL.md, section 4): summary on stdout, errors on stderr, exit code 0 only on
 // success.
 
+#include "assets/effect.h"
 #include "assets/material.h"
 #include "assets/quality.h"
 #include "core/assert.h"
@@ -11,6 +12,7 @@
 #include "core/log.h"
 #include "core/time.h"
 #include "data/json.h"
+#include "game/config/effects.h"
 #include "game/config/sounds.h"
 #include "game/input/controls.h"
 #include "game/sim/bot.h"
@@ -334,6 +336,10 @@ int check_assets(const Options& options) {
             canonical = nr::format_prefab(schema, assets, *text, shown);
         } else if (logical.starts_with("materials/")) {
             canonical = nr::assets::format_material(root, *text, shown);
+        } else if (logical.starts_with("effects/")) {
+            canonical = nr::assets::format_effect(*text, shown);
+        } else if (logical == game::kEffectsPath) {
+            canonical = game::format_effect_book(root, *text, shown);
         } else if (logical == game::kControlsPath) {
             canonical = game::format_controls(*text, shown);
         } else if (logical == game::kSoundsPath) {

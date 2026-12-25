@@ -24,6 +24,7 @@ target_link_libraries(near_game_input PUBLIC near::game_sim near::input PRIVATE 
 
 # Configuration files of the game's own. Apart from presentation, so that near_headless can check them.
 add_library(near_game_config STATIC
+    config/effects.cpp
     config/settings.cpp
     config/sounds.cpp
 )
@@ -46,6 +47,7 @@ add_library(near_game_present STATIC
     present/camera.cpp
     present/changes.cpp
     present/debug.cpp
+    present/effects.cpp
     present/extract.cpp
     present/hud.cpp
     present/report.cpp

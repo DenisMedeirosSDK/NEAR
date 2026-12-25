@@ -17,6 +17,9 @@ Result<void> nr_validate(const Quality& quality) {
     if (!(quality.sun_shadow_distance >= 1.f && quality.sun_shadow_distance <= 1000.f)) {
         return fail("sun_shadow_distance goes from 1 to 1000 meters, got {}", quality.sun_shadow_distance);
     }
+    if (!(quality.particles >= 0.f && quality.particles <= 1.f)) {
+        return fail("particles goes from 0 to 1, got {}", quality.particles);
+    }
     return {};
 }
 
