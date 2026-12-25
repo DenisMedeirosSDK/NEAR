@@ -447,5 +447,42 @@ class PackTest(unittest.TestCase):
         self.assertTrue(text.strip().startswith((common.ROOT / "LICENSE").read_text(encoding="utf-8").strip()))
 
 
+def broken_in(document, text):
+    """What a document names and does not exist: files that its links open, sections, and near commands."""
+    out = []
+    prose = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    for target in re.findall(r"\]\(([^)\s]+)\)", prose):
+        if re.match(r"[a-z]+:", target):
+            continue
+        name, _, section = target.partition("#")
+        file = document.parent / name if name else document
+        if not file.exists():
+            out.append(f"{document.name}: {target}: no such file")
+        elif section:
+            titles = re.findall(r"^#+ (.+)$", file.read_text(encoding="utf-8"), flags=re.MULTILINE)
+            # As GitHub names them.
+            if section not in [re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles]:
+                out.append(f"{document.name}: {target}: no such section")
+    known = set(re.search(r"\{([\w,-]+)\}", cli.build_parser().format_usage())[1].split(","))
+    for command in re.findall(r"python tools/near\.py ([a-z][a-z-]*)", text):
+        if command not in known:
+            out.append(f"{document.name}: near has no command '{command}'")
+    return out
+
+
+class DocumentsTest(unittest.TestCase):
+    def test_links_and_commands_exist(self):
+        documents = [*common.ROOT.glob("*.md"), *(common.ROOT / "docs").glob("*.md")]
+        self.assertGreater(len(documents), 5)
+        broken = [problem for file in documents for problem in broken_in(file, file.read_text(encoding="utf-8"))]
+        self.assertEqual(broken, [])
+
+    def test_what_does_not_exist_is_named(self):
+        document = common.ROOT / "README.md"
+        broken = broken_in(document, "[a](docs/NADA.md) [b](README.md#nada) [c](https://x.y) `python tools/near.py voar`")
+        self.assertEqual(broken, ["README.md: docs/NADA.md: no such file", "README.md: README.md#nada: no such section",
+                                  "README.md: near has no command 'voar'"])
+
+
 if __name__ == "__main__":
     unittest.main()
