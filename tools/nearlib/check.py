@@ -12,7 +12,7 @@ from . import build, layers, toolchain
 from .tidy_cache import TidyCache
 from .common import ROOT, Result, new_log, rel, run
 
-SOURCE_DIRS = ("engine", "game", "apps", "tests")
+SOURCE_DIRS = ("engine", "game", "editor", "apps", "tests")
 EXTENSIONS = {".h", ".hpp", ".cpp"}
 _INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
 
@@ -65,6 +65,9 @@ def layer_problems(relative: str, text: str) -> list[str]:
                 if game_folder not in allowed_game:
                     problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed game "
                                     f"folders: {', '.join(sorted(allowed_game)) or 'none'}")
+            elif module == "editor" and folder not in layers.EDITOR:
+                problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed in: "
+                                f"{', '.join(sorted(layers.EDITOR))}")
             elif module in layers.ENGINE and module not in allowed:
                 problems.append(f"{relative}:{line}: {folder} may not include \"{header}\"; allowed modules: "
                                 f"{', '.join(sorted(allowed)) or 'none'}")

@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 7. **Próxima etapa:** 7.2, documento de cena.
+**Fase atual:** 7. **Próxima etapa:** 7.3, teclado nas ferramentas.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -270,7 +270,7 @@ Resultado: `near edit arena` abre uma janela em que uma pessoa vê a cena, escol
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
 | [x] | **7.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 7` |
-| [ ] | **7.2** Documento de cena, sem janela (`editor/document.h`): abrir, mudar campo, desfazer, refazer e salvar | Toda cena de `assets/` aberta e salva fica idêntica, byte a byte; mudança inválida é recusada com o motivo e nada muda; desfazer tudo volta ao texto original | `feat(editor): adiciona documento de cena` |
+| [x] | **7.2** Documento de cena, sem janela (`editor/document.h`): abrir, mudar campo, desfazer, refazer e salvar | Toda cena de `assets/` aberta e salva fica idêntica, byte a byte; mudança inválida é recusada com o motivo e nada muda; desfazer tudo volta ao texto original | `feat(editor): adiciona documento de cena` |
 | [ ] | **7.3** Digitação, atalhos, área de transferência e cursor nas janelas de ferramenta (ImGui) | Teste digita num campo, com acento, copia e cola, sem tela | `feat(platform): leva o teclado às ferramentas` |
 | [ ] | **7.4** `near edit <cena>`: a cena com câmera livre, a lista de entidades e a seleção por clique ou pela lista. `--select` e `--shot F.png` mostram o editor sem abrir janela | Clicar no centro de uma entidade a seleciona; imagem de referência do editor | `feat(editor): abre e mostra a cena` |
 | [ ] | **7.5** O arquivo muda em disco: sem mudança por salvar, recarrega e mantém a seleção; com mudança, avisa e deixa escolher. Asset e prefab também recarregam | Teste grava a cena por fora nos dois casos; nenhum trabalho se perde sem aviso | `feat(editor): recarrega a cena` |

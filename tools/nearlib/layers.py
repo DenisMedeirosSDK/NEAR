@@ -28,6 +28,7 @@ OTHER = {
     "game/config": {"core", "data"},
     "game/flow": {"core", "data", "sim", "input"},
     "game/present": set(ENGINE) - {"cook"},  # the game reads what is already cooked
+    "editor": {"core", "data", "sim"},
     "apps": set(ENGINE),
     "tests": set(ENGINE),
 }
@@ -44,6 +45,9 @@ GAME = {
     "apps": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
     "tests": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
 }
+
+# Folders that may include editor/: the game never does.
+EDITOR = {"editor", "apps", "tests"}
 
 # Third-party include prefix -> folders allowed to include it directly.
 THIRD_PARTY = {

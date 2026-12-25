@@ -388,6 +388,9 @@ class LayerTest(unittest.TestCase):
         problems = check.layer_problems("game/sim/tick.cpp", '#include "game/present/hud.h"\n')
         self.assertEqual(len(problems), 1)
         self.assertEqual(check.layer_problems("apps/near_headless/main.cpp", '#include "game/sim/tick.h"\n'), [])
+        problems = check.layer_problems("game/sim/tick.cpp", '#include "editor/document.h"\n')
+        self.assertIn("allowed in: apps, editor, tests", problems[0])
+        self.assertEqual(check.layer_problems("editor/document.cpp", '#include "editor/document.h"\n'), [])
 
     def test_unknown_module_must_be_declared(self):
         problems = check.layer_problems("engine/magic/thing.cpp", "")
