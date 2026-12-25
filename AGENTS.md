@@ -14,6 +14,8 @@ Leia os três antes de propor ou alterar qualquer coisa:
 | [docs/FERRAMENTAL.md](docs/FERRAMENTAL.md) | Quais bibliotecas e comandos usar, e as armadilhas desta máquina |
 | [docs/OTIMIZACOES.md](docs/OTIMIZACOES.md) | Orçamentos de desempenho e técnicas |
 
+Para mudar o jogo, [docs/RECEITAS.md](docs/RECEITAS.md) diz onde mexer em cada caso, com uma mecânica inteira de exemplo. [docs/GUIA.md](docs/GUIA.md) é o passo a passo para outra pessoa fazer o próprio jogo a partir daqui: mudou um comando, um caminho ou um passo que ele cita, corrija-o junto.
+
 Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a fase atual e as pendências. Ele define a próxima etapa, como verificá-la e quando fazer commit.
 
 ## Sua liberdade

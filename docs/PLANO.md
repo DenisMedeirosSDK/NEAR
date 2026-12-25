@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 8. **Próxima etapa:** 8.2, o README.
+**Fase atual:** 8. **Próxima etapa:** 8.6, ler o guia e fechar a fase.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -305,10 +305,10 @@ Resultado: uma pessoa que nunca viu o projeto copia o repositório, prepara o co
 | ✓ | Etapa | Verificação | Commit |
 | --- | --- | --- | --- |
 | [x] | **8.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 8` |
-| [ ] | **8.2** `README.md`: o que é, uma imagem, o que é preciso e os comandos até o jogo abrir | Os comandos funcionam num clone limpo do GitHub | `docs: adiciona o README` |
+| [x] | **8.2** `README.md`: o que é, uma imagem, o que é preciso e os comandos até o jogo abrir | Os comandos funcionam num clone limpo do GitHub | `docs: adiciona o README` |
 | [x] | **8.3** `docs/RECEITAS.md`, para a IA: onde mexer para cada tipo de mudança, com uma mecânica inteira de exemplo | O exemplo, copiado do documento para um clone, compila, e o teste dele passa | `docs: adiciona receitas` |
-| [ ] | **8.4** `docs/GUIA.md`, para a pessoa: do computador vazio ao jogo empacotado, com o que pedir à IA em cada passo | Cada comando e cada passo que não depende de outra pessoa é feito no clone | `docs: adiciona o guia` |
-| [ ] | **8.5** Um teste acusa link quebrado e comando inexistente nos documentos | Falha com um link e um comando errados | `test(tools): confere links e comandos dos documentos` |
+| [x] | **8.4** `docs/GUIA.md`, para a pessoa: do computador vazio ao jogo empacotado, com o que pedir à IA em cada passo | Cada comando e cada passo que não depende de outra pessoa é feito no clone | `docs: adiciona o guia` |
+| [x] | **8.5** Um teste acusa link quebrado e comando inexistente nos documentos | Falha com um link e um comando errados | `test(tools): confere links e comandos dos documentos` |
 | [ ] | **8.6** **[VOCÊ]** Ler o guia; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 8` |
 
 **Decisões:**
