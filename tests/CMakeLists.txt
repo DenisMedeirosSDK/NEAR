@@ -40,6 +40,7 @@ add_executable(near_tests
     game/split_screen_test.cpp
     input/devices_test.cpp
     nav/nav_test.cpp
+    net/commands_test.cpp
     net/connection_test.cpp
     net/transport_test.cpp
     physics/physics_test.cpp
@@ -69,6 +70,7 @@ add_executable(near_tests
     support/cooked.cpp
     support/death.cpp
     support/gpu.cpp
+    support/machine.cpp
     support/reference.cpp
     support/temp_dir.cpp
 )

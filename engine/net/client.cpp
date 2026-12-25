@@ -1,8 +1,10 @@
 #include "net/client.h"
 
+#include "core/assert.h"
 #include "core/log.h"
 #include "net/protocol.h"
 
+#include <bit>
 #include <utility>
 
 namespace nr::net {
@@ -35,6 +37,25 @@ void Client::update(double seconds, World& world) {
             break;
         }
     }
+}
+
+void Client::send(std::span<const PlayerCommand> commands) {
+    NR_ASSERT(joined_, "only who is in the game plays");
+    NR_ASSERT(commands.size() == static_cast<size_t>(std::popcount(slots_)),
+              "{} commands for slots {:#x}, which need one each", commands.size(), slots_);
+    sent_.emplace_back(commands.begin(), commands.end());
+    ++newest_;
+    while (sent_.size() > kMostRepeated) {
+        sent_.pop_front();
+    }
+    data::BinaryWriter out = write_message(
+        MessageType::Commands, Commands{.newest = newest_, .ticks = static_cast<uint8_t>(sent_.size())});
+    for (const std::vector<PlayerCommand>& tick : sent_) {
+        for (const PlayerCommand& command : tick) {
+            data::save(out, command);
+        }
+    }
+    transport_->send(host_, Delivery::Unreliable, out.bytes);
 }
 
 void Client::read(std::span<const std::byte> bytes, World& world) {

@@ -1,24 +1,17 @@
 #include "core/file.h"
-#include "core/jobs.h"
-#include "game/sim/bot.h"
-#include "game/sim/schema.h"
-#include "game/sim/tick.h"
 #include "net/client.h"
 #include "net/data_hash.h"
 #include "net/host.h"
 #include "net/loopback.h"
 #include "net/protocol.h"
-#include "physics/physics.h"
-#include "sim/assets.h"
-#include "sim/scene.h"
 #include "sim/world.h"
+#include "support/machine.h"
 #include "support/temp_dir.h"
 
 #include <doctest/doctest.h>
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <ostream> // doctest prints std::string_view with operator<<
 #include <span>
@@ -40,46 +33,6 @@ namespace {
 constexpr double kStep = 1.0 / 60.0;
 constexpr uint64_t kData = 77;
 constexpr uint32_t kFourSlots = 0b1111;
-
-std::filesystem::path assets_folder() {
-    return std::filesystem::path(NEAR_SOURCE_DIR) / "assets";
-}
-
-// A computer with the game open.
-struct Machine {
-    JobSystem jobs{1};
-    Assets assets{assets_folder()};
-    World world{game::make_schema()};
-    game::Bots bots;
-    std::vector<SlotCommand> commands;
-
-    Machine() {
-        physics::initialize();
-        physics::attach(world, jobs);
-        world.assets = &assets;
-    }
-
-    void load_arena() {
-        const Result<std::string> scene = read_text(assets_folder() / "scenes" / "arena.json");
-        REQUIRE(scene);
-        const Result<void> loaded = load_scene_text(world, *scene, "arena.json");
-        REQUIRE_MESSAGE(loaded, (loaded ? "" : loaded.error().to_string()));
-    }
-
-    void tick(uint8_t players) {
-        commands.clear();
-        for (uint8_t slot = 0; slot < players; ++slot) {
-            commands.push_back({slot, bots.command(world, slot, true)});
-        }
-        game::tick(world, commands);
-    }
-
-    uint64_t hash() const {
-        Snapshot snapshot;
-        world.save(snapshot);
-        return hash_snapshot(snapshot);
-    }
-};
 
 struct Table {
     Loopback network{{.delay_s = 0.05, .jitter_s = 0.02, .loss = 0.05f}};
@@ -144,7 +97,7 @@ TEST_CASE("net: who joins in the middle of a match has the same World as the hos
     Table table;
     table.here.load_arena();
     for (int i = 0; i < 600; ++i) {
-        table.here.tick(2);
+        table.here.play(2);
     }
     Machine there; // not even the scene is loaded
     Client client(table.network.join(), {.data = kData, .players = 2});
@@ -158,8 +111,8 @@ TEST_CASE("net: who joins in the middle of a match has the same World as the hos
 
     // Also what does not show, such as the caches of the physics.
     for (int i = 0; i < 300; ++i) {
-        table.here.tick(4);
-        there.tick(4);
+        table.here.play(4);
+        there.play(4);
     }
     CHECK(there.hash() == table.here.hash());
 

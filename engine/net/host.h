@@ -4,7 +4,9 @@
 // lets others in and gives them slots (docs/ARQUITETURA.md, section 6.3).
 
 #include "net/client.h"
+#include "net/command_queue.h"
 #include "net/transport.h"
+#include "sim/input.h"
 #include "sim/world.h"
 
 #include <cstdint>
@@ -18,12 +20,15 @@ class Host {
 public:
     struct Desc {
         uint64_t data = 0; // data_hash() of this machine's assets
+        // The ones a guest may press. The others are for this machine alone.
+        uint32_t buttons = ~0u;
     };
 
     // Another machine in the game.
     struct Guest {
         Peer peer = 0;
         uint32_t slots = 0; // of its players, one bit each
+        CommandQueue commands;
     };
 
     Host(std::unique_ptr<ITransport> transport, const Desc& desc);
@@ -32,7 +37,12 @@ public:
     // `open` are the slots that nobody on this machine uses, one bit each.
     void update(double seconds, const World& world, uint32_t open);
 
-    // The World was replaced, such as by another match: everybody goes on from this one.
+    // Once per tick: adds what the players of the guests want. Players who are gone stand still, until
+    // someone else enters in their place.
+    void commands(std::vector<SlotCommand>& out);
+
+    // The World was replaced, such as by another match: everybody goes on from this one, and the players who
+    // are gone are not in it.
     void send_state(const World& world);
 
     // In the order they came.
@@ -41,6 +51,9 @@ public:
     // All slots of the guests.
     uint32_t taken() const;
 
+    // Slots of players who are gone.
+    uint32_t vacant() const;
+
 private:
     // Connected, and did not say who it is yet.
     struct Stranger {
@@ -48,6 +61,7 @@ private:
         double since = 0.0;
     };
 
+    void hear_commands(Guest& guest, data::BinaryReader& in);
     void read(Peer peer, std::span<const std::byte> bytes, const World& world, uint32_t open);
     void welcome(Peer peer, uint8_t players, const World& world, uint32_t open);
     // Out, with the reason.
@@ -60,6 +74,7 @@ private:
     std::vector<Incoming> incoming_;
     std::vector<Guest> guests_;
     std::vector<Stranger> strangers_;
+    std::vector<SlotCommand> gone_; // the last of each player who is gone
     Snapshot scratch_;
 };
 

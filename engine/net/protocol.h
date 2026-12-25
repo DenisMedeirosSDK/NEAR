@@ -21,7 +21,8 @@ enum class MessageType : uint8_t {
     Hello,   // client: who wants to play
     Welcome, // host: the slots given; the State comes right after
     Refusal, // host: why not, and it closes
-    State    // host: a whole World, as a snapshot, to go on from
+    State,   // host: a whole World, as a snapshot, to go on from
+    Commands // client, unreliable: what its players want in the last ticks
 };
 
 // These four fields never change place, so any two versions can compare them.
@@ -43,6 +44,16 @@ struct Refusal {
     Ending why = Ending::None;
 };
 NR_REFLECT(Refusal, why)
+
+// Followed by the commands: for each tick, from the oldest to `newest`, one for each player of the machine,
+// in the order of their slots. Most of them were sent before, in case that message was lost.
+struct Commands {
+    uint32_t newest = 0; // ticks of the client since it joined, from 1
+    uint8_t ticks = 0;
+};
+NR_REFLECT(Commands, newest, ticks)
+
+inline constexpr uint8_t kMostRepeated = 8;
 
 template <class T>
 data::BinaryWriter write_message(MessageType type, const T& message) {

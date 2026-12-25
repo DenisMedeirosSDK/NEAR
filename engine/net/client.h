@@ -5,9 +5,11 @@
 
 #include "data/reflect.h"
 #include "net/transport.h"
+#include "sim/input.h"
 #include "sim/world.h"
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <span>
 #include <vector>
@@ -40,6 +42,9 @@ public:
     // same components and parts as the host's.
     void update(double seconds, World& world);
 
+    // Once per tick, after joining: what the players here want, one command for each of slots(), in order.
+    void send(std::span<const PlayerCommand> commands);
+
     // In the game: `world` is the host's.
     bool joined() const { return joined_; }
 
@@ -58,6 +63,9 @@ private:
     std::vector<Incoming> incoming_;
     Peer host_ = 0; // 0 until the connection opens
     uint32_t slots_ = 0;
+    // The last ticks, the newest at the end, each with a command per player.
+    std::deque<std::vector<PlayerCommand>> sent_;
+    uint32_t newest_ = 0;
     bool joined_ = false;
     Ending ending_ = Ending::None;
 };

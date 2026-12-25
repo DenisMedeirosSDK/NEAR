@@ -4,6 +4,7 @@ find_package(unofficial-enet CONFIG REQUIRED)
 near_module(net
     SOURCES
         client.cpp
+        command_queue.cpp
         data_hash.cpp
         enet.cpp
         host.cpp
