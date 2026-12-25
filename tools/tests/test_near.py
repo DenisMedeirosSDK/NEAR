@@ -223,6 +223,11 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(self.told(), ["changed wood.png", "changed materials/gold.json"])
         self.assertEqual(self.told(), [])
 
+    def test_a_document_is_not_cooked(self):
+        (self.root / "assets/menu.rml").write_text("<rml/>")
+        (self.root / "assets/menu.rcss").write_text("p {}")
+        self.assertEqual(self.told(), ["changed menu.rcss", "changed menu.rml"])  # and no cook was expected
+
     def test_a_problem_is_told_until_it_is_fixed(self):
         (self.root / "assets/wood.png").write_bytes(b"x")
         self.cooks = [(["wood.png:\n not a picture"], [])]

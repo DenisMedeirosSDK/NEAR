@@ -15,6 +15,7 @@
 #include "support/cooked.h"
 #include "support/gpu.h"
 #include "support/reference.h"
+#include "ui/ui.h"
 
 #include <doctest/doctest.h>
 
@@ -22,9 +23,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <optional>
 #include <ostream>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace nr;
@@ -65,9 +69,9 @@ constexpr std::string_view kScene = R"({
 })";
 
 template <class T>
-T must(const Result<T>& result) {
+T must(Result<T> result) {
     REQUIRE_MESSAGE(result, (result ? "" : result.error().to_string()));
-    return *result;
+    return *std::move(result);
 }
 
 } // namespace
@@ -128,31 +132,67 @@ TEST_CASE("image: points, time and messages over each player's view") {
     const std::vector<render::Rect> rects = render::split_screen(2);
     render::Frame frame;
     frame.views = {{.camera = {}, .rect = rects[0], .slot = 0}, {.camera = {}, .rect = rects[1], .slot = 1}};
-    const auto draw = [&] {
-        renderer->begin_ui({}, kSize, kTickSeconds);
-        game::draw_hud(world, frame.views, kSize);
+    const std::unique_ptr<ui::Ui> interface = must(ui::Ui::create(
+        {.assets = asset_folders().assets, .cooked = asset_folders().cooked, .renderer = &*renderer}));
+    game::Hud hud = must(game::Hud::open(*interface));
+    const auto draw = [&](const World& shown) {
+        interface->begin_frame(kTickSeconds);
+        frame.ui.clear();
+        hud.draw(shown, frame.views, kSize, frame.ui);
         return must(renderer->capture(frame, kSize));
     };
-    check_reference("hud_playing", draw(), renderer->gpu());
+    check_reference("hud_playing", draw(world), renderer->gpu());
 
     auto& match = world.registry.get<game::Match>(world.find("match"));
     match.state = game::MatchState::Finished;
     match.ticks = 600;
     match.winner = world.find("b");
-    check_reference("hud_finished", draw(), renderer->gpu());
+    check_reference("hud_finished", draw(world), renderer->gpu());
+
+    World four(game::make_schema());
+    REQUIRE(load_scene_text(four, R"({"version": 1, "entities": {
+        "crown": {"transform": {}, "crown": {"holder": "d"}},
+        "match": {"match": {"state": "countdown", "ticks": 70}},
+        "a": {"transform": {}, "player_controlled": {"slot": 0}, "score": {"points": 7},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.3, 0.55, 0.9]}},
+        "b": {"transform": {}, "player_controlled": {"slot": 1}, "score": {"points": 42},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.9, 0.55, 0.3]}},
+        "c": {"transform": {}, "player_controlled": {"slot": 2}, "score": {},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.35, 0.75, 0.4]}},
+        "d": {"transform": {}, "player_controlled": {"slot": 3}, "score": {"points": 18},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.85, 0.4, 0.7]}}}})",
+                            "hud.json"));
+    frame.views.clear();
+    for (const render::Rect& rect : render::split_screen(4)) {
+        frame.views.push_back({.camera = {}, .rect = rect, .slot = static_cast<uint8_t>(frame.views.size())});
+    }
+    check_reference("hud_4", draw(four), renderer->gpu());
+
+    World alone(game::make_schema());
+    REQUIRE(load_scene_text(alone, R"({"version": 1, "entities": {
+        "match": {"match": {}},
+        "a": {"transform": {}, "player_controlled": {}, "score": {},
+              "visual": {"shape": "box", "size": [1, 1, 1], "color": [0.3, 0.55, 0.9]}}}})",
+                            "hud.json"));
+    frame.views = {{.camera = {}, .rect = {}, .slot = 0}};
+    check_reference("hud_1", draw(alone), renderer->gpu());
 
     frame.views.resize(1); // nobody plays: the whole screen asks for a player
     frame.views[0].rect = {};
-    renderer->begin_ui({}, kSize, kTickSeconds);
-    game::draw_hud(world, {}, kSize);
+    interface->begin_frame(kTickSeconds);
+    frame.ui.clear();
+    hud.draw(world, {}, kSize, frame.ui);
     check_reference("hud_nobody", must(renderer->capture(frame, kSize)), renderer->gpu());
 
     // A mistake in a file that was changed with the game open.
-    renderer->begin_ui({}, kSize, 1.f / 60.f);
-    game::draw_problem(
-        "materials/gold.json:3:3: unknown field 'metalic' in MaterialFile; accepted: version, color, "
-        "color_texture, metallic, roughness\nscene.slang:141: undefined identifier 'lihgt'",
-        kSize);
+    interface->begin_frame(kTickSeconds);
+    frame.ui.clear();
+    hud.draw_notes("Relato gravado",
+                   std::vector<std::string>{
+                       "materials/gold.json:3:3: unknown field 'metalic' in MaterialFile; accepted: version, "
+                       "color, color_texture, metallic, roughness",
+                       "scene.slang:141: undefined identifier 'lihgt'"},
+                   kSize, frame.ui);
     check_reference("problem", must(renderer->capture(frame, kSize)), renderer->gpu());
 }
 

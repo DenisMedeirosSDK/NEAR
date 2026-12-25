@@ -20,6 +20,7 @@
 #include "sim/assets.h"
 #include "sim/scene.h"
 #include "sim/world.h"
+#include "ui/ui.h"
 
 #include <algorithm>
 #include <charconv>
@@ -27,6 +28,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <optional>
 #include <print>
 #include <string>
@@ -193,6 +195,18 @@ int run(const Options& options) {
     game::Extractor extractor(game::loader_for(*renderer), {.assets = nr::path_from_utf8(options.assets),
                                                             .cooked = nr::path_from_utf8(options.cooked)});
 
+    const nr::Result<std::unique_ptr<nr::ui::Ui>> ui =
+        nr::ui::Ui::create({.assets = nr::path_from_utf8(options.assets),
+                            .cooked = nr::path_from_utf8(options.cooked),
+                            .renderer = &*renderer});
+    if (!report(ui)) {
+        return 1;
+    }
+    nr::Result<game::Hud> hud = game::Hud::open(**ui);
+    if (!report(hud)) {
+        return 1;
+    }
+
     Times times;
     std::vector<nr::SlotCommand> commands;
     std::vector<game::PlayerLook> looks;
@@ -231,10 +245,11 @@ int run(const Options& options) {
 
         const nr::Stopwatch drawing;
         if (options.players > 0) {
-            renderer->begin_ui({}, options.size, nr::kTickSeconds);
-            game::draw_hud(world, frame.views, options.size);
+            (*ui)->begin_frame(nr::kTickSeconds);
+            frame.ui.clear();
+            hud->draw(world, frame.views, options.size, frame.ui);
         }
-        const double hud = drawing.milliseconds();
+        const double interface = drawing.milliseconds();
 
         frame.quality = extractor.quality(frame.views.size());
         if (!report(renderer->draw_unseen(frame, options.size))) {
@@ -245,9 +260,9 @@ int run(const Options& options) {
         }
         times.add("tick", tick);
         times.add("extract", extract);
-        times.add("hud", hud);
+        times.add("hud", interface);
         times.add("record", renderer->record_milliseconds());
-        times.add("cpu", tick + extract + hud + renderer->record_milliseconds());
+        times.add("cpu", tick + extract + interface + renderer->record_milliseconds());
         for (const nr::render::GpuTime& time : renderer->gpu_times()) {
             times.add(std::format("gpu {}", time.pass), time.milliseconds);
         }

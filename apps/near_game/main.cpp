@@ -35,6 +35,7 @@
 #include "sim/recorder.h"
 #include "sim/scene.h"
 #include "sim/world.h"
+#include "ui/ui.h"
 
 #include <algorithm>
 #include <charconv>
@@ -387,6 +388,23 @@ int run(const Options& options) {
     game::Extractor extractor(
         renderer ? game::loader_for(*renderer) : game::Loader{},
         {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
+    std::unique_ptr<nr::ui::Ui> ui; // with the renderer only
+    std::optional<game::Hud> hud;
+    if (renderer) {
+        nr::Result<std::unique_ptr<nr::ui::Ui>> created =
+            nr::ui::Ui::create({.assets = nr::path_from_utf8(options.assets),
+                                .cooked = nr::path_from_utf8(options.cooked),
+                                .renderer = &*renderer});
+        if (!report(created)) {
+            return 1;
+        }
+        ui = std::move(*created);
+        nr::Result<game::Hud> opened = game::Hud::open(*ui);
+        if (!report(opened)) {
+            return 1;
+        }
+        hud = std::move(*opened);
+    }
     nr::render::Frame frame;
     std::vector<game::PlayerLook> looks;
     std::vector<nr::render::View> scene_view; // until somebody plays
@@ -518,7 +536,13 @@ int run(const Options& options) {
             return true;
         }
         const nr::Result<bool> sound = sound_player->reload(path);
-        return !sound || *sound || !renderer ? sound : extractor.reload(path);
+        if (!sound || *sound || !renderer) {
+            return sound;
+        }
+        // A picture may be in both.
+        const nr::Result<bool> shown = hud->reload(path);
+        const nr::Result<bool> drawn = shown ? extractor.reload(path) : shown;
+        return drawn ? *shown || *drawn : drawn;
     };
     const auto apply = [&](const game::Change& change) {
         if (change.kind == game::Change::Kind::Clear) {
@@ -634,28 +658,15 @@ int run(const Options& options) {
         frame.views = game::player_views(world, extractor, looks, alpha);
         const nr::platform::Extent size = window->pixel_size();
         const std::vector<nr::render::View> player_views = frame.views;
-        const auto begin_ui = [&] {
-            renderer->begin_ui(events.mouse, size, static_cast<float>(frame_seconds));
-            game::draw_hud(world, player_views, size);
-        };
-        const bool noticing = !notice.empty() && notice_clock.seconds() < kNoticeSeconds;
-        const bool broken = !problems.empty() || !told.empty();
-        if (panel.open || noticing || broken || game::find_match(world) != nullptr) {
-            begin_ui();
+        ui->begin_frame(static_cast<float>(frame_seconds));
+        frame.ui.clear();
+        hud->draw(world, player_views, size, frame.ui);
+        std::vector<std::string> wrong = told;
+        for (const auto& [path, problem] : problems) {
+            wrong.push_back(problem);
         }
-        if (broken) {
-            std::string text;
-            for (const auto& [path, problem] : problems) {
-                text += (text.empty() ? "" : "\n") + problem;
-            }
-            for (const std::string& problem : told) {
-                text += (text.empty() ? "" : "\n") + problem;
-            }
-            game::draw_problem(text, size);
-        }
-        if (noticing) {
-            game::draw_notice(notice, size);
-        }
+        const bool noticing = notice_clock.seconds() < kNoticeSeconds;
+        hud->draw_notes(noticing ? notice : std::string(), wrong, size, frame.ui);
         if (frame.views.empty()) {
             frame.views = scene_view;
         }
@@ -667,6 +678,7 @@ int run(const Options& options) {
         panel.frame_ms[panel.next] = static_cast<float>(frame_seconds * 1000.0);
         panel.next = (panel.next + 1) % panel.frame_ms.size();
         if (panel.open) {
+            renderer->begin_ui(events.mouse, size, static_cast<float>(frame_seconds));
             game::draw_debug_panel(panel, world, *renderer);
         }
         if (!report(renderer->draw(frame))) {
@@ -676,7 +688,6 @@ int run(const Options& options) {
             if (options.reports.empty()) {
                 nr::log::warn("game", "F8 needs --reports, which near run gives");
             } else {
-                begin_ui();
                 const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, size);
                 recorder.hash_last(world);
                 const auto folder = write_report(&world, picture ? &*picture : nullptr, "");

@@ -28,6 +28,7 @@ add_executable(near_tests
     game/character_test.cpp
     game/door_test.cpp
     game/extract_test.cpp
+    game/hud_test.cpp
     game/match_test.cpp
     game/players_test.cpp
     game/report_test.cpp

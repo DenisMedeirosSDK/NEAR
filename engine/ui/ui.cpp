@@ -288,6 +288,10 @@ void Ui::begin_frame(float seconds) {
     state_->render.release_textures();
 }
 
+bool Ui::reload_picture(std::string_view path) {
+    return Rml::ReleaseTexture(std::string(path));
+}
+
 Result<std::unique_ptr<Document>> Ui::open(std::string_view path, const json::Value& data,
                                            const Place& place) {
     NR_ASSERT(data.is(json::Type::Object), "a document shows the members of an object, not {}",

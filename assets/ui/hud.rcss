@@ -1,0 +1,79 @@
+/* Over the game, whose colors can be any: every letter has a dark edge. */
+body {
+    text-align: center;
+    font-weight: bold;
+    font-effect: outline(2dp #000000a0);
+}
+
+p {
+    position: absolute;
+    left: 0;
+    right: 0;
+}
+
+.gold {
+    color: #ffcd3c;
+}
+
+#clock {
+    top: 20dp;
+    font-size: 58dp;
+}
+
+#points {
+    position: absolute;
+    top: 130dp;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.player {
+    position: relative;
+    width: 73dp;
+    height: 58dp;
+    margin: 0 10dp;
+    line-height: 54dp;
+    font-size: 44dp;
+    border: 4dp #00000090;
+    border-radius: 12dp;
+}
+
+.player.own {
+    width: 104dp;
+    height: 82dp;
+    line-height: 78dp;
+    font-size: 64dp;
+    border-color: #ffffff;
+}
+
+.player img {
+    position: absolute;
+    top: -44dp;
+    left: 50%;
+    width: 44dp;
+    height: 44dp;
+    margin-left: -22dp;
+}
+
+.headline {
+    top: 35%;
+    font-size: 112dp;
+}
+
+#countdown {
+    top: 27%;
+    font-size: 240dp;
+}
+
+#respawn {
+    top: 47%;
+    font-size: 76dp;
+}
+
+.hint {
+    bottom: 9%;
+    font-size: 50dp;
+}

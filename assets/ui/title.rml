@@ -1,0 +1,17 @@
+<rml>
+<head>
+    <title>Before anybody plays: near shot ui/title.rml</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <link type="text/rcss" href="hud.rcss"/>
+    <style>
+        #name {
+            top: 11%;
+            font-size: 150dp;
+        }
+    </style>
+</head>
+<body data-model="data">
+    <p id="name" class="gold">COROA</p>
+    <p class="hint">Aperte um botão para entrar</p>
+</body>
+</rml>

@@ -21,6 +21,8 @@ from .sim import ASSETS, run_cooker
 SHADERS = ROOT / "engine" / "render" / "shaders"
 FOLDER = NEAR_DIR / "watch"
 SECONDS = 0.2
+# The game reads these as they are; near_cooker makes the others.
+AS_THEY_ARE = {".json", ".rml", ".rcss"}
 
 
 def slangc_command(ninja_command: str, output: Path, windows: bool = IS_WINDOWS) -> list[str]:
@@ -99,10 +101,11 @@ class Watcher:
         lines: list[str] = []
         assets = [p for p in changed if p.is_relative_to(self.assets)]
         # Textures first: a material changed together with them may need them.
-        if any(p.suffix != ".json" for p in assets):
+        if any(p.suffix not in AS_THEY_ARE for p in assets):
             self.asset_problems, output = run_cooker(self.preset, self.env, self.log)
             lines += [f"changed {line.removeprefix('cooked ')}" for line in output if line.startswith("cooked ")]
-        lines += [f"changed {p.relative_to(self.assets).as_posix()}" for p in assets if p.suffix == ".json"]
+        lines += [f"changed {p.relative_to(self.assets).as_posix()}" for p in assets
+                  if p.suffix in AS_THEY_ARE]
         slang = {p.stem for p in changed if p.is_relative_to(self.shaders)}
         if slang:
             lines += self.compile_shaders(slang)

@@ -335,6 +335,13 @@ int run(const Options& options) {
     if (!report(views)) {
         return 1;
     }
+    const nr::Result<std::unique_ptr<nr::ui::Ui>> ui =
+        nr::ui::Ui::create({.assets = nr::path_from_utf8(options.assets),
+                            .cooked = nr::path_from_utf8(options.cooked),
+                            .renderer = &*renderer});
+    if (!report(ui)) {
+        return 1;
+    }
     nr::render::Frame frame;
     frame.views = std::move(*views);
     frame.quality = extractor.quality(frame.views.size());
@@ -349,8 +356,11 @@ int run(const Options& options) {
         }
     }
     if (options.players > 0) {
-        renderer->begin_ui({}, options.size, nr::kTickSeconds);
-        game::draw_hud(world, frame.views, options.size);
+        nr::Result<game::Hud> hud = game::Hud::open(**ui);
+        if (!report(hud)) {
+            return 1;
+        }
+        hud->draw(world, frame.views, options.size, frame.ui);
     }
     const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, options.size);
     if (!report(picture) || !report(nr::assets::write_png(nr::path_from_utf8(options.output), *picture))) {

@@ -1,0 +1,25 @@
+<rml>
+<head>
+    <title>What a player sees over its view: near shot ui/hud.rml</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <link type="text/rcss" href="hud.rcss"/>
+</head>
+<body data-model="data">
+    <p id="clock">{{ clock }}</p>
+    <div id="points">
+        <div class="player" data-for="player : players" data-class-own="player.own"
+             data-style-background-color="player.color">
+            <img src="../textures/crown.png" data-if="player.crown"/>{{ player.points }}</div>
+    </div>
+
+    <p id="countdown" data-if="countdown > 0">{{ countdown }}</p>
+    <p class="headline gold" data-if="starting">Pegue a coroa!</p>
+    <p class="headline gold" data-if="won">Você venceu!</p>
+    <p class="headline" data-if="winner > 0 &amp;&amp; !won" data-style-color="winner_color">Jogador {{ winner }} venceu</p>
+    <p id="respawn" data-if="respawn > 0">Voltando em {{ respawn }}</p>
+
+    <p class="hint" data-if="waiting &amp;&amp; players.size > 1">Enter ou Start: começar a partida</p>
+    <p class="hint" data-if="waiting &amp;&amp; players.size == 1">Treino livre: espere mais um jogador</p>
+    <p class="hint" data-if="again">Aperte um botão para jogar de novo</p>
+</body>
+</rml>

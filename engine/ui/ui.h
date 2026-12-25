@@ -94,6 +94,10 @@ public:
     Result<std::unique_ptr<Document>> open(std::string_view path, const json::Value& data,
                                            const Place& place);
 
+    // The file of a picture, as in "textures/crown.png", changed: documents show the new one from the next
+    // frame on. False when none uses it.
+    bool reload_picture(std::string_view path);
+
     // Before the first document of a frame. The time moves what the style animates.
     void begin_frame(float seconds);
 

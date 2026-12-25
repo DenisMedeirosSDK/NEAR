@@ -5,7 +5,7 @@
 The end of the name says what a texture holds (engine/assets/material.h): _normal are directions, with green up;
 _surface is occlusion in red, roughness in green and metallic in blue; any other name is a color.
 
-All repeat.
+crown   For the interface: gold with nothing around it. The others repeat.
 tiles   Four square tiles with worn edges and rough joints between them.
 bricks  Four rows of two stone blocks, each row half a block after the one below.
 planks  Four boards with the grain along them, ends that do not line up, and a gap between boards.
@@ -138,6 +138,20 @@ def tiles_surface(x, y):
     return int(round(255 * (0.55 + 0.45 * height))), int(round(255 * roughness)), 0
 
 
+def crown(x, y):
+    """Three points with a ball on each, over a band. The edge fades along one pixel."""
+    u, v = (x + 0.5) / 128 - 1, 1 - (y + 0.5) / 128  # -1 to 1, up
+    side = abs(u)
+    # The top goes from a tip in the middle to a valley, and up again to a tip at each side.
+    top = 0.5 - side * 1.25 if side < 0.42 else -0.025 + (side - 0.42) * 1.1
+    body = min(top - v, v + 0.62, 0.78 + 0.1 * (v + 0.6) - side)
+    balls = max(0.13 - math.hypot(u, v - 0.6), 0.11 - math.hypot(side - 0.8, v - 0.48))
+    inside = max(body, balls)
+    gem = 0.09 - math.hypot(u, v + 0.42)
+    color = (214, 58, 58) if gem > 0 else (255, 224, 110) if v > -0.24 else (255, 196, 46)
+    return *color, int(round(255 * max(0.0, min(1.0, inside * 128 + 0.5))))
+
+
 def main():
     TEXTURES.mkdir(parents=True, exist_ok=True)
     for name, pixel in (("tiles", tiles_color), ("tiles_normal", normal_of(tiles_relief)),
@@ -149,6 +163,9 @@ def main():
         path = TEXTURES / f"{name}.png"
         path.write_bytes(png(SIZE, SIZE, pixel))
         print(f"{path.name}: {path.stat().st_size} bytes")
+    path = TEXTURES / "crown.png"
+    path.write_bytes(png(SIZE, SIZE, crown, transparent=True))
+    print(f"{path.name}: {path.stat().st_size} bytes")
 
 
 if __name__ == "__main__":

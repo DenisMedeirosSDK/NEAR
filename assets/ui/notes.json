@@ -1,0 +1,4 @@
+{
+  "notice": "Recarregado: ui/hud.rcss",
+  "problems": ["materials/gold.json:3:3: unknown field 'metalic' in MaterialFile"]
+}

@@ -273,7 +273,7 @@ As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `g
 
 A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
 
-O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até a etapa 5.6 passá-lo para o RmlUi.
+O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as palavras e a aparência, e `game/present/hud.h` diz a cada um os dados do seu jogador. O ImGui fica só no painel do F1.
 
 ---
 
@@ -343,6 +343,7 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até a 
 - **`sample.json` ao lado de `sample.rml`** é o exemplo do que ele mostra: com ele, `near shot ui/sample.rml` desenha o documento sem jogo, e `near check` o abre sem GPU.
 - **Problema em documento é erro**: tag trocada, propriedade que não existe, dado que falta, figura que não foi cozida ou efeito que a engine não desenha. `Ui::open` recusa o documento e lista tudo como `ui/menu.rml:12: motivo`. Quando o RmlUi não diz a linha, ela só aparece se o trecho citado estiver em uma única.
 - **Sai do módulo como dado puro**: `render::UiLayer`, uma lista de triângulos em pixels, com recorte e textura. O passe `ui` a desenha depois do tone mapping, e por cima dela o ImGui, com o mesmo código. Texto e figuras são texturas do renderer.
+- **Mudar um `.rml` ou `.rcss` muda a tela com o jogo aberto.** Se o novo tem problema, fica o anterior, e o motivo aparece na tela (`ui/notes.rml`). Trocar a fonte pede reiniciar.
 - **Sem mudança de dado, nada é refeito**: `Document::set_data` compara com o que já tinha, e um teste conta os layouts e os triângulos.
 - Cada documento ocupa um retângulo da tela (`Place`), e `1dp` é um pixel numa view de 1080 de altura (`ui::scale_for`).
 - Faltam sombra, filtro, máscara, gradiente livre e recorte em canto redondo. A transparência é misturada em luz, então o branco translúcido clareia mais do que num navegador.
