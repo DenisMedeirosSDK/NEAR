@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 8. **Próxima etapa:** 8.6, ler o guia e fechar a fase.
+**Fase atual:** nenhuma. As fases 0 a 8 estão concluídas, e são todas as planejadas. **Próxima etapa:** a que o usuário decidir.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -309,7 +309,7 @@ Resultado: uma pessoa que nunca viu o projeto copia o repositório, prepara o co
 | [x] | **8.3** `docs/RECEITAS.md`, para a IA: onde mexer para cada tipo de mudança, com uma mecânica inteira de exemplo | O exemplo, copiado do documento para um clone, compila, e o teste dele passa | `docs: adiciona receitas` |
 | [x] | **8.4** `docs/GUIA.md`, para a pessoa: do computador vazio ao jogo empacotado, com o que pedir à IA em cada passo | Cada comando e cada passo que não depende de outra pessoa é feito no clone | `docs: adiciona o guia` |
 | [x] | **8.5** Um teste acusa link quebrado e comando inexistente nos documentos | Falha com um link e um comando errados | `test(tools): confere links e comandos dos documentos` |
-| [ ] | **8.6** **[VOCÊ]** Ler o guia; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 8` |
+| [x] | **8.6** **[VOCÊ]** Ler o guia; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 8` |
 
 **Decisões:**
 - **Dois documentos, porque são dois leitores.** O guia fala com a pessoa, que pode não programar; as receitas falam com a IA dela, que vai escrever o código.
@@ -351,5 +351,5 @@ Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolve
 
 - **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
 - **Quedas raras nos testes, no driver de vídeo:** só ocorreram com os quatro presets testando ao mesmo tempo. Em 2026-12-24, uma no `dev`, no teste da janela, e uma no `clang`, num teste de `ui`, sem pilha útil. Em 2026-12-25, no `dev`, num teste de imagem, o relato mostrou onde: uma thread do próprio driver da NVIDIA (`nvoglv64`, 582.78) chamou o endereço 0 durante a criação de pipelines, sem código nosso na pilha. No mesmo momento, o `ship` travou num teste de imagem até o tempo limite; dele não há pilha, então a causa não está provada. Os dois passaram em seguida. Rode no máximo dois presets ao mesmo tempo; se voltar assim, ou com código nosso na pilha, investigue.
-- **Pior quadro da GPU no `near bench`:** no fechamento das fases 6 e 7, em 2026-12-25, o p50 era igual ao da referência, e o p99 de alguns passes ficou de 10% a 72% acima, inclusive no `tonemap`, que não depende da cena. Na fase 6, o código da fase 5 dava o mesmo, medido no mesmo dia; na 7 isso não foi repetido. A referência não mudou. Meça de novo com outros programas fechados.
+- **Pior quadro da GPU no `near bench`:** varia sem que o código mude, e o comando falha em algumas execuções. No fechamento da fase 8, em 2026-12-25, os códigos das fases 7 e 8 foram medidos alternados, na mesma hora: a fase 8 passou inteira numa de três execuções, e a 7 falhou nas duas dela. O `tonemap`, que não depende da cena, também variou, sinal de outro programa usando a GPU (havia navegador e editor de código abertos). A referência não mudou. Se ele falhar, meça também o código anterior antes de culpar a mudança.
 - **Som, personagem e efeitos:** o usuário aprovou o fechamento da fase 5 em 2026-12-25, sem comentar sons, música, personagem, partículas nem bots. Se algo não agradar, troca-se o arquivo em `assets/` ou o script em `assets/_source/`.
