@@ -109,7 +109,8 @@ jobs:
     name: check
     if: ${{ !inputs.gpu_only }}
     runs-on: windows-2022
-    timeout-minutes: 45
+    # Longer than the others: without a cache, it compiles the dependencies and then reads every file.
+    timeout-minutes: 75
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.near/vcpkg-cache
     steps:
