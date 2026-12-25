@@ -58,6 +58,13 @@ void place(World& world, Entity entity, const Vec3& position, const Quat& rotati
 // 0 when it already touches at the start.
 float free_path(const World& world, const Vec3& from, const Vec3& to, float radius);
 
+// The static bodies that stop someone (sensors do not), as triangles: three corners each, counter-clockwise
+// seen from outside, in entity order. Adds to `corners`. Bodies exist after the first step.
+void static_triangles(const World& world, std::vector<Vec3>& corners);
+
+// A number that is another one when static_triangles would give something else.
+uint64_t static_signature(const World& world);
+
 // Bodies in the World, for tests and dumps.
 uint32_t body_count(const World& world);
 

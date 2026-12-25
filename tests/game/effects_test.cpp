@@ -243,11 +243,12 @@ TEST_CASE("effects: a match is the same with and without them, and gives every k
         game::Effects effects(root);
         std::vector<render::Particle> particles;
         size_t most = 0;
+        game::Bots bots;
         for (int i = 0; i < 1500; ++i) {
             std::vector<SlotCommand> commands;
             commands.reserve(4);
             for (uint8_t slot = 0; slot < 4; ++slot) {
-                commands.push_back({slot, game::bot_command(world, slot, slot == 0)});
+                commands.push_back({slot, bots.command(world, slot, slot == 0)});
             }
             game::tick(world, commands);
             if (watched) {

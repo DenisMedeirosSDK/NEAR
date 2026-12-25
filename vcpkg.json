@@ -23,6 +23,7 @@
     },
     "meshoptimizer",
     "miniaudio",
+    "recastnavigation",
     {
       "name": "rmlui",
       "default-features": false,

@@ -42,6 +42,7 @@ NEAR/
     assets/                     formato cozido, carregamento, hot reload
     cook/                       importa as fontes e grava o cozido; o jogo não a inclui
     physics/                    Jolt
+    nav/                        malha de navegação e caminhos
     net/                        transporte, replicação
     render/                     cena de render, passes, shaders .slang
     audio/  ui/
@@ -72,13 +73,13 @@ Cada módulo é uma biblioteca estática do CMake. As dependências só descem, 
 apps                near_game · near_headless · editor
 game                game/present · game/flow ─► game/input ─► game/sim · game/config
 apresentação        render · audio · ui             │
-simulação           physics · net · sim ◄───────────┘
+simulação           nav · physics · net · sim ◄─────┘
 base                assets · data · input · platform · rhi
                     core
 só ferramentas      cook (importa as fontes; usa assets, data e core)
 ```
 
-**Regra central:** `sim`, `physics`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
+**Regra central:** `sim`, `physics`, `nav`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
 
 ### 2.3 Um frame
 
@@ -290,6 +291,14 @@ O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as pa
 - Entidade com `rigid_body`, `collider` e `transform` ganha corpo no passo seguinte. Corpo dinâmico escreve posição e rotação no `Transform`; o cinemático segue o `Transform`.
 - Os contatos viram `CollisionBegan` e `CollisionEnded` por par de corpos, em ordem fixa. O Jolt informa como removido o contato de corpo que adormece; para o jogo, ele continua encostado até acordar sem retomar o contato ou sumir.
 - **Snapshot:** a física é uma seção própria (`physics`). Os `BodyID` são escolhidos pela engine (lista livre e números de sequência salvos), não pelo Jolt. Na restauração, um `PhysicsSystem` novo recebe os corpos com os mesmos ids e as configurações da criação, e só então o `RestoreState` do Jolt devolve posições, velocidades, sono e cache de contatos. Assim, corpos criados ou removidos depois do snapshot não deixam resto.
+
+### Navegação
+
+- `engine/nav` diz por onde se anda e o caminho de um lugar a outro. O Recast faz a malha com os triângulos dos corpos estáticos, tirados do próprio Jolt em ordem de entidade, e o Detour procura o caminho. Os mesmos corpos dão a mesma malha.
+- **A malha não é estado.** Ela sai do que o `World` já tem, então não entra em snapshot: quem precisa guarda a sua e a refaz quando `Mesh::fits` diz que os corpos estáticos mudaram.
+- **Porta é uma passagem (`Gate`)**: um pedaço da malha que se fecha na hora da busca, sem refazer nada. São até 15.
+- Corpos dinâmicos, como as caixas, não estão nela.
+- `game::Bots` (`game/sim/bot.h`) vai assim até a coroa. Fugindo com ela, ainda se guia pelo que vê à frente.
 
 ## 8. Renderização
 

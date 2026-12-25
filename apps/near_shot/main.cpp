@@ -55,6 +55,7 @@ struct Options {
     uint32_t players = 0;
     bool bots = false;
     bool physics = false;
+    bool nav = false;
     uint64_t tick = 0;
     nr::platform::Extent size{.width = 1280, .height = 720};
 };
@@ -76,6 +77,7 @@ constexpr std::string_view kUsage =
   --bots          the players of --players play, and start the match
   --physics       also the colliders, as lines: green awake, dark blue asleep, grey-blue static, violet kinematic,
                   orange sensors; darker where something hides them
+  --nav           also where players can walk, as lines: yellow at the border, blue inside, magenta at doors
   --size WxH      picture size (default 1280x720)
   --assets DIR    folder that the paths of prefabs are relative to (default assets)
   --cooked DIR    folder where near_cooker put the models (default .near/cooked)
@@ -98,9 +100,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); i += 2) {
         const std::string_view arg = args[i];
-        if (arg == "--physics" || arg == "--bots" || arg == "--check-documents") {
+        if (arg == "--physics" || arg == "--nav" || arg == "--bots" || arg == "--check-documents") {
             (arg == "--bots"      ? options.bots
              : arg == "--physics" ? options.physics
+             : arg == "--nav"     ? options.nav
                                   : options.check_documents) = true;
             --i; // it has no value
             continue;
@@ -320,10 +323,11 @@ int run(const Options& options) {
     if (!report(extractor.capture(world))) {
         return 1;
     }
+    game::Bots bots;
     for (uint64_t i = 0; i < options.tick; ++i) {
         for (nr::SlotCommand& command : commands) {
             if (options.bots) {
-                command.command = game::bot_command(world, command.slot, command.slot == 0);
+                command.command = bots.command(world, command.slot, command.slot == 0);
             }
         }
         game::tick(world, commands);
@@ -358,6 +362,9 @@ int run(const Options& options) {
                                          : "");
             return 1;
         }
+    }
+    if (options.nav && !report(game::add_walking_mesh(world, frame))) {
+        return 1;
     }
     if (options.players > 0) {
         nr::Result<game::Hud> hud = game::Hud::open(**ui);

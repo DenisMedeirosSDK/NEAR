@@ -39,6 +39,7 @@ add_executable(near_tests
     game/sounds_test.cpp
     game/split_screen_test.cpp
     input/devices_test.cpp
+    nav/nav_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
     render/clusters_test.cpp

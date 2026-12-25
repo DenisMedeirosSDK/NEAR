@@ -272,11 +272,12 @@ TEST_CASE("replay: a whole match of two players in the arena, from joining to pl
     Snapshot scratch;
     int finished = 0;
     std::array<bool, 2> moved{};
+    game::Bots bots;
     // Ends inside the second match.
     for (int i = 0; i < 6000 && !(finished > 0 && played.match().state == MatchState::Playing); ++i) {
         const bool over = played.match().state == MatchState::Finished;
         for (SlotCommand& command : played.commands) {
-            command.command = game::bot_command(played.world, command.slot, command.slot == 0);
+            command.command = bots.command(played.world, command.slot, command.slot == 0);
             if (over && command.slot == 1 && i % 30 == 0) {
                 command.command.buttons |= game::kJump;
             }
@@ -312,9 +313,10 @@ TEST_CASE("match: in the middle of the game, a tick does not touch the heap") {
         Arena arena(*scene, 4);
         uint64_t allocations = 0;
         uint64_t last = 0;
+        game::Bots bots;
         for (int i = 0; i < 4800; ++i) {
             for (SlotCommand& command : arena.commands) {
-                command.command = game::bot_command(arena.world, command.slot, command.slot == 0);
+                command.command = bots.command(arena.world, command.slot, command.slot == 0);
             }
             if (i > 300 && i < 300 + match * 7) {
                 arena.commands[1].command.move_x = 100; // strays, and from here on it is another match

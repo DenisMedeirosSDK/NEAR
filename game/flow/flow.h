@@ -9,6 +9,7 @@
 #include "game/config/settings.h"
 #include "game/input/menu.h"
 #include "game/input/players.h"
+#include "game/sim/bot.h"
 #include "input/devices.h"
 #include "sim/input.h"
 #include "sim/world.h"
@@ -88,6 +89,7 @@ private:
 
     Screen screen_;
     uint8_t bots_;
+    Bots brains_;
     Settings settings_;
     Settings saved_;
     MenuReader reader_;

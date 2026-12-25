@@ -126,11 +126,12 @@ TEST_CASE("sounds: a match counts down, begins, and gives everything it has a so
     std::vector<game::Heard> heard;
     std::vector<game::Ear> ears;
     std::vector<game::PlayerLook> looks;
+    game::Bots bots;
     for (int i = 0; i < 3000; ++i) {
         std::vector<SlotCommand> commands;
         looks.clear();
         for (uint8_t slot = 0; slot < 4; ++slot) {
-            commands.push_back({slot, game::bot_command(match.world, slot, slot == 0)});
+            commands.push_back({slot, bots.command(match.world, slot, slot == 0)});
             looks.push_back({.slot = slot, .yaw = yaw_of(commands.back().command)});
         }
         game::tick(match.world, commands);

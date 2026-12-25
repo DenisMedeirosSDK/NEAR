@@ -188,6 +188,7 @@ int run(const Options& options) {
     std::vector<game::Heard> heard;
     std::vector<game::NamedCamera> cameras;
     std::string playing;
+    game::Bots bots;
     size_t count = 0;
     float peak = 0.f;
     for (size_t i = 0; i < last; ++i) {
@@ -197,7 +198,7 @@ int run(const Options& options) {
         }
         for (uint32_t bot = 0; bot < options.bots; ++bot) {
             const auto slot = static_cast<uint8_t>(bot);
-            commands.push_back({slot, game::bot_command(world, slot, slot == 0)});
+            commands.push_back({slot, bots.command(world, slot, slot == 0)});
         }
         game::tick(world, commands);
 

@@ -233,6 +233,7 @@ int run(const Options& options) {
     std::string event_lines;
     std::vector<nr::SlotCommand> commands;
     const uint64_t first_tick = world.tick;
+    game::Bots bots;
     const nr::Stopwatch watch;
     for (uint64_t i = 0; i < ticks; ++i) {
         commands.clear();
@@ -246,7 +247,7 @@ int run(const Options& options) {
         }
         for (uint64_t bot = 0; bot < options.bots; ++bot) {
             const auto slot = static_cast<uint8_t>(bot);
-            commands.push_back({slot, game::bot_command(world, slot, slot == 0)});
+            commands.push_back({slot, bots.command(world, slot, slot == 0)});
         }
         nr::log::set_tick(world.tick + 1);
         game::tick(world, commands);

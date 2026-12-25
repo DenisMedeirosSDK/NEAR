@@ -1,6 +1,7 @@
 #include "physics/physics.h"
 
 #include "core/assert.h"
+#include "core/hash.h"
 #include "core/jobs.h"
 #include "core/log.h"
 #include "data/binary.h"
@@ -831,6 +832,24 @@ Result<void> load_part(World& world, data::BinaryReader& in) {
     return {};
 }
 
+bool stops_someone(const RigidBody& body) {
+    return body.motion == Motion::Static && body.layer != Layer::Sensor;
+}
+
+// The body's shape where it is now, three corners for each triangle.
+void add_triangles(const JPH::BodyInterface& bodies, JPH::BodyID id, std::vector<Vec3>& corners) {
+    constexpr int kBatch = 256;
+    std::array<JPH::Float3, size_t{3} * kBatch> batch;
+    const JPH::TransformedShape shape = bodies.GetTransformedShape(id);
+    JPH::TransformedShape::GetTrianglesContext triangles;
+    shape.GetTrianglesStart(triangles, JPH::AABox::sBiggest(), JPH::RVec3::sZero());
+    for (int count = 0; (count = shape.GetTrianglesNext(triangles, kBatch, batch.data())) > 0;) {
+        for (size_t i = 0; i < static_cast<size_t>(count) * 3; ++i) {
+            corners.emplace_back(batch[i].x, batch[i].y, batch[i].z);
+        }
+    }
+}
+
 } // namespace
 
 void initialize() {
@@ -879,6 +898,54 @@ void step(World& world) {
     physics->removed.clear();
 }
 
+void static_triangles(const World& world, std::vector<Vec3>& corners) {
+    if (const auto* context = world.registry.ctx().find<PhysicsContext>()) {
+        for (const auto& [entity, record] : context->world->bodies) {
+            if (stops_someone(record.body)) {
+                add_triangles(context->world->system.GetBodyInterface(), record.id, corners);
+            }
+        }
+    }
+}
+
+uint64_t static_signature(const World& world) {
+    const auto* context = world.registry.ctx().find<PhysicsContext>();
+    uint64_t signature = 0;
+    if (context == nullptr) {
+        return signature;
+    }
+    const JPH::BodyInterface& bodies = context->world->system.GetBodyInterface();
+    for (const auto& [entity, record] : context->world->bodies) {
+        if (!stops_someone(record.body)) {
+            continue;
+        }
+        JPH::RVec3 position;
+        JPH::Quat rotation;
+        bodies.GetPositionAndRotation(record.id, position, rotation);
+        const Collider& collider = record.collider;
+        const std::array<float, 16> numbers = {
+            static_cast<float>(collider.shape),
+            collider.half_extents.x,
+            collider.half_extents.y,
+            collider.half_extents.z,
+            collider.radius,
+            collider.half_height,
+            record.scale.x,
+            record.scale.y,
+            record.scale.z,
+            position.GetX(),
+            position.GetY(),
+            position.GetZ(),
+            rotation.GetX(),
+            rotation.GetY(),
+            rotation.GetZ(),
+            rotation.GetW(),
+        };
+        signature = hash_bytes(std::as_bytes(std::span(numbers)), signature);
+    }
+    return signature;
+}
+
 void debug_lines(const World& world, std::vector<DebugLine>& lines) {
     const auto* context = world.registry.ctx().find<PhysicsContext>();
     if (context == nullptr) {
@@ -886,18 +953,12 @@ void debug_lines(const World& world, std::vector<DebugLine>& lines) {
     }
     const PhysicsWorld& physics = *context->world;
     const JPH::BodyInterface& bodies = physics.system.GetBodyInterface();
-    constexpr int kBatch = 256;
-    std::array<JPH::Float3, size_t{3} * kBatch> corners;
+    std::vector<Vec3> corners;
     const auto add = [&](JPH::BodyID id, DebugKind kind) {
-        const JPH::TransformedShape shape = bodies.GetTransformedShape(id);
-        JPH::TransformedShape::GetTrianglesContext triangles;
-        shape.GetTrianglesStart(triangles, JPH::AABox::sBiggest(), JPH::RVec3::sZero());
-        for (int count = 0; (count = shape.GetTrianglesNext(triangles, kBatch, corners.data())) > 0;) {
-            for (size_t i = 0; i < static_cast<size_t>(count) * 3; ++i) {
-                const JPH::Float3& a = corners[i];
-                const JPH::Float3& b = corners[i % 3 == 2 ? i - 2 : i + 1];
-                lines.push_back({.from = {a.x, a.y, a.z}, .to = {b.x, b.y, b.z}, .kind = kind});
-            }
+        corners.clear();
+        add_triangles(bodies, id, corners);
+        for (size_t i = 0; i < corners.size(); ++i) {
+            lines.push_back({.from = corners[i], .to = corners[i % 3 == 2 ? i - 2 : i + 1], .kind = kind});
         }
     };
     for (const auto& [entity, record] : physics.bodies) {

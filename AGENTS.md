@@ -25,7 +25,7 @@ Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a
 
 ## Regras que não se quebram por acidente
 
-1. `sim`, `physics`, `net` e `game/sim` não dependem de janela, render, áudio ou UI.
+1. `sim`, `physics`, `nav`, `net` e `game/sim` não dependem de janela, render, áudio ou UI.
 2. Todo estado da simulação vive no `World`. Sem globais, `static` ou singletons.
 3. A simulação é determinística: passo fixo, RNG do `World`, nada de tempo real, contatos do Jolt ordenados antes do uso.
 4. Não existe "o jogador". Itere sobre `PlayerSlot`; a simulação só recebe `PlayerCommand`; o render recebe uma lista de `View`.

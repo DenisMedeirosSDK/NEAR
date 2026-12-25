@@ -119,6 +119,7 @@ Na arena, com outro programa usando a GPU, 1 jogador custou 1,31 ms de GPU no p5
 
 - **[BASE]** Não percorra tudo para achar um. Use consultas espaciais do Jolt ou índice mantido.
 - **[BASE]** Distribua trabalho caro em ticks: com 100 inimigos, cada um decide a cada 6 ticks, escalonado por índice (nunca por tempo real, para manter o determinismo).
+- **[BASE]** Malha de navegação se faz uma vez e se guarda. A da arena leva 19 ms, na contagem da partida; por isso porta é uma passagem que se fecha na busca, e não motivo para refazê-la.
 - **[BASE]** Entidade parada não custa: marque como inativa e tire da consulta.
 - **[BASE]** Nome e caminho viram hash no carregamento. Nenhuma comparação de string por tick.
 

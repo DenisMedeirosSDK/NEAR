@@ -134,7 +134,8 @@ def shot(args) -> Result:
                   *(["--players", str(args.players)] if args.players else []),
                   *(["--load-state", str(resolve_state(args.load_state)[0])] if args.load_state else []),
                   *(["--bots"] if args.bots else []),
-                  *(["--physics"] if args.physics else [])],
+                  *(["--physics"] if args.physics else []),
+                  *(["--nav"] if args.nav else [])],
                  env=env, log=log, timeout=args.timeout, cwd=ROOT)
     if result.timed_out:
         return Result(False, f"near_shot timed out after {result.seconds:.0f} s", log=log)

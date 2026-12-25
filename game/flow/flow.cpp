@@ -298,7 +298,7 @@ void Flow::commands(const nr::World& world, LocalPlayers& players, std::vector<n
     out.assign(people.begin(), people.end());
     for (uint32_t i = 0; i < bots_; ++i) {
         const auto slot = static_cast<uint8_t>(kMaxLocalPlayers - bots_ + i);
-        out.push_back({slot, bot_command(world, slot, false)});
+        out.push_back({slot, brains_.command(world, slot, false)});
     }
     if (out.empty()) {
         return;

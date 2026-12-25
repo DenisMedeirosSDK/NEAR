@@ -11,13 +11,14 @@ ENGINE = {
     "assets": {"core", "data"},
     "cook": {"core", "data", "assets"},
     "physics": {"core", "data", "sim"},
+    "nav": {"core", "data", "sim", "physics"},
     "net": {"core", "data", "sim"},
     "render": {"core", "data", "assets", "rhi", "platform"},
     "audio": {"core", "assets"},
     "ui": {"core", "data", "assets", "render", "platform"},
 }
 
-SIMULATION_SIDE = {"core", "data", "sim", "physics", "net", "assets"}
+SIMULATION_SIDE = {"core", "data", "sim", "physics", "nav", "net", "assets"}
 
 # Folder (relative to the repository) -> engine modules it may include.
 OTHER = {
@@ -45,6 +46,8 @@ GAME = {
 # Third-party include prefix -> folders allowed to include it directly.
 THIRD_PARTY = {
     "Jolt/": {"engine/physics"},
+    "Recast": {"engine/nav"},
+    "Detour": {"engine/nav"},
     "vulkan/": {"engine/rhi", "engine/render"},
     "volk.h": {"engine/rhi"},
     "vk_mem_alloc.h": {"engine/rhi"},

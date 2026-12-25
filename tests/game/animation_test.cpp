@@ -242,9 +242,10 @@ TEST_CASE("player animation: bodies never jump from one pose to another") {
     std::array<std::optional<game::Animator>, 2> bodies;
     float furthest = 0.f;
     std::array<bool, 4> seen{};
+    game::Bots bots;
     for (int i = 0; i < 2400; ++i) {
         for (SlotCommand& command : stage.commands) {
-            command.command = game::bot_command(stage.world, command.slot, command.slot == 0);
+            command.command = bots.command(stage.world, command.slot, command.slot == 0);
         }
         game::tick(stage.world, stage.commands);
         for (uint8_t slot = 0; slot < 2; ++slot) {
@@ -283,9 +284,10 @@ TEST_CASE("player animation: the game is the same with and without it") {
         Stage stage(arena);
         stage.watched = watched;
         render::Frame frame;
+        game::Bots bots;
         for (int i = 0; i < 900; ++i) {
             for (SlotCommand& command : stage.commands) {
-                command.command = game::bot_command(stage.world, command.slot, command.slot == 0);
+                command.command = bots.command(stage.world, command.slot, command.slot == 0);
             }
             game::tick(stage.world, stage.commands);
             stage.capture();

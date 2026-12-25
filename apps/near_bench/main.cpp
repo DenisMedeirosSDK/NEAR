@@ -208,6 +208,7 @@ int run(const Options& options) {
     }
 
     Times times;
+    game::Bots bots;
     std::vector<nr::SlotCommand> commands;
     std::vector<game::PlayerLook> looks;
     nr::render::Frame frame;
@@ -215,7 +216,7 @@ int run(const Options& options) {
         commands.clear();
         for (uint32_t bot = 0; bot < options.bots; ++bot) {
             const auto slot = static_cast<uint8_t>(bot);
-            commands.push_back({slot, game::bot_command(world, slot, bot == 0)});
+            commands.push_back({slot, bots.command(world, slot, bot == 0)});
         }
         const nr::Stopwatch ticking;
         game::tick(world, commands);

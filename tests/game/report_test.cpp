@@ -47,10 +47,12 @@ struct Arena {
         REQUIRE(load_scene_text(world, *scene, "arena.json"));
     }
 
+    game::Bots bots;
+
     void play(Recorder& recorder, int ticks) {
         for (int i = 0; i < ticks; ++i) {
-            const std::vector<SlotCommand> commands{{0, game::bot_command(world, 0, true)},
-                                                    {1, game::bot_command(world, 1, false)}};
+            const std::vector<SlotCommand> commands{{0, bots.command(world, 0, true)},
+                                                    {1, bots.command(world, 1, false)}};
             recorder.before_tick(world, commands);
             game::tick(world, commands);
             recorder.after_tick(world);

@@ -97,6 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--load-state", help="show a state file or report folder instead of the scene as loaded")
     p.add_argument("--bots", action="store_true", help="the players of --players play, and start the match")
     p.add_argument("--physics", action="store_true", help="also draw the colliders, as lines; needs --tick 1 or more")
+    p.add_argument("--nav", action="store_true", help="also draw where players can walk; needs --tick 1 or more")
     p.add_argument("--size", default="1280x720", help="picture size, WIDTHxHEIGHT (default 1280x720)")
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300)
