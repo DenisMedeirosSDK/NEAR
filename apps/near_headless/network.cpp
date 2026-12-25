@@ -12,6 +12,7 @@
 #include "game/sim/tick.h"
 #include "net/client.h"
 #include "net/data_hash.h"
+#include "net/discovery.h"
 #include "net/host.h"
 #include "net/loopback.h"
 #include "physics/physics.h"
@@ -22,6 +23,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cstdio>
 #include <deque>
 #include <filesystem>
@@ -31,6 +33,7 @@
 #include <print>
 #include <span>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -238,4 +241,33 @@ int run_network(const NetworkOptions& options) {
     std::println("{} client(s), {} ticks, {:.0f} ms each way (+{:.0f}), {:.0f}% lost", guests.size(),
                  world.tick, options.delay_ms, options.jitter_ms, options.loss_percent);
     return good ? 0 : 1;
+}
+
+int find_games(const std::string& assets, double seconds) {
+    const nr::Result<uint64_t> data = nr::net::data_hash(nr::path_from_utf8(assets));
+    if (!data) {
+        std::println(stderr, "error: {}", data.error().to_string());
+        return 1;
+    }
+    nr::Result<nr::net::Finder> finder = nr::net::Finder::open({}, *data);
+    if (!finder) {
+        std::println(stderr, "error: {}", finder.error().to_string());
+        return 1;
+    }
+    const nr::Stopwatch watch;
+    while (watch.seconds() < seconds) {
+        finder->update(watch.seconds());
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    for (const nr::net::Finder::Found& found : finder->games()) {
+        std::println("game '{}' at {}:{}, {} player(s) and room for {}{}", found.game.name, found.address,
+                     found.game.port, found.game.players, found.game.room,
+                     found.fits ? "" : "; it has another version, or other scenes or prefabs");
+    }
+    std::string here;
+    for (const std::string& address : nr::net::local_addresses()) {
+        here += " " + address;
+    }
+    std::println("{} game(s) found from this machine, which is{}", finder->games().size(), here);
+    return 0;
 }

@@ -258,6 +258,12 @@ def _net_processes(args, scene: Path) -> Result:
 
 
 def net(args) -> Result:
+    if args.find:
+        failure, output = run_headless(args.preset, ["--find", "2"], "net", args.timeout)
+        if failure:
+            return failure
+        games = [line for line in output.strip().splitlines() if line.startswith("game ")]
+        return Result(True, _last_line(output), games, {"games": games})
     scene = resolve_scene(args.scene)
     if args.processes:
         return _net_processes(args, scene)

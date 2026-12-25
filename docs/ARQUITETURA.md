@@ -274,7 +274,7 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 - `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
 - **`game::Online` (`game/net/online.h`) é tudo o que o jogo sabe da rede**: ou é o host, e soma os comandos dos outros antes de cada tick, ou entrou na partida de alguém, e segue o host em vez de simular. Cada slot é o mesmo em todas as máquinas: as pessoas ficam com os mais baixos que estão livres, e os robôs, com os mais altos.
 - Só o host começa a partida e o que vem depois dela. Pausar em rede não para o jogo: quem pausou fica parado.
-- Descoberta de partidas por broadcast UDP.
+- **Descoberta** (`engine/net/discovery.h`): quem procura pergunta por broadcast, em cada rede da máquina, duas vezes por segundo (porta UDP 47601), e cada host responde só a quem perguntou, com nome, porta, jogadores e vagas. Assim, só o host precisa da permissão do firewall. A lista mostra também as partidas de outra versão: quem tenta entrar lê o motivo da recusa. Uma partida some 1,5 s depois de parar de responder.
 
 **Por que não lockstep ou rollback:** exigem determinismo perfeito e, no rollback, ressimular toda a física várias vezes por frame. Na rede local a latência é baixa e o host autoritativo resolve com menos risco. O determinismo e os snapshots deixam a porta aberta se o jogo for, por exemplo, de luta.
 

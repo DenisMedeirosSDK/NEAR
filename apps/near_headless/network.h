@@ -19,3 +19,6 @@ struct NetworkOptions {
 
 // The exit code: 0 only when every client saw every tick with its events.
 int run_network(const NetworkOptions& options);
+
+// Lists the games that others host on the local network: near net --find.
+int find_games(const std::string& assets, double seconds);

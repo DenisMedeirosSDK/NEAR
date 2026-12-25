@@ -31,6 +31,7 @@
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "net/data_hash.h"
+#include "net/discovery.h"
 #include "net/enet.h"
 #include "physics/physics.h"
 #include "platform/platform.h"
@@ -373,24 +374,65 @@ nr::Result<void> reload_shader(nr::render::Renderer& renderer, const std::filesy
     return renderer.replace_shader(name, words);
 }
 
-nr::Result<std::unique_ptr<game::Online>> open_network(const Options& options, nr::JobSystem& jobs,
-                                                       nr::Assets& assets) {
+// The game over the network, and what finds others in it.
+struct Connection {
+    std::unique_ptr<game::Online> online;
+    std::optional<nr::net::Beacon> beacon; // of who hosts
+    nr::net::Announcement announcement;
+
+    // Once per frame, what is said to who looks for a game: the players in it, and for how many more there is
+    // room.
+    void announce(uint32_t players, uint32_t room) {
+        if (beacon) {
+            announcement.players = static_cast<uint8_t>(std::popcount(players));
+            announcement.room = static_cast<uint8_t>(std::popcount(room));
+            beacon->update(announcement);
+        }
+    }
+
+    void close() {
+        beacon.reset();
+        online.reset();
+    }
+};
+
+nr::Result<Connection> host_game(const Options& options, const game::Endpoint& at) {
     const nr::Result<uint64_t> data = nr::net::data_hash(nr::path_from_utf8(options.assets));
     if (!data) {
         return std::unexpected(data.error());
     }
-    const game::Endpoint& at = options.host ? *options.host : *options.join;
     nr::Result<std::unique_ptr<nr::net::Enet>> transport =
-        options.host ? nr::net::Enet::host({.address = at.address, .port = at.port})
-                     : nr::net::Enet::join({.address = at.address, .port = at.port});
+        nr::net::Enet::host({.address = at.address, .port = at.port});
     if (!transport) {
         return std::unexpected(std::move(transport).error());
     }
-    if (options.host) {
-        nr::log::info("net", "others can join at port {}", (*transport)->port());
-        return game::Online::host(std::move(*transport), *data);
+    Connection connection;
+    connection.announcement = {.name = nr::net::machine_name(), .port = (*transport)->port(), .data = *data};
+    nr::log::info("net", "others can join at port {}", connection.announcement.port);
+    connection.online = game::Online::host(std::move(*transport), *data);
+    if (nr::Result<nr::net::Beacon> beacon = nr::net::Beacon::open({.address = at.address})) {
+        connection.beacon = std::move(*beacon);
+    } else {
+        nr::log::warn("net", "{}", beacon.error().to_string());
     }
-    return game::Online::join(std::move(*transport), *data, std::max<uint8_t>(options.bots, 1), jobs, assets);
+    return connection;
+}
+
+nr::Result<Connection> join_game(const Options& options, const game::Endpoint& at, size_t players,
+                                 nr::JobSystem& jobs, nr::Assets& assets) {
+    const nr::Result<uint64_t> data = nr::net::data_hash(nr::path_from_utf8(options.assets));
+    if (!data) {
+        return std::unexpected(data.error());
+    }
+    nr::Result<std::unique_ptr<nr::net::Enet>> transport =
+        nr::net::Enet::join({.address = at.address, .port = at.port});
+    if (!transport) {
+        return std::unexpected(std::move(transport).error());
+    }
+    Connection connection;
+    connection.online =
+        game::Online::join(std::move(*transport), *data, static_cast<uint8_t>(players), jobs, assets);
+    return connection;
 }
 
 std::string_view reason(nr::net::Ending ending) {
@@ -556,13 +598,17 @@ int run(const Options& options) {
         1.0 / (options.fps ? static_cast<double>(*options.fps) : window->refresh_rate());
 
     // After the session, which it uses while it lives.
-    std::unique_ptr<game::Online> online;
+    Connection connection;
+    const std::unique_ptr<game::Online>& online = connection.online;
     if (options.host || options.join) {
-        nr::Result<std::unique_ptr<game::Online>> opened = open_network(options, jobs, session->assets);
+        nr::Result<Connection> opened =
+            options.host ? host_game(options, *options.host)
+                         : join_game(options, *options.join, std::max<uint8_t>(options.bots, 1), jobs,
+                                     session->assets);
         if (!report(opened)) {
             return 1;
         }
-        online = std::move(*opened);
+        connection = std::move(*opened);
     }
     const nr::Stopwatch network_clock;
     uint32_t match_here = 0; // Online::match() of the World as it is
@@ -748,6 +794,7 @@ int run(const Options& options) {
                     return 1;
                 }
             }
+            connection.announce(session->world.players.active, flow.free_slots(players));
             flow.set_network(online->hosts() ? game::Side::Host : game::Side::Guest, online->elsewhere());
             if (!online->in_game()) {
                 notice = "Conectando a " + options.join->address;
@@ -765,7 +812,7 @@ int run(const Options& options) {
         }
         if (outcome.new_session) {
             if (flow.screen() == game::Screen::Title) {
-                online.reset(); // who hosts takes the game along
+                connection.close(); // who hosts takes the game along
                 flow.set_network(game::Side::Alone, 0);
             }
             if (const nr::Result<void> restarted = restart(); !restarted) {

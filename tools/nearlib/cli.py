@@ -70,7 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = commands.add_parser("net", parents=[common], help="play a scene with bots on a host and its clients, on a network "
                                                          "in memory, and say what each client got")
-    p.add_argument("scene", help="path, or name under assets/scenes/")
+    p.add_argument("scene", nargs="?", default="arena", help="path, or name under assets/scenes/ (default arena)")
+    p.add_argument("--find", action="store_true", help="instead, list the games that others host on the local network")
     p.add_argument("--clients", type=int, default=1, help="machines besides the host, with a player each (default 1)")
     p.add_argument("--bots", type=int, default=1, help="players on the host (default 1)")
     p.add_argument("--delay", type=int, default=0, help="milliseconds that a message takes, one way (default 0)")

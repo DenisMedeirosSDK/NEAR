@@ -57,6 +57,7 @@ struct Options {
     std::string assets = "assets";
     std::string check_assets;
     std::optional<uint64_t> clients;
+    std::optional<uint64_t> find_seconds;
     uint64_t delay_ms = 0;
     uint64_t jitter_ms = 0;
     uint64_t loss_percent = 0;
@@ -84,6 +85,7 @@ constexpr std::string_view kUsage =
   --delay MS      time of each message, one way
   --jitter MS     up to this much more, drawn for each message
   --loss PERCENT  messages that do not arrive
+  --find SECONDS  list the games that others host on the local network
   --assets DIR    folder that prefab paths are relative to (default assets)
   --check-assets DIR  load every scene and prefab under DIR and compare each JSON file with its canonical form
   --fix           with --check-assets, rewrite files that load but are not canonical)";
@@ -129,7 +131,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         } else if (arg == "--check-assets") {
             options.check_assets = value;
         } else if (arg == "--ticks" || arg == "--seed" || arg == "--bots" || arg == "--threads" ||
-                   arg == "--net" || arg == "--delay" || arg == "--jitter" || arg == "--loss") {
+                   arg == "--net" || arg == "--delay" || arg == "--jitter" || arg == "--loss" ||
+                   arg == "--find") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number) {
                 std::println(stderr, "error: {} expects a whole number, got '{}'", arg, value);
@@ -149,6 +152,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
                 options.jitter_ms = *number;
             } else if (arg == "--loss") {
                 options.loss_percent = *number;
+            } else if (arg == "--find") {
+                options.find_seconds = number;
             } else {
                 options.bots = *number;
             }
@@ -157,7 +162,7 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             return std::nullopt;
         }
     }
-    if (!options.check_assets.empty()) {
+    if (!options.check_assets.empty() || options.find_seconds) {
         return options;
     }
     if (options.scene.empty() == options.replay.empty()) {
@@ -411,6 +416,8 @@ int main(int argc, char** argv) {
     int code = kUsageError;
     if (options && !options->check_assets.empty()) {
         code = check_assets(*options);
+    } else if (options && options->find_seconds) {
+        code = find_games(options->assets, static_cast<double>(*options->find_seconds));
     } else if (options && options->clients) {
         code = run_network({.scene = options->scene,
                             .assets = options->assets,
