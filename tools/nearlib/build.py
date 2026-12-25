@@ -131,7 +131,8 @@ def _failure(result: ProcessResult, what: str, log: Path) -> Result:
 def configure(preset: str, env: dict, log: Path) -> Result | None:
     """Returns a failed Result, or None when configured."""
     ensure_vcpkg(env, log)
-    result = run(["cmake", "--preset", preset], env=env, log=log, timeout=3600)
+    # The first time compiles every library: 25 minutes with 14 cores, and more than an hour with four.
+    result = run(["cmake", "--preset", preset], env=env, log=log, timeout=4 * 3600)
     return None if result.ok else _failure(result, f"configure ({preset})", log)
 
 
