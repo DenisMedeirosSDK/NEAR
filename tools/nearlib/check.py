@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import build, layers, toolchain
 from .tidy_cache import TidyCache
-from .common import ROOT, Result, new_log, rel, run
+from .common import OUT_DIR, ROOT, Result, new_log, rel, run
 
 SOURCE_DIRS = ("engine", "game", "editor", "apps", "tests")
 EXTENSIONS = {".h", ".hpp", ".cpp"}
@@ -89,10 +89,14 @@ def check_format(files: list[Path], env: dict, fix: bool) -> list[str]:
     tool = toolchain.find_tool("clang-format", env)
     if not tool:
         return ["clang-format not found; run: python tools/near.py doctor"]
+    # In a file: in a folder with a long name, all of the paths are more than Windows takes in a command line.
+    listed = OUT_DIR / "format-files.txt"
+    listed.parent.mkdir(parents=True, exist_ok=True)
+    listed.write_text("\n".join(map(str, files)), encoding="utf-8")
     if fix:
-        run([tool, "-i", *map(str, files)], env=env, timeout=300)
+        run([tool, "-i", f"--files={listed}"], env=env, timeout=300)
         return []
-    result = run([tool, "--dry-run", "--Werror", *map(str, files)], env=env, timeout=300)
+    result = run([tool, "--dry-run", "--Werror", f"--files={listed}"], env=env, timeout=300)
     bad = sorted({rel(Path(m)) for m in re.findall(r"^(.+?):\d+:\d+: (?:error|warning)", result.output, re.M)})
     return [f"{name}: not formatted; run: python tools/near.py check --fix" for name in bad]
 

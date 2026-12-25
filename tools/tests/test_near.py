@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -400,6 +401,24 @@ class LayerTest(unittest.TestCase):
         self.assertTrue(check.layer_problems("engine/sim/ai.cpp", "int x = rand();\n"))
         self.assertTrue(check.layer_problems("game/sim/loot.cpp", "std::mt19937 gen;\n"))
         self.assertEqual(check.layer_problems("engine/sim/ai.cpp", "int x = brand();\n"), [])
+
+
+class FormatTest(unittest.TestCase):
+    def test_files_may_be_more_than_a_command_line_holds(self):
+        env = toolchain.build_environment()
+        if not toolchain.find_tool("clang-format", env):
+            self.skipTest("no clang-format")
+        with tempfile.TemporaryDirectory(prefix="ação ") as folder:
+            good, bad = Path(folder) / "good.cpp", Path(folder) / "bad.cpp"
+            good.write_text("int a = 0;\n", encoding="utf-8")
+            bad.write_text("int   b=0;\n", encoding="utf-8")
+            many = [good] * (40000 // len(str(good)))
+            self.assertEqual(check.check_format(many, env, fix=False), [])
+            problems = check.check_format([*many, bad], env, fix=False)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("bad.cpp: not formatted", problems[0])
+            check.check_format([*many, bad], env, fix=True)
+            self.assertEqual(bad.read_text(encoding="utf-8"), "int b = 0;\n")
 
 
 class PackTest(unittest.TestCase):
