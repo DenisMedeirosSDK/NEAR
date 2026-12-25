@@ -340,9 +340,7 @@ def run_game(args) -> Result:
     built = build.build_preset(args.preset, env)
     if not built.ok:
         return built
-    arguments = ["--scene", rel(scene), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
-                 "--reports", rel(NEAR_DIR / "reports"), "--settings", rel(NEAR_DIR / "settings.json"),
-                 "--bots", str(args.bots)]
+    arguments = ["--scene", rel(scene), "--size", args.size, *game_folders(), "--bots", str(args.bots)]
     if args.play:
         arguments.append("--play")
     if args.host:
@@ -372,7 +370,7 @@ def run_game(args) -> Result:
         return _cook_failure(problems, log)
     arguments += watch.argument(watcher)
     timeout = args.timeout if args.frames is not None else None
-    env = {**env, "NEAR_COMMIT": _commit(), "NEAR_PRESET": args.preset}  # for reports
+    env = {**env, **report_environment(args.preset)}
     with watcher:
         result = run([str(app_exe("near_game", args.preset)), *arguments], env=env, log=log, timeout=timeout,
                      cwd=ROOT)
@@ -384,6 +382,16 @@ def run_game(args) -> Result:
         return Result(False, f"near_game failed with code {result.code}", lines[-30:], log=log)
     return Result(True, f"{rel(scene)}: {_last_line(result.output)}", reports,
                   {"reports": [line.removeprefix("report: ") for line in reports]}, log=log)
+
+
+def game_folders() -> list[str]:
+    """Where near_game keeps what it writes, whoever opens it."""
+    return ["--cache", rel(NEAR_DIR / "cache"), "--reports", rel(NEAR_DIR / "reports"),
+            "--settings", rel(NEAR_DIR / "settings.json")]
+
+
+def report_environment(preset: str) -> dict[str, str]:
+    return {"NEAR_COMMIT": _commit(), "NEAR_PRESET": preset}
 
 
 def _commit() -> str:

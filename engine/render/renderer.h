@@ -28,6 +28,13 @@ struct RendererDesc {
     std::filesystem::path pipeline_cache;
 };
 
+// What the tools' interface needs from the window in this frame.
+struct UiWants {
+    bool mouse = false; // the pointer is over it: a click is not for what is behind
+    bool text = false;  // a field is being typed into: for Window::accept_text, and keys are not shortcuts
+    platform::Cursor cursor = platform::Cursor::Arrow;
+};
+
 struct GpuTime {
     const char* pass = nullptr;
     double milliseconds = 0.0;
@@ -70,8 +77,13 @@ public:
 
     // Starts a frame of the debug interface: until the next draw() or capture(), which shows it, call ImGui
     // directly. Without this call there is none, and it costs nothing. The first font is the one of tools;
-    // the last has 64 pixels, for text over the game.
-    void begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds);
+    // the last has 64 pixels, for text over the game. `typing` must have every change of the keys since the
+    // last call, or none ever. The clipboard is the system's when there is a window.
+    void begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds,
+                  const platform::Typing& typing = {});
+    // Between begin_ui() and the frame's draw(), after the interface was described. What the pointer is over
+    // and which field has the keyboard are the ones of the frame before.
+    UiWants ui_wants() const;
 
     // What each pass took on the GPU in the last frame it finished, "frame" being the whole. Empty before
     // that.

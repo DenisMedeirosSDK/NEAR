@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from . import build, check
 from .common import ROOT, NearError, Result, new_log
 
-CODE_DIRS = ("engine", "game", "apps", "tests")
+CODE_DIRS = ("engine", "game", "editor", "apps", "tests")
 # Only read: these name assets as examples, or build the path from parts.
 READ_DIRS = ("tools", "assets/_source")
 CODE_SUFFIXES = {".h", ".cpp", ".py", ".slang"}

@@ -36,21 +36,16 @@ struct Pair {
 
 // Letters and digits are ranges in both SDL and Key; these are the others.
 constexpr std::array kKeys{
-    Pair{SDL_SCANCODE_0, Key::Digit0},
-    Pair{SDL_SCANCODE_SPACE, Key::Space},
-    Pair{SDL_SCANCODE_RETURN, Key::Enter},
-    Pair{SDL_SCANCODE_ESCAPE, Key::Escape},
-    Pair{SDL_SCANCODE_TAB, Key::Tab},
-    Pair{SDL_SCANCODE_BACKSPACE, Key::Backspace},
-    Pair{SDL_SCANCODE_LSHIFT, Key::LeftShift},
-    Pair{SDL_SCANCODE_RSHIFT, Key::RightShift},
-    Pair{SDL_SCANCODE_LCTRL, Key::LeftCtrl},
-    Pair{SDL_SCANCODE_RCTRL, Key::RightCtrl},
-    Pair{SDL_SCANCODE_LALT, Key::LeftAlt},
-    Pair{SDL_SCANCODE_RALT, Key::RightAlt},
-    Pair{SDL_SCANCODE_UP, Key::Up},
-    Pair{SDL_SCANCODE_DOWN, Key::Down},
-    Pair{SDL_SCANCODE_LEFT, Key::Left},
+    Pair{SDL_SCANCODE_0, Key::Digit0},          Pair{SDL_SCANCODE_SPACE, Key::Space},
+    Pair{SDL_SCANCODE_RETURN, Key::Enter},      Pair{SDL_SCANCODE_ESCAPE, Key::Escape},
+    Pair{SDL_SCANCODE_TAB, Key::Tab},           Pair{SDL_SCANCODE_BACKSPACE, Key::Backspace},
+    Pair{SDL_SCANCODE_DELETE, Key::Delete},     Pair{SDL_SCANCODE_HOME, Key::Home},
+    Pair{SDL_SCANCODE_END, Key::End},           Pair{SDL_SCANCODE_PAGEUP, Key::PageUp},
+    Pair{SDL_SCANCODE_PAGEDOWN, Key::PageDown}, Pair{SDL_SCANCODE_LSHIFT, Key::LeftShift},
+    Pair{SDL_SCANCODE_RSHIFT, Key::RightShift}, Pair{SDL_SCANCODE_LCTRL, Key::LeftCtrl},
+    Pair{SDL_SCANCODE_RCTRL, Key::RightCtrl},   Pair{SDL_SCANCODE_LALT, Key::LeftAlt},
+    Pair{SDL_SCANCODE_RALT, Key::RightAlt},     Pair{SDL_SCANCODE_UP, Key::Up},
+    Pair{SDL_SCANCODE_DOWN, Key::Down},         Pair{SDL_SCANCODE_LEFT, Key::Left},
     Pair{SDL_SCANCODE_RIGHT, Key::Right},
 };
 
@@ -100,6 +95,40 @@ std::optional<Key> key_of(int code) {
     return find_control(kKeys, code);
 }
 
+// The letter printed on the key where there is one, and the place of the key for the others.
+std::optional<Key> typed_key(const SDL_KeyboardEvent& event) {
+    if (event.key >= SDLK_A && event.key <= SDLK_Z) {
+        return static_cast<Key>(std::to_underlying(Key::A) + static_cast<int>(event.key - SDLK_A));
+    }
+    return key_of(event.scancode);
+}
+
+SDL_SystemCursor system_cursor(Cursor cursor) {
+    switch (cursor) {
+    case Cursor::Arrow:
+        break;
+    case Cursor::Text:
+        return SDL_SYSTEM_CURSOR_TEXT;
+    case Cursor::Move:
+        return SDL_SYSTEM_CURSOR_MOVE;
+    case Cursor::NorthSouth:
+        return SDL_SYSTEM_CURSOR_NS_RESIZE;
+    case Cursor::EastWest:
+        return SDL_SYSTEM_CURSOR_EW_RESIZE;
+    case Cursor::NortheastSouthwest:
+        return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+    case Cursor::NorthwestSoutheast:
+        return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+    case Cursor::Hand:
+        return SDL_SYSTEM_CURSOR_POINTER;
+    case Cursor::NotAllowed:
+        return SDL_SYSTEM_CURSOR_NOT_ALLOWED;
+    }
+    return SDL_SYSTEM_CURSOR_DEFAULT;
+}
+
+constexpr size_t kCursorCount = static_cast<size_t>(Cursor::NotAllowed) + 1;
+
 template <class Control>
 constexpr size_t bit(Control control) {
     return static_cast<size_t>(control);
@@ -111,6 +140,8 @@ struct Platform::State {
     input::Devices devices;
     std::vector<SDL_Gamepad*> handles; // of devices.gamepads, in the same order
     bool gamepads = false;
+    std::array<SDL_Cursor*, kCursorCount> cursors{}; // made when first shown
+    Cursor cursor = Cursor::Arrow;
 
     void connect(SDL_JoystickID id);
     void disconnect(SDL_JoystickID id);
@@ -233,6 +264,9 @@ Platform::~Platform() {
     for (SDL_Gamepad* handle : state_->handles) {
         SDL_CloseGamepad(handle);
     }
+    for (SDL_Cursor* cursor : state_->cursors) {
+        SDL_DestroyCursor(cursor);
+    }
     if (state_->gamepads) {
         SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     }
@@ -271,11 +305,22 @@ Events Platform::poll() {
             if (event.key.repeat) {
                 break;
             }
+            if (const std::optional<Key> key = typed_key(event.key)) {
+                events.typing.keys.push_back({.key = *key, .down = true});
+            }
             if (event.key.scancode >= SDL_SCANCODE_F1 && event.key.scancode <= SDL_SCANCODE_F12) {
                 events.function_keys |= 1u << (event.key.scancode - SDL_SCANCODE_F1);
             } else if (const std::optional<Key> key = key_of(event.key.scancode)) {
                 keyboard.pressed.set(bit(*key));
             }
+            break;
+        case SDL_EVENT_KEY_UP:
+            if (const std::optional<Key> key = typed_key(event.key)) {
+                events.typing.keys.push_back({.key = *key, .down = false});
+            }
+            break;
+        case SDL_EVENT_TEXT_INPUT:
+            events.typing.text += event.text.text;
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (const auto key = find_control(kMouseButtons, event.button.button)) {
@@ -321,6 +366,35 @@ Events Platform::poll() {
 const input::Devices& Platform::devices() const {
     NR_ASSERT(state_, "devices() on a Platform that was moved from");
     return state_->devices;
+}
+
+void Platform::set_cursor(Cursor cursor) {
+    NR_ASSERT(state_, "set_cursor() on a Platform that was moved from");
+    if (cursor == state_->cursor) {
+        return;
+    }
+    state_->cursor = cursor;
+    SDL_Cursor*& shape = state_->cursors[static_cast<size_t>(cursor)];
+    if (shape == nullptr) {
+        shape = SDL_CreateSystemCursor(system_cursor(cursor));
+    }
+    // Null where the system has no such shape: the pointer stays as it is.
+    if (shape != nullptr) {
+        SDL_SetCursor(shape);
+    }
+}
+
+std::string Platform::clipboard() {
+    char* text = SDL_GetClipboardText();
+    std::string copy = text != nullptr ? text : "";
+    SDL_free(text);
+    return copy;
+}
+
+void Platform::set_clipboard(const std::string& text) {
+    if (!SDL_SetClipboardText(text.c_str())) {
+        log::warn("platform", "cannot copy: {}", SDL_GetError());
+    }
 }
 
 void Platform::sleep(double seconds) {
@@ -405,6 +479,15 @@ void Window::set_size(Extent size) {
 void Window::capture_mouse(bool capture) {
     if (SDL_GetWindowRelativeMouseMode(window_) != capture) {
         SDL_SetWindowRelativeMouseMode(window_, capture);
+    }
+}
+
+void Window::accept_text(bool accept) {
+    if (SDL_TextInputActive(window_) == accept) {
+        return;
+    }
+    if (!(accept ? SDL_StartTextInput(window_) : SDL_StopTextInput(window_))) {
+        log::warn("platform", "cannot {} text input: {}", accept ? "start" : "stop", SDL_GetError());
     }
 }
 

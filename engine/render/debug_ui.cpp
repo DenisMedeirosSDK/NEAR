@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 namespace nr::render {
 
@@ -16,9 +17,89 @@ namespace {
 static_assert(sizeof(ImDrawVert) == sizeof(UiVertex) && offsetof(ImDrawVert, uv) == offsetof(UiVertex, uv) &&
               offsetof(ImDrawVert, col) == offsetof(UiVertex, color));
 
+using input::Key;
+
+ImGuiKey key_of(Key key) {
+    if (key >= Key::A && key <= Key::Z) {
+        return static_cast<ImGuiKey>(ImGuiKey_A + (std::to_underlying(key) - std::to_underlying(Key::A)));
+    }
+    if (key >= Key::Digit0 && key <= Key::Digit9) {
+        return static_cast<ImGuiKey>(ImGuiKey_0 +
+                                     (std::to_underlying(key) - std::to_underlying(Key::Digit0)));
+    }
+    switch (key) {
+    case Key::Space:
+        return ImGuiKey_Space;
+    case Key::Enter:
+        return ImGuiKey_Enter;
+    case Key::Escape:
+        return ImGuiKey_Escape;
+    case Key::Tab:
+        return ImGuiKey_Tab;
+    case Key::Backspace:
+        return ImGuiKey_Backspace;
+    case Key::Delete:
+        return ImGuiKey_Delete;
+    case Key::Home:
+        return ImGuiKey_Home;
+    case Key::End:
+        return ImGuiKey_End;
+    case Key::PageUp:
+        return ImGuiKey_PageUp;
+    case Key::PageDown:
+        return ImGuiKey_PageDown;
+    case Key::LeftShift:
+        return ImGuiKey_LeftShift;
+    case Key::RightShift:
+        return ImGuiKey_RightShift;
+    case Key::LeftCtrl:
+        return ImGuiKey_LeftCtrl;
+    case Key::RightCtrl:
+        return ImGuiKey_RightCtrl;
+    case Key::LeftAlt:
+        return ImGuiKey_LeftAlt;
+    case Key::RightAlt:
+        return ImGuiKey_RightAlt;
+    case Key::Up:
+        return ImGuiKey_UpArrow;
+    case Key::Down:
+        return ImGuiKey_DownArrow;
+    case Key::Left:
+        return ImGuiKey_LeftArrow;
+    case Key::Right:
+        return ImGuiKey_RightArrow;
+    default:
+        return ImGuiKey_None; // the mouse's buttons go another way
+    }
+}
+
+platform::Cursor cursor_of(ImGuiMouseCursor cursor) {
+    using platform::Cursor;
+    switch (cursor) {
+    case ImGuiMouseCursor_TextInput:
+        return Cursor::Text;
+    case ImGuiMouseCursor_ResizeAll:
+        return Cursor::Move;
+    case ImGuiMouseCursor_ResizeNS:
+        return Cursor::NorthSouth;
+    case ImGuiMouseCursor_ResizeEW:
+        return Cursor::EastWest;
+    case ImGuiMouseCursor_ResizeNESW:
+        return Cursor::NortheastSouthwest;
+    case ImGuiMouseCursor_ResizeNWSE:
+        return Cursor::NorthwestSoutheast;
+    case ImGuiMouseCursor_Hand:
+        return Cursor::Hand;
+    case ImGuiMouseCursor_NotAllowed:
+        return Cursor::NotAllowed;
+    default:
+        return Cursor::Arrow;
+    }
+}
+
 } // namespace
 
-Result<std::unique_ptr<DebugUi>> DebugUi::create(Scene& scene) {
+Result<std::unique_ptr<DebugUi>> DebugUi::create(Scene& scene, bool system_clipboard) {
     std::unique_ptr<DebugUi> ui(new DebugUi());
     ui->context_ = ImGui::CreateContext();
     ImGui::SetCurrentContext(ui->context_);
@@ -26,7 +107,25 @@ Result<std::unique_ptr<DebugUi>> DebugUi::create(Scene& scene) {
     io.IniFilename = nullptr; // windows stay where the code puts them
     io.LogFilename = nullptr;
     io.BackendRendererName = "near";
-    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_HasMouseCursors;
+    ui->system_clipboard_ = system_clipboard;
+    // Always ours: on Windows, ImGui's own would touch the clipboard of whoever runs the tests.
+    ImGuiPlatformIO& system = ImGui::GetPlatformIO();
+    system.Platform_ClipboardUserData = ui.get();
+    system.Platform_GetClipboardTextFn = [](ImGuiContext* /*context*/) -> const char* {
+        auto& self = *static_cast<DebugUi*>(ImGui::GetPlatformIO().Platform_ClipboardUserData);
+        if (self.system_clipboard_) {
+            self.clipboard_ = platform::Platform::clipboard();
+        }
+        return self.clipboard_.c_str();
+    };
+    system.Platform_SetClipboardTextFn = [](ImGuiContext* /*context*/, const char* text) {
+        auto& self = *static_cast<DebugUi*>(ImGui::GetPlatformIO().Platform_ClipboardUserData);
+        self.clipboard_ = text;
+        if (self.system_clipboard_) {
+            platform::Platform::set_clipboard(self.clipboard_);
+        }
+    };
     ImGui::StyleColorsDark();
     io.Fonts->AddFontDefault();
     // For text over the game, drawn at any size up to this one: the last of the list.
@@ -54,7 +153,33 @@ DebugUi::~DebugUi() {
     }
 }
 
-void DebugUi::begin(const platform::Mouse& mouse, platform::Extent size, float seconds) {
+void DebugUi::type(const platform::Typing& typing) {
+    ImGuiIO& io = ImGui::GetIO();
+    const auto is_down = [&](Key left, Key right) {
+        return down_.test(std::to_underlying(left)) || down_.test(std::to_underlying(right));
+    };
+    for (const platform::KeyChange& change : typing.keys) {
+        down_.set(std::to_underlying(change.key), change.down);
+        // Before the key itself, so that a shortcut sees them.
+        io.AddKeyEvent(ImGuiMod_Ctrl, is_down(Key::LeftCtrl, Key::RightCtrl));
+        io.AddKeyEvent(ImGuiMod_Shift, is_down(Key::LeftShift, Key::RightShift));
+        io.AddKeyEvent(ImGuiMod_Alt, is_down(Key::LeftAlt, Key::RightAlt));
+        if (const ImGuiKey key = key_of(change.key); key != ImGuiKey_None) {
+            io.AddKeyEvent(key, change.down);
+        }
+    }
+    io.AddInputCharactersUTF8(typing.text.c_str());
+}
+
+UiWants DebugUi::wants() const {
+    ImGui::SetCurrentContext(context_);
+    const ImGuiIO& io = ImGui::GetIO();
+    return {
+        .mouse = io.WantCaptureMouse, .text = io.WantTextInput, .cursor = cursor_of(ImGui::GetMouseCursor())};
+}
+
+void DebugUi::begin(const platform::Mouse& mouse, const platform::Typing& typing, platform::Extent size,
+                    float seconds) {
     ImGui::SetCurrentContext(context_);
     if (open_) {
         ImGui::EndFrame(); // the last frame had nowhere to be drawn
@@ -70,6 +195,7 @@ void DebugUi::begin(const platform::Mouse& mouse, platform::Extent size, float s
     if (mouse.wheel != 0.f) {
         io.AddMouseWheelEvent(0.f, mouse.wheel);
     }
+    type(typing);
     ImGui::NewFrame();
 }
 

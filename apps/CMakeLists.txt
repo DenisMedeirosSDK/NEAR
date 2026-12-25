@@ -15,3 +15,6 @@ target_link_libraries(near_listen PRIVATE near_options near::game_present)
 
 add_executable(near_bench near_bench/main.cpp)
 target_link_libraries(near_bench PRIVATE near_options near::game_present)
+
+add_executable(near_editor near_editor/main.cpp)
+target_link_libraries(near_editor PRIVATE near_options near::editor near::platform)

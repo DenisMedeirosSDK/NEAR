@@ -13,7 +13,7 @@ ENGINE = {
     "physics": {"core", "data", "sim"},
     "nav": {"core", "data", "sim", "physics"},
     "net": {"core", "data", "sim"},
-    "render": {"core", "data", "assets", "rhi", "platform"},
+    "render": {"core", "data", "assets", "rhi", "platform", "input"},
     "audio": {"core", "assets"},
     "ui": {"core", "data", "assets", "render", "platform"},
 }
@@ -28,6 +28,7 @@ OTHER = {
     "game/config": {"core", "data"},
     "game/flow": {"core", "data", "sim", "input"},
     "game/present": set(ENGINE) - {"cook"},  # the game reads what is already cooked
+    "editor": set(ENGINE) - {"cook"},
     "apps": set(ENGINE),
     "tests": set(ENGINE),
 }
@@ -41,9 +42,13 @@ GAME = {
     "game/config": {"game/config"},
     "game/flow": {"game/sim", "game/input", "game/config", "game/flow"},
     "game/present": {"game/sim", "game/config", "game/present"},
+    "editor": {"game/sim", "game/config", "game/present"},
     "apps": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
     "tests": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
 }
+
+# Folders that may include editor/: the game never does.
+EDITOR = {"editor", "apps", "tests"}
 
 # Third-party include prefix -> folders allowed to include it directly.
 THIRD_PARTY = {
@@ -60,7 +65,8 @@ THIRD_PARTY = {
     "meshoptimizer": {"engine/cook"},
     "miniaudio.h": {"engine/audio", "engine/cook"},
     "RmlUi/": {"engine/ui"},
-    "imgui": {"engine/render", "game/present", "tests"},
+    "imgui": {"engine/render", "game/present", "editor", "tests"},
+    "ImGuizmo": {"editor"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},
     "fmt/": set(),  # use std::format
@@ -69,7 +75,7 @@ THIRD_PARTY = {
     "xxhash.h": {"engine/core"},
     "glm/": {"engine/core"},
     "nlohmann/": set(),  # engine/data/json.h is the JSON library
-    "entt/": {"engine/sim", "engine/physics", "engine/net", "game", "tests"},
+    "entt/": {"engine/sim", "engine/physics", "engine/net", "game", "editor", "tests"},
     "doctest/": {"tests"},
 }
 

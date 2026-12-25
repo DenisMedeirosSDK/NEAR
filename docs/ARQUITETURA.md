@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-25):** fases 0 a 6 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação e rede local. O editor ainda é projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 7 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação, rede local e o editor. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -58,7 +58,8 @@ NEAR/
     near_headless/              simulação sem GPU, para testes
     near_cooker/                cozinha os assets que mudaram
     near_listen/                grava o que se ouviria
-    editor/                     ferramenta humana (fase 7)
+    near_editor/                a janela do editor
+  editor/                       a lógica do editor, sem janela: documento, inspetor, gizmos
   tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
   tests/                        unitários, cenários, replays, imagens de referência
@@ -71,7 +72,7 @@ NEAR/
 Cada módulo é uma biblioteca estática do CMake. As dependências só descem, e quem impõe isso é o `target_link_libraries`, não a disciplina.
 
 ```
-apps                near_game · near_headless · editor
+apps                near_game · near_headless · near_editor ─► editor
 game                game/present · game/flow ─► game/input ─► game/sim · game/config
 apresentação        render · audio · ui             │
 simulação           nav · physics · net · sim ◄─────┘
@@ -386,6 +387,15 @@ O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as pa
 - **Sem mudança de dado, nada é refeito**: `Document::set_data` compara com o que já tinha, e um teste conta os layouts e os triângulos.
 - Cada documento ocupa um retângulo da tela (`Place`), e `1dp` é um pixel numa view de 1080 de altura (`ui::scale_for`).
 - Faltam sombra, filtro, máscara, gradiente livre e recorte em canto redondo. A transparência é misturada em luz, então o branco translúcido clareia mais do que num navegador.
+
+### Editor
+
+- **O documento é um `World` que nunca simula** (`editor/document.h`). Cada mudança altera a cena em JSON, monta um `World` novo pelo leitor de cenas do jogo e grava pelo serializador de sempre. Por isso o que o jogo recusaria, o editor também recusa, com o mesmo motivo, e salvar sem mudar nada não gera diff. Custa 1 ms na arena.
+- **Desfazer guarda o texto da cena** a cada passo, até 64 MB. Um arrasto inteiro é um passo só.
+- **O inspetor não conhece componente nenhum.** A reflexão diz o tipo de cada campo (`engine/data/describe.h`), e um componente novo aparece por estar em `game/sim/schema.cpp`. Se os valores padrão dele não são aceitos, `nr_start` diz com quais começar.
+- **O arquivo pode mudar por fora**, por exemplo por uma IA, com o editor aberto. Sem nada por salvar, o editor mostra o novo; com mudanças dos dois lados, pergunta com qual ficar. Salvar nunca escreve por cima do que não foi visto.
+- **Jogar abre o `near_game` em outro processo**, com a cena como está na tela. Uma queda do jogo não leva o editor. O que não foi salvo vai para `.near/drafts/`, um arquivo por conteúdo, para que o relato de uma partida continue podendo ser refeito.
+- A lógica fica em `editor/`, sem janela, e os testes a usam com mouse e teclado feitos de código. O jogo e a engine não incluem nada dela.
 
 ## 10. Erros, memória e threads
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import bench, build, check, diff, move, pack, sim
+from . import bench, build, check, diff, edit, move, pack, sim
 from .common import NearError, Result, setup_stdio
 from .doctor import doctor
 
@@ -108,6 +108,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--preset", default="dev", choices=presets)
     p.add_argument("--timeout", type=float, default=300, help="only with --frames")
     p.set_defaults(run=sim.run_game)
+
+    p = commands.add_parser("edit", parents=[common], help="open a scene in the editor")
+    p.add_argument("scene", nargs="?", default="arena", help="path, or name under assets/scenes/ (default arena)")
+    p.add_argument("--select", metavar="ENTITY", help="start with it selected, and look at it")
+    p.add_argument("--shot", nargs="?", const="", metavar="F.png",
+                   help="write a picture of the editor and leave, without a window (default .near/out/edit/<scene>.png)")
+    p.add_argument("--size", default="1600x900", help="window or picture size, WIDTHxHEIGHT (default 1600x900)")
+    p.add_argument("--frames", type=int, help="quit after N frames (default: when the window closes)")
+    p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300, help="only with --frames or --shot")
+    p.set_defaults(run=edit.edit)
 
     p = commands.add_parser("shot", parents=[common], help="write a picture of a scene or of a document (.rml), without a window")
     p.add_argument("scene", help="path, or name under assets/scenes/; ui/sample.rml for a document")

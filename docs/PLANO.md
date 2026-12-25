@@ -2,9 +2,9 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 7. **Próxima etapa:** 7.1, detalhar a fase.
+**Fase atual:** nenhuma; as fases 0 a 7 estão concluídas. **Próxima etapa:** a que o usuário decidir (seção 4).
 
-Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 6 estão detalhadas. A 7 está em linhas gerais e é detalhada ao começar, com o que se aprendeu até lá.
+Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
 ---
 
@@ -263,13 +263,46 @@ Resultado: até 4 pessoas jogam o Coroa, cada uma no seu PC ou dividindo a tela 
 - Broadcast não funciona em toda rede (Wi-Fi com isolamento de clientes, por exemplo). Por isso existe a entrada por endereço.
 - Windows e Linux jogando juntos não é testado: o host tem a autoridade, então não exige determinismo, mas o estado completo pede o mesmo formato do Jolt.
 
+### Fase 7: Editor
+
+Resultado: `near edit arena` abre uma janela em que uma pessoa vê a cena, escolhe uma entidade, muda seus valores ou a arrasta, desfaz, salva e joga. O que ele grava é o mesmo `.json` que a IA escreve, e o que a IA grava aparece nele na hora.
+
+| ✓ | Etapa | Verificação | Commit |
+| --- | --- | --- | --- |
+| [x] | **7.1** Detalhar a fase | Esta tabela | `docs: detalha a fase 7` |
+| [x] | **7.2** Documento de cena, sem janela (`editor/document.h`): abrir, mudar campo, desfazer, refazer e salvar | Toda cena de `assets/` aberta e salva fica idêntica, byte a byte; mudança inválida é recusada com o motivo e nada muda; desfazer tudo volta ao texto original | `feat(editor): adiciona documento de cena` |
+| [x] | **7.3** Digitação, atalhos, área de transferência e cursor nas janelas de ferramenta (ImGui) | Teste digita num campo, com acento, copia e cola, sem tela | `feat(platform): leva o teclado às ferramentas` |
+| [x] | **7.4** `near edit <cena>`: a cena com câmera livre, a lista de entidades e a seleção por clique ou pela lista. `--select` e `--shot F.png` mostram o editor sem abrir janela | Clicar no centro de uma entidade a seleciona; imagem de referência do editor | `feat(editor): abre e mostra a cena` |
+| [x] | **7.5** O arquivo muda em disco: sem mudança por salvar, recarrega e mantém a seleção; com mudança, avisa e deixa escolher. Asset e prefab também recarregam | Teste grava a cena por fora nos dois casos; nenhum trabalho se perde sem aviso | `feat(editor): recarrega a cena` |
+| [x] | **7.6** Inspetor por reflexão: cada componente e campo, com o tipo certo (número, vetor, cor, lista de opções, asset, entidade), e o que vem do prefab distinto do que a cena mudou | Todo componente do schema aparece, sem código por componente; um campo mudado volta ao valor do prefab | `feat(editor): adiciona inspetor` |
+| [x] | **7.7** Criar, duplicar, renomear e apagar entidades; pôr e tirar componentes | Renomear corrige quem cita a entidade; apagar uma que é citada diz por quem | `feat(editor): cria e apaga entidades` |
+| [x] | **7.8** Gizmos de mover, girar e escalar, com encaixe em passos; um arrasto é um só desfazer | Teste arrasta um eixo e confere posição e histórico | `feat(editor): adiciona gizmos` |
+| [x] | **7.9** Jogar a partir do editor, com o que está na tela, mesmo sem salvar | O jogo abre a cena mudada, em outro processo; fechá-lo ou uma queda dele não afeta o editor | `feat(editor): joga a cena aberta` |
+| [x] | **7.10** **[VOCÊ]** Usar o editor; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 7` |
+
+**Ordem:** o documento vem antes da janela porque é nele que um erro estraga arquivo, e ali tudo se testa sem tela. A recarga vem antes do inspetor para que nenhuma edição exista sem a proteção contra sobrescrever o trabalho da IA.
+
+**Decisões:**
+- **O documento é um `World` parado.** Mudar um campo passa pelo mesmo leitor do arquivo, com as mesmas validações e mensagens. O texto sai de `save_scene`, o serializador de sempre. A cena inteira é refeita a cada mudança, o que leva 1 ms na arena e 3,4 ms na maior cena que temos: cabe num quadro, mesmo arrastando.
+- **Desfazer guarda o texto canônico de cada passo**, não comandos inversos: não há operação que se possa esquecer de saber desfazer. A arena tem 13 KB.
+- **A lógica fica em `editor/`**, uma biblioteca que os testes usam, e a janela, em `apps/near_editor/`. O jogo não inclui nenhuma das duas.
+- **O editor não simula.** Quem joga é o `near_game`, em outro processo.
+- **Interface em ImGui**, que já existe na engine. Gizmos com ImGuizmo (MIT, no vcpkg), que entra na 7.8.
+
+**Fica de fora:** editar prefab, material, efeito e UI, que continuam em texto e recarregam no editor aberto; edição por várias pessoas; painéis que se encaixam.
+
+**Riscos:**
+- O editor e a IA gravam o mesmo arquivo. Antes de salvar, ele confere se o do disco ainda é o que leu.
+- O ImGuizmo precisa entender a nossa projeção, com profundidade invertida e plano distante infinito. Se não entender, recebe uma projeção comum só para ele.
+- Uma cena com erro não abre. O editor diz a linha e abre quando ela for corrigida.
+
 ---
 
 ## 4. Fases em linhas gerais
 
 Cada item abaixo equivale a pelo menos um commit. O primeiro commit de cada fase é `docs: detalha a fase N`, com a tabela completa neste arquivo.
 
-**Fase 7, Editor:** app separado que abre cena · recarga quando o arquivo muda em disco · hierarquia · inspetor por reflexão · gizmos · desfazer e refazer · jogar a partir do editor.
+A fase 7 é a última planejada. O que vier depois entra aqui quando o usuário decidir.
 
 ---
 
@@ -292,4 +325,5 @@ Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolve
 
 - **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
 - **Quedas raras nos testes, no driver de vídeo:** só ocorreram com os quatro presets testando ao mesmo tempo. Em 2026-12-24, uma no `dev`, no teste da janela, e uma no `clang`, num teste de `ui`, sem pilha útil. Em 2026-12-25, no `dev`, num teste de imagem, o relato mostrou onde: uma thread do próprio driver da NVIDIA (`nvoglv64`, 582.78) chamou o endereço 0 durante a criação de pipelines, sem código nosso na pilha. No mesmo momento, o `ship` travou num teste de imagem até o tempo limite; dele não há pilha, então a causa não está provada. Os dois passaram em seguida. Rode no máximo dois presets ao mesmo tempo; se voltar assim, ou com código nosso na pilha, investigue.
+- **Pior quadro da GPU no `near bench`:** no fechamento das fases 6 e 7, em 2026-12-25, o p50 era igual ao da referência, e o p99 de alguns passes ficou de 10% a 72% acima, inclusive no `tonemap`, que não depende da cena. Na fase 6, o código da fase 5 dava o mesmo, medido no mesmo dia; na 7 isso não foi repetido. A referência não mudou. Meça de novo com outros programas fechados.
 - **Som, personagem e efeitos:** o usuário aprovou o fechamento da fase 5 em 2026-12-25, sem comentar sons, música, personagem, partículas nem bots. Se algo não agradar, troca-se o arquivo em `assets/` ou o script em `assets/_source/`.
