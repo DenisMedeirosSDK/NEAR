@@ -27,10 +27,8 @@ class BinaryWriter {
 public:
     std::vector<std::byte> bytes;
 
-    void raw(const void* data, size_t size) {
-        const auto* first = static_cast<const std::byte*>(data);
-        bytes.insert(bytes.end(), first, first + size);
-    }
+    // Not inline: GCC 15 takes the growth of a vector whose size it knows for a write past its end.
+    void raw(const void* data, size_t size);
 
     template <class T>
         requires std::is_arithmetic_v<T> || std::is_enum_v<T>
