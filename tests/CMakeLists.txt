@@ -43,6 +43,7 @@ add_executable(near_tests
     net/commands_test.cpp
     net/connection_test.cpp
     net/transport_test.cpp
+    net/world_state_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
     render/clusters_test.cpp

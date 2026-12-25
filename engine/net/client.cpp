@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "net/protocol.h"
 
+#include <algorithm>
 #include <bit>
 #include <utility>
 
@@ -48,8 +49,10 @@ void Client::send(std::span<const PlayerCommand> commands) {
     while (sent_.size() > kMostRepeated) {
         sent_.pop_front();
     }
-    data::BinaryWriter out = write_message(
-        MessageType::Commands, Commands{.newest = newest_, .ticks = static_cast<uint8_t>(sent_.size())});
+    data::BinaryWriter out =
+        write_message(MessageType::Commands, Commands{.newest = newest_,
+                                                      .ticks = static_cast<uint8_t>(sent_.size()),
+                                                      .seen = seen_.empty() ? 0 : seen_.back().number});
     for (const std::vector<PlayerCommand>& tick : sent_) {
         for (const PlayerCommand& command : tick) {
             data::save(out, command);
@@ -74,16 +77,14 @@ void Client::read(std::span<const std::byte> bytes, World& world) {
         return;
     }
     case MessageType::State: {
-        const Result<void> restored = world.restore(bytes.subspan(in.position()));
-        if (!restored) {
-            log::error("net", "the state the host sent cannot be used: {}", restored.error().to_string());
-            end(Ending::Misunderstood);
-            return;
-        }
-        joined_ = true;
-        log::info("net", "joined at tick {}", world.tick);
+        StateHeader header;
+        data::load(in, header);
+        begin_match(header.match, bytes.subspan(in.position()), world);
         return;
     }
+    case MessageType::Snapshot:
+        read_piece(in, world);
+        break;
     default:
         in.fail();
         break;
@@ -91,6 +92,92 @@ void Client::read(std::span<const std::byte> bytes, World& world) {
     if (in.failed()) {
         log::error("net", "the host sent {} bytes that make no sense", bytes.size());
         end(Ending::Misunderstood);
+    }
+}
+
+void Client::begin_match(uint32_t match, std::span<const std::byte> state, World& world) {
+    if (const Result<void> restored = world.restore(state); !restored) {
+        log::error("net", "the state the host sent cannot be used: {}", restored.error().to_string());
+        end(Ending::Misunderstood);
+        return;
+    }
+    match_ = match;
+    waiting_.clear();
+    seen_.clear();
+    capture(world, shown_);
+    joined_ = true;
+    log::info("net", "in the game from tick {}", world.tick);
+}
+
+void Client::read_piece(data::BinaryReader& in, World& world) {
+    PieceHeader header;
+    data::load(in, header);
+    if (in.failed() || header.piece >= header.pieces) {
+        in.fail();
+        return;
+    }
+    std::vector<std::byte> bytes(in.remaining());
+    in.raw(bytes.data(), bytes.size());
+    // The state of a match may arrive after its first snapshots, and before the last ones of the other.
+    if (!joined_ || header.match != match_ || (!seen_.empty() && header.number <= seen_.back().number)) {
+        return;
+    }
+    auto found = std::ranges::lower_bound(waiting_, header.number, {}, &Pieces::number);
+    if (found == waiting_.end() || found->number != header.number) {
+        found = waiting_.insert(found, {.number = header.number, .missing = header.pieces, .pieces = {}});
+        found->pieces.resize(header.pieces);
+    }
+    if (found->pieces.size() != header.pieces || bytes.empty()) {
+        in.fail();
+        return;
+    }
+    if (!found->pieces[header.piece].empty()) {
+        return;
+    }
+    found->pieces[header.piece] = std::move(bytes);
+    if (--found->missing > 0) {
+        return;
+    }
+    std::vector<std::byte> whole;
+    for (const std::vector<std::byte>& piece : found->pieces) {
+        whole.insert(whole.end(), piece.begin(), piece.end());
+    }
+    waiting_.erase(waiting_.begin(), found + 1); // the older ones are of no use anymore
+    read_snapshot(header.number, whole, world);
+}
+
+void Client::read_snapshot(uint32_t number, std::span<const std::byte> bytes, World& world) {
+    data::BinaryReader in(bytes);
+    SnapshotHeader header;
+    data::load(in, header);
+    const WorldState nothing;
+    const WorldState* from = &nothing;
+    if (header.from != 0) {
+        const auto found = std::ranges::find(seen_, header.from, &Seen::number);
+        if (found == seen_.end()) {
+            log::warn("net", "snapshot {} is a difference from {}, which is not here anymore", number,
+                      header.from);
+            return;
+        }
+        from = &found->state;
+    }
+    Seen now{.number = number, .state = {}};
+    if (!read_difference(*from, in, now.state) || in.failed() || in.remaining() != 0) {
+        log::error("net", "snapshot {} makes no sense", number);
+        end(Ending::Misunderstood);
+        return;
+    }
+    now.state.tick = header.tick;
+    now.state.active = header.active;
+    if (const Result<void> shown = show(world, shown_, now.state); !shown) {
+        log::error("net", "{}", shown.error().to_string());
+        end(Ending::Misunderstood);
+        return;
+    }
+    shown_ = now.state;
+    seen_.push_back(std::move(now));
+    if (seen_.size() > kSnapshotsKept) {
+        seen_.pop_front();
     }
 }
 

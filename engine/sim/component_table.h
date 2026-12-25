@@ -6,6 +6,7 @@
 #include "data/json.h"
 #include "data/serialize.h"
 #include "sim/components.h"
+#include "sim/wire.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -71,6 +72,10 @@ struct ComponentType {
     std::string layout;
     void (*save)(const entt::registry& registry, data::BinaryWriter& out) = nullptr;
     void (*load)(entt::registry& registry, data::BinaryReader& in) = nullptr;
+    // The network: the component of one entity, as in Wire. receive() creates or replaces it, and marks the
+    // reader failed on bad data.
+    void (*send)(const entt::registry& registry, Entity entity, data::BinaryWriter& out) = nullptr;
+    void (*receive)(entt::registry& registry, Entity entity, data::BinaryReader& in) = nullptr;
 };
 
 // The list of components, in a fixed order: dumps, snapshots and hashes follow it.
@@ -109,6 +114,16 @@ public:
         type.layout = data::layout<T>();
         type.save = save_pool<T>;
         type.load = load_pool<T>;
+        type.send = [](const entt::registry& registry, Entity entity, data::BinaryWriter& out) {
+            Wire<T>::write(out, registry.get<T>(entity));
+        };
+        type.receive = [](entt::registry& registry, Entity entity, data::BinaryReader& in) {
+            T value{};
+            Wire<T>::read(in, value);
+            if (!in.failed()) {
+                registry.emplace_or_replace<T>(entity, std::move(value));
+            }
+        };
         add(std::move(type));
     }
 

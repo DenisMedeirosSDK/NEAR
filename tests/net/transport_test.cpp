@@ -234,7 +234,7 @@ TEST_CASE("net: what is reliable arrives once and in order, through a bad networ
     CHECK(pair.client.texts() == sent);
 }
 
-TEST_CASE("net: what is unreliable is lost sometimes, and an old one never comes after a new one") {
+TEST_CASE("net: what is unreliable is lost sometimes and comes in any order, but never twice") {
     Pair pair = in_memory({.delay_s = 0.05, .jitter_s = 0.1, .loss = 0.1f});
     pair.connect();
     constexpr int kCount = 2000;
@@ -247,9 +247,20 @@ TEST_CASE("net: what is unreliable is lost sometimes, and an old one never comes
     for (const std::string& text : pair.host.texts()) {
         numbers.push_back(std::stoi(text));
     }
-    CHECK(std::ranges::adjacent_find(numbers, std::ranges::greater_equal{}) == numbers.end());
-    CHECK(numbers.size() < kCount * 9 / 10); // those that arrive late are lost too
-    CHECK(numbers.size() > kCount / 4);
+    CHECK_FALSE(std::ranges::is_sorted(numbers));
+    std::ranges::sort(numbers);
+    CHECK(std::ranges::adjacent_find(numbers) == numbers.end());
+    CHECK(numbers.size() > kCount * 87 / 100);
+    CHECK(numbers.size() < kCount * 93 / 100);
+}
+
+TEST_CASE("net: on sockets, the largest unreliable message arrives whole") {
+    Pair pair(std::make_unique<OnSockets>(5.0));
+    pair.connect();
+    const std::string largest(net::kLargestUnreliable, 'x');
+    pair.host.transport->send(*pair.host.peer(), Delivery::Unreliable, bytes_of(largest));
+    pair.run_until([&] { return !pair.client.texts().empty(); });
+    CHECK(pair.client.texts() == std::vector{largest});
 }
 
 TEST_CASE("net: the same seed gives the same deliveries") {

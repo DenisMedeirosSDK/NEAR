@@ -18,7 +18,7 @@ using Peer = uint32_t;
 
 enum class Delivery : uint8_t {
     Reliable,  // arrives once and in the order sent, however long that takes; any size
-    Unreliable // may be lost, but never arrives after a newer one; at most kLargestUnreliable bytes
+    Unreliable // may be lost, or arrive after a later one, but not twice; at most kLargestUnreliable bytes
 };
 
 // Fits in one datagram of any local network, so losing one never loses half a message.

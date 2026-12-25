@@ -25,6 +25,26 @@ Entity World::create(std::string name) {
     return entity;
 }
 
+bool World::copy_entity(Entity entity, std::string name) {
+    if (name.empty() || names_.contains(name) || registry.valid(entity)) {
+        return false;
+    }
+    if (const Entity created = registry.create(entity); created != entity) {
+        registry.destroy(created);
+        return false;
+    }
+    names_.emplace(name, entity);
+    registry.emplace<Name>(entity, std::move(name));
+    return true;
+}
+
+void World::destroy(Entity entity) {
+    std::string name = registry.get<Name>(entity).value;
+    names_.erase(name);
+    destroyed_this_tick_.emplace_back(entity, std::move(name));
+    registry.destroy(entity);
+}
+
 Entity World::find(std::string_view name) const {
     const auto it = names_.find(name);
     return it == names_.end() ? kNoEntity : it->second;
@@ -100,10 +120,7 @@ void World::spawn_named_later(std::string_view name, json::Value components) {
 void World::flush() {
     for (const Entity entity : pending_destroy_) {
         if (registry.valid(entity)) { // destroyed twice in the same tick is fine
-            std::string name = registry.get<Name>(entity).value;
-            names_.erase(name);
-            destroyed_this_tick_.emplace_back(entity, std::move(name));
-            registry.destroy(entity);
+            destroy(entity);
         }
     }
     pending_destroy_.clear();

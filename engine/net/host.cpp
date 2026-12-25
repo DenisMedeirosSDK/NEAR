@@ -12,12 +12,14 @@ namespace nr::net {
 namespace {
 
 constexpr double kSecondsToGreet = 5.0;
+constexpr uint64_t kTicksPerSnapshot = 2; // 30 a second
 
 } // namespace
 
 Host::Host(std::unique_ptr<ITransport> transport, const Desc& desc)
     : transport_(std::move(transport))
-    , desc_(desc) {}
+    , desc_(desc)
+    , kept_(kSnapshotsKept) {}
 
 void Host::update(double seconds, const World& world, uint32_t open) {
     incoming_.clear();
@@ -118,6 +120,9 @@ void Host::hear_commands(Guest& guest, data::BinaryReader& in) {
         in.fail();
         return;
     }
+    if (header.seen > match_began_ && header.seen <= number_) { // of another match otherwise
+        guest.seen = std::max(guest.seen, header.seen);
+    }
     const auto players = static_cast<size_t>(std::popcount(guest.slots));
     for (uint32_t tick = header.newest - header.ticks + 1; tick <= header.newest && !in.failed(); ++tick) {
         std::vector<PlayerCommand> commands(players);
@@ -151,12 +156,12 @@ void Host::welcome(Peer peer, uint8_t players, const World& world, uint32_t open
         free &= ~lowest;
     }
     std::erase_if(gone_, [&](const SlotCommand& player) { return ((guest.slots >> player.slot) & 1u) != 0; });
-    transport_->send(peer, Delivery::Reliable,
-                     write_message(MessageType::Welcome, Welcome{.slots = guest.slots}).bytes);
     log::info("net", "guest {} joined with {} player(s), slots {:#x}", peer, players, guest.slots);
     forget(peer); // as a stranger
     guests_.push_back(std::move(guest));
-    send_state(peer, world);
+    send(guests_.back(), Delivery::Reliable,
+         write_message(MessageType::Welcome, Welcome{.slots = guests_.back().slots}).bytes);
+    send_state(guests_.back(), world);
 }
 
 void Host::refuse(Peer peer, Ending why) {
@@ -180,17 +185,63 @@ void Host::forget(Peer peer) {
 
 void Host::send_state(const World& world) {
     gone_.clear();
-    for (const Guest& guest : guests_) {
-        send_state(guest.peer, world);
+    ++match_;
+    match_began_ = number_;
+    for (Guest& guest : guests_) {
+        guest.seen = 0;
+        send_state(guest, world);
     }
 }
 
-void Host::send_state(Peer peer, const World& world) {
+void Host::send_state(Guest& guest, const World& world) {
     world.save(scratch_);
-    data::BinaryWriter out;
-    out.pod(MessageType::State);
+    data::BinaryWriter out = write_message(MessageType::State, StateHeader{.match = match_});
     out.raw(scratch_.bytes.data(), scratch_.bytes.size());
-    transport_->send(peer, Delivery::Reliable, out.bytes);
+    send(guest, Delivery::Reliable, out.bytes);
+}
+
+void Host::after_tick(const World& world) {
+    if (guests_.empty() || world.tick % kTicksPerSnapshot != 0) {
+        return;
+    }
+    ++number_;
+    WorldState& now = kept_[number_ % kept_.size()];
+    capture(world, now);
+    for (Guest& guest : guests_) {
+        send_snapshot(guest, now);
+    }
+}
+
+void Host::send_snapshot(Guest& guest, const WorldState& now) {
+    const WorldState nothing;
+    const bool kept = guest.seen != 0 && number_ - guest.seen < kept_.size();
+    data::BinaryWriter whole;
+    data::save(whole, SnapshotHeader{.from = kept ? guest.seen : 0,
+                                     .tick = now.tick,
+                                     .active = now.active,
+                                     .taken = guest.commands.taken()});
+    write_difference(kept ? kept_[guest.seen % kept_.size()] : nothing, now, whole);
+    const size_t pieces = (whole.bytes.size() + kPieceBytes - 1) / kPieceBytes;
+    if (pieces > UINT8_MAX) {
+        log::error("net", "{} bytes changed in the World, too many for a snapshot", whole.bytes.size());
+        return;
+    }
+    for (size_t i = 0; i < pieces; ++i) {
+        const size_t begin = i * kPieceBytes;
+        const size_t size = std::min(kPieceBytes, whole.bytes.size() - begin);
+        data::BinaryWriter out =
+            write_message(MessageType::Snapshot, PieceHeader{.match = match_,
+                                                             .number = number_,
+                                                             .piece = static_cast<uint8_t>(i),
+                                                             .pieces = static_cast<uint8_t>(pieces)});
+        out.raw(whole.bytes.data() + begin, size);
+        send(guest, Delivery::Unreliable, out.bytes);
+    }
+}
+
+void Host::send(Guest& guest, Delivery delivery, std::span<const std::byte> bytes) {
+    guest.sent_bytes += bytes.size();
+    transport_->send(guest.peer, delivery, bytes);
 }
 
 } // namespace nr::net

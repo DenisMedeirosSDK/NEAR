@@ -6,6 +6,7 @@
 #include "net/client.h"
 #include "net/command_queue.h"
 #include "net/transport.h"
+#include "net/world_state.h"
 #include "sim/input.h"
 #include "sim/world.h"
 
@@ -29,6 +30,8 @@ public:
         Peer peer = 0;
         uint32_t slots = 0; // of its players, one bit each
         CommandQueue commands;
+        uint32_t seen = 0; // the last snapshot that it has
+        uint64_t sent_bytes = 0;
     };
 
     Host(std::unique_ptr<ITransport> transport, const Desc& desc);
@@ -40,6 +43,9 @@ public:
     // Once per tick: adds what the players of the guests want. Players who are gone stand still, until
     // someone else enters in their place.
     void commands(std::vector<SlotCommand>& out);
+
+    // After each tick: sends what changed, in every second one.
+    void after_tick(const World& world);
 
     // The World was replaced, such as by another match: everybody goes on from this one, and the players who
     // are gone are not in it.
@@ -67,7 +73,9 @@ private:
     // Out, with the reason.
     void refuse(Peer peer, Ending why);
     void forget(Peer peer);
-    void send_state(Peer peer, const World& world);
+    void send_state(Guest& guest, const World& world);
+    void send_snapshot(Guest& guest, const WorldState& now);
+    void send(Guest& guest, Delivery delivery, std::span<const std::byte> bytes);
 
     std::unique_ptr<ITransport> transport_;
     Desc desc_;
@@ -76,6 +84,10 @@ private:
     std::vector<Stranger> strangers_;
     std::vector<SlotCommand> gone_; // the last of each player who is gone
     Snapshot scratch_;
+    uint32_t match_ = 1;
+    uint32_t number_ = 0;          // of the last snapshot
+    uint32_t match_began_ = 0;     // number_ then
+    std::vector<WorldState> kept_; // the last snapshots, each at its number modulo the size
 };
 
 } // namespace nr::net

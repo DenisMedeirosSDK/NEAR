@@ -9,6 +9,7 @@ near_module(net
         enet.cpp
         host.cpp
         loopback.cpp
+        world_state.cpp
     PUBLIC
         near::core
         near::data

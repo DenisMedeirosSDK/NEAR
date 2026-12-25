@@ -6,7 +6,9 @@
 #include "data/binary.h"
 #include "data/reflect.h"
 #include "net/client.h"
+#include "net/transport.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace nr::net {
@@ -18,11 +20,12 @@ inline constexpr uint32_t kProtocol = 1;
 inline constexpr uint32_t kGreeting = 0x4E45524E; // "NREN"
 
 enum class MessageType : uint8_t {
-    Hello,   // client: who wants to play
-    Welcome, // host: the slots given; the State comes right after
-    Refusal, // host: why not, and it closes
-    State,   // host: a whole World, as a snapshot, to go on from
-    Commands // client, unreliable: what its players want in the last ticks
+    Hello,    // client: who wants to play
+    Welcome,  // host: the slots given; the State comes right after
+    Refusal,  // host: why not, and it closes
+    State,    // host: a whole World, as a snapshot, to go on from
+    Commands, // client, unreliable: what its players want in the last ticks
+    Snapshot  // host, unreliable: a piece of what changed in the World
 };
 
 // These four fields never change place, so any two versions can compare them.
@@ -50,10 +53,40 @@ NR_REFLECT(Refusal, why)
 struct Commands {
     uint32_t newest = 0; // ticks of the client since it joined, from 1
     uint8_t ticks = 0;
+    uint32_t seen = 0; // number of the last snapshot that arrived whole, 0 before the first
 };
-NR_REFLECT(Commands, newest, ticks)
+NR_REFLECT(Commands, newest, ticks, seen)
 
 inline constexpr uint8_t kMostRepeated = 8;
+
+// Goes before the bytes of the World in a State.
+struct StateHeader {
+    uint32_t match = 0; // goes up with each State sent to everyone: snapshots of another one do not count
+};
+NR_REFLECT(StateHeader, match)
+
+// Before each piece. All of them are needed to read any.
+struct PieceHeader {
+    uint32_t match = 0;
+    uint32_t number = 0; // of the snapshot, from 1 and never repeated
+    uint8_t piece = 0;
+    uint8_t pieces = 1;
+};
+NR_REFLECT(PieceHeader, match, number, piece, pieces)
+
+// At the start of the pieces put together; then comes the difference (net/world_state.h).
+struct SnapshotHeader {
+    uint32_t from = 0; // number of the snapshot it is a difference from; 0 is a World with nothing
+    uint64_t tick = 0;
+    uint32_t active = 0;
+    uint32_t taken = 0; // the last tick of the client's commands that is in it
+};
+NR_REFLECT(SnapshotHeader, from, tick, active, taken)
+
+// The type, the header of the piece and these bytes fill one unreliable message.
+inline constexpr size_t kPieceBytes = kLargestUnreliable - 11;
+// Both sides keep this many snapshots, two seconds of them, to make and read differences.
+inline constexpr uint32_t kSnapshotsKept = 64;
 
 template <class T>
 data::BinaryWriter write_message(MessageType type, const T& message) {

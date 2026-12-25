@@ -134,8 +134,9 @@ void Enet::send(Peer peer, Delivery delivery, std::span<const std::byte> bytes) 
     if (found == state_->peers.end()) {
         return;
     }
-    ENetPacket* packet = enet_packet_create(
-        bytes.data(), bytes.size(), reliable ? static_cast<enet_uint32>(ENET_PACKET_FLAG_RELIABLE) : 0);
+    const auto flag =
+        static_cast<enet_uint32>(reliable ? ENET_PACKET_FLAG_RELIABLE : ENET_PACKET_FLAG_UNSEQUENCED);
+    ENetPacket* packet = enet_packet_create(bytes.data(), bytes.size(), flag);
     NR_ASSERT(packet != nullptr, "ENet has no memory for {} bytes", bytes.size());
     if (enet_peer_send(found->second, reliable ? kReliableChannel : kUnreliableChannel, packet) != 0) {
         enet_packet_destroy(packet); // it is closing, which update() will tell

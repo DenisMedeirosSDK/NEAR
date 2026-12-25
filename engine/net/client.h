@@ -5,6 +5,7 @@
 
 #include "data/reflect.h"
 #include "net/transport.h"
+#include "net/world_state.h"
 #include "sim/input.h"
 #include "sim/world.h"
 
@@ -55,7 +56,22 @@ public:
     Ending ending() const { return ending_; }
 
 private:
+    // A snapshot of which not everything arrived yet.
+    struct Pieces {
+        uint32_t number = 0;
+        size_t missing = 0;
+        std::vector<std::vector<std::byte>> pieces;
+    };
+
+    struct Seen {
+        uint32_t number = 0;
+        WorldState state;
+    };
+
     void read(std::span<const std::byte> bytes, World& world);
+    void begin_match(uint32_t match, std::span<const std::byte> state, World& world);
+    void read_piece(data::BinaryReader& in, World& world);
+    void read_snapshot(uint32_t number, std::span<const std::byte> bytes, World& world);
     void end(Ending why);
 
     std::unique_ptr<ITransport> transport_;
@@ -66,6 +82,10 @@ private:
     // The last ticks, the newest at the end, each with a command per player.
     std::deque<std::vector<PlayerCommand>> sent_;
     uint32_t newest_ = 0;
+    uint32_t match_ = 0;
+    std::vector<Pieces> waiting_; // by number
+    std::deque<Seen> seen_;       // by number; the last is the newest that arrived whole
+    WorldState shown_;            // what the World is like
     bool joined_ = false;
     Ending ending_ = Ending::None;
 };

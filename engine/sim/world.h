@@ -94,6 +94,12 @@ public:
     std::optional<uint32_t> find_handle(std::string_view name) const override;
     Result<void> check_asset(std::string_view path) const override;
 
+    // For a World that is a copy of another, over the network: the same entity as there, which must not exist
+    // here. False when the identifier or the name is in use.
+    bool copy_entity(Entity entity, std::string name);
+    // Immediately, outside a tick. Its name is still known, like the ones of flush().
+    void destroy(Entity entity);
+
     // Starts a tick: advances the counter, installs the commands (slots without one get a neutral command)
     // and empties the event queues.
     void begin_tick(std::span<const SlotCommand> commands);

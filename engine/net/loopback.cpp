@@ -16,7 +16,6 @@ constexpr float kMostLoss = 0.9f;
 struct Packet {
     double at = 0.0;
     uint64_t order = 0; // of sending, among everything in the network
-    bool reliable = true;
     Incoming incoming;
 };
 
@@ -25,7 +24,6 @@ struct Pipe {
     std::vector<Packet> on_the_way;
     double open_from = 0.0;     // nothing arrives before the news that the connection exists
     double reliable_from = 0.0; // nor a reliable message before the previous one
-    uint64_t newest = 0;        // order of the last unreliable message delivered
     bool closed = false;        // to the receiver: it asked to close, or was told that it closed
 };
 
@@ -58,15 +56,13 @@ struct Loopback::State {
         }
         at = std::max({at, pipe.open_from, pipe.reliable_from});
         pipe.reliable_from = at;
-        pipe.on_the_way.push_back(
-            {.at = at, .order = ++sent, .reliable = true, .incoming = std::move(incoming)});
+        pipe.on_the_way.push_back({.at = at, .order = ++sent, .incoming = std::move(incoming)});
     }
 
     void push_unreliable(Pipe& pipe, double now, Incoming incoming) {
         const double at = std::max(now + travel(), pipe.open_from);
         if (!lost()) {
-            pipe.on_the_way.push_back(
-                {.at = at, .order = ++sent, .reliable = false, .incoming = std::move(incoming)});
+            pipe.on_the_way.push_back({.at = at, .order = ++sent, .incoming = std::move(incoming)});
         }
     }
 
@@ -95,7 +91,6 @@ public:
             Pipe& out = outgoing(link);
             out.on_the_way.push_back({.at = std::max(now_ + state_.conditions.timeout_s, out.reliable_from),
                                       .order = ++state_.sent,
-                                      .reliable = true,
                                       .incoming = {.kind = Incoming::Kind::Disconnected, .peer = peer}});
         }
         if (is_host()) {
@@ -164,7 +159,6 @@ private:
             link.to_client.on_the_way.push_back(
                 {.at = now_ + state_.conditions.timeout_s,
                  .order = ++state_.sent,
-                 .reliable = true,
                  .incoming = {.kind = Incoming::Kind::Disconnected, .peer = link_}});
             return;
         }
@@ -183,12 +177,6 @@ private:
         for (Packet& packet : arrived) {
             if (pipe.closed) {
                 break;
-            }
-            if (!packet.reliable) {
-                if (packet.order < pipe.newest) {
-                    continue;
-                }
-                pipe.newest = packet.order;
             }
             if (packet.incoming.kind == Incoming::Kind::Disconnected) {
                 pipe.closed = true;

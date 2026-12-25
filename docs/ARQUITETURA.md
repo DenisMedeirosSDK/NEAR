@@ -265,6 +265,7 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 - Quem entra recebe o estado completo, o mesmo do snapshot. Por isso a conexão confere antes a versão do protocolo, o formato do estado e o hash das cenas e prefabs.
 - O cliente não acerta o relógio com o do host: este tem uma fila de comandos por cliente, consome um por tick e, se falta, repete o último.
 - Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 30 Hz, contra o último que o cliente confirmou.
+- O snapshot leva todos os componentes (`engine/net/world_state.h`), comparados byte a byte com o que o cliente já tem: o que não mudou não ocupa nada, e não há lista do que replicar para esquecer de atualizar. Um componente que muda sempre pode ter uma forma menor, em `engine/sim/wire.h`: o `Transform` vai em 15 bytes, com milímetros. A arena com 4 jogadores custa cerca de 12 KB/s por cliente.
 - O cliente interpola as outras entidades e faz predição **só do próprio personagem**. `CharacterVirtual` do Jolt ajuda: ele é atualizado em chamada própria, fora do passo da física, e pode ser ressimulado sozinho.
 - `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
 - Descoberta de partidas por broadcast UDP.
