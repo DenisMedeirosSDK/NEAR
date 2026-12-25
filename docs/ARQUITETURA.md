@@ -54,7 +54,7 @@ NEAR/
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
-    near_headless/              simulação sem GPU: testes e host dedicado
+    near_headless/              simulação sem GPU, para testes
     near_cooker/                cozinha os assets que mudaram
     near_listen/                grava o que se ouviria
     editor/                     ferramenta humana (fase 7)
@@ -261,11 +261,13 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 
 ### 6.3 Rede local
 
-- **Um dos jogadores é o host, com autoridade.** O `near_headless` serve como host dedicado.
-- Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 20-30 Hz.
+- **Quem abre a partida é o host, com autoridade, e joga como os outros.** Não há servidor à parte (pedido do usuário). Se ele sai, a partida acaba para todos.
+- Quem entra recebe o estado completo, o mesmo do snapshot. Por isso a conexão confere antes a versão do protocolo, o formato do estado e o hash das cenas e prefabs.
+- O cliente não acerta o relógio com o do host: este tem uma fila de comandos por cliente, consome um por tick e, se falta, repete o último.
+- Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 30 Hz, contra o último que o cliente confirmou.
 - O cliente interpola as outras entidades e faz predição **só do próprio personagem**. `CharacterVirtual` do Jolt ajuda: ele é atualizado em chamada própria, fora do passo da física, e pode ser ressimulado sozinho.
 - `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
-- Descoberta de partidas por broadcast UDP. Conexão recusada com mensagem clara se versão do protocolo ou hash dos dados divergir.
+- Descoberta de partidas por broadcast UDP.
 
 **Por que não lockstep ou rollback:** exigem determinismo perfeito e, no rollback, ressimular toda a física várias vezes por frame. Na rede local a latência é baixa e o host autoritativo resolve com menos risco. O determinismo e os snapshots deixam a porta aberta se o jogo for, por exemplo, de luta.
 
