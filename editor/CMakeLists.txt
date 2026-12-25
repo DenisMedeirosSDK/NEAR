@@ -6,6 +6,7 @@ add_library(near_editor_core STATIC
     editor.cpp
     gizmo.cpp
     inspector.cpp
+    play.cpp
     viewport.cpp
 )
 add_library(near::editor ALIAS near_editor_core)

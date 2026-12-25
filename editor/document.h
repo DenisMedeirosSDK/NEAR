@@ -41,6 +41,9 @@ public:
 
     const std::string& path() const { return path_; }
 
+    // Where it is, with the folder of the assets.
+    std::filesystem::path file() const;
+
     // Replaced by another one at every change: do not keep it.
     const World& world() const { return *world_; }
 
@@ -121,7 +124,6 @@ private:
 
     Document(Schema schema, const std::filesystem::path& assets, std::string path);
 
-    std::filesystem::path file() const;
     // The member of the scene, after checking that the World has the component.
     Result<json::Value*> component(json::Value& scene, std::string_view entity, std::string_view name) const;
 

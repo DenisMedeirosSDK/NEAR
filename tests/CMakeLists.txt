@@ -46,6 +46,7 @@ add_executable(near_tests
     net/online_test.cpp
     editor/document_test.cpp
     editor/editor_test.cpp
+    editor/play_test.cpp
     editor/viewport_test.cpp
     net/playback_test.cpp
     net/prediction_test.cpp
@@ -84,7 +85,8 @@ add_executable(near_tests
     support/temp_dir.cpp
 )
 target_include_directories(near_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_compile_definitions(near_tests PRIVATE NEAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}" NEAR_GAME="$<TARGET_FILE:near_game>")
+add_dependencies(near_tests near_game)
 target_link_libraries(near_tests PRIVATE near_options near::assets near::audio near::cook near::core near::data near::editor near::game_config near::game_flow near::game_sim near::game_input near::game_net near::game_present near::input near::net near::platform near::render near::rhi near::ui doctest::doctest imgui::imgui)
 
 near_shaders(near_tests

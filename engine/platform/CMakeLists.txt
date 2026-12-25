@@ -4,6 +4,7 @@ find_package(SDL3 CONFIG REQUIRED)
 near_module(platform
     SOURCES
         platform.cpp
+        program.cpp
         virtual_gamepad.cpp
         virtual_keyboard.cpp
     PUBLIC

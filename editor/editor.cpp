@@ -67,14 +67,15 @@ Vec3 mark_color(const World& world, Entity entity) {
 
 } // namespace
 
-Editor::Editor(Document document, render::Renderer& renderer, const game::Folders& folders)
+Editor::Editor(Document document, render::Renderer& renderer, const game::Folders& folders, PlaySettings play)
     : document_(std::move(document))
     , renderer_(renderer)
-    , extractor_(game::loader_for(renderer), folders) {}
+    , extractor_(game::loader_for(renderer), folders)
+    , play_(std::move(play)) {}
 
 Result<std::unique_ptr<Editor>> Editor::create(Document document, render::Renderer& renderer,
-                                               const game::Folders& folders) {
-    std::unique_ptr<Editor> editor(new Editor(std::move(document), renderer, folders));
+                                               const game::Folders& folders, PlaySettings play) {
+    std::unique_ptr<Editor> editor(new Editor(std::move(document), renderer, folders, std::move(play)));
     editor->capture();
     if (!editor->problems_.empty()) {
         return std::unexpected(Error{editor->problems_.begin()->second, {}});
@@ -341,6 +342,10 @@ void Editor::save() {
     problems_[document_.path()] = done.error().to_string();
 }
 
+void Editor::play() {
+    step(play_.start(document_, bots_), "O jogo abriu em outra janela, com a cena como está aqui");
+}
+
 void Editor::step(const Result<void>& done, std::string notice) {
     notice_ = done ? std::move(notice) : done.error().to_string();
 }
@@ -388,6 +393,16 @@ void Editor::draw_toolbar(float width) {
                                                 kMoveStep, kTurnStepDeg, kScaleStep)
                                         .c_str());
         ImGui::SameLine(0.f, 20.f);
+        if (play_.possible()) {
+            if (ImGui::Button("Jogar")) {
+                play();
+            }
+            ImGui::SetItemTooltip("Ctrl+P: a cena como está aqui, mesmo sem salvar, em outra janela");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(90.f);
+            ImGui::SliderInt("robôs", &bots_, 0, 4);
+            ImGui::SameLine(0.f, 20.f);
+        }
         text(document_.changed() ? "mudanças por salvar" : "");
     }
     ImGui::End();
@@ -399,6 +414,9 @@ void Editor::shortcuts() {
     }
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
         save();
+    }
+    if (play_.possible() && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_P)) {
+        play();
     }
     // In a field, they are about what is typed.
     if (ImGui::GetIO().WantTextInput) {
@@ -533,6 +551,13 @@ void Editor::draw_marks() {
 }
 
 void Editor::update(const Input& input) {
+    if (const std::optional<int> code = play_.ended()) {
+        notice_ = *code == 0
+                      ? "O jogo fechou"
+                      : std::format("O jogo parou com o código {}. O motivo está no terminal e, se foi "
+                                    "uma quebra, em .near/reports",
+                                    *code);
+    }
     capture();
     // The scene is seen in what the panels leave free.
     const auto width = static_cast<float>(input.size.width);

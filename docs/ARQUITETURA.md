@@ -388,6 +388,15 @@ O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as pa
 - Cada documento ocupa um retângulo da tela (`Place`), e `1dp` é um pixel numa view de 1080 de altura (`ui::scale_for`).
 - Faltam sombra, filtro, máscara, gradiente livre e recorte em canto redondo. A transparência é misturada em luz, então o branco translúcido clareia mais do que num navegador.
 
+### Editor
+
+- **O documento é um `World` que nunca simula** (`editor/document.h`). Cada mudança altera a cena em JSON, monta um `World` novo pelo leitor de cenas do jogo e grava pelo serializador de sempre. Por isso o que o jogo recusaria, o editor também recusa, com o mesmo motivo, e salvar sem mudar nada não gera diff. Custa 1 ms na arena.
+- **Desfazer guarda o texto da cena** a cada passo, até 64 MB. Um arrasto inteiro é um passo só.
+- **O inspetor não conhece componente nenhum.** A reflexão diz o tipo de cada campo (`engine/data/describe.h`), e um componente novo aparece por estar em `game/sim/schema.cpp`. Se os valores padrão dele não são aceitos, `nr_start` diz com quais começar.
+- **O arquivo pode mudar por fora**, por exemplo por uma IA, com o editor aberto. Sem nada por salvar, o editor mostra o novo; com mudanças dos dois lados, pergunta com qual ficar. Salvar nunca escreve por cima do que não foi visto.
+- **Jogar abre o `near_game` em outro processo**, com a cena como está na tela. Uma queda do jogo não leva o editor. O que não foi salvo vai para `.near/drafts/`, um arquivo por conteúdo, para que o relato de uma partida continue podendo ser refeito.
+- A lógica fica em `editor/`, sem janela, e os testes a usam com mouse e teclado feitos de código. O jogo e a engine não incluem nada dela.
+
 ## 10. Erros, memória e threads
 
 - **Erro esperado** (arquivo ausente, dado inválido, rede): `std::expected<T, Error>`, e `Error` traz contexto.

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import build, watch
 from .common import NEAR_DIR, OUT_DIR, ROOT, NearError, Result, new_log, rel, run
-from .sim import ASSETS, app_exe, cook_assets, resolve_scene
+from .sim import ASSETS, app_exe, cook_assets, game_folders, report_environment, resolve_scene
 
 
 def edit(args) -> Result:
@@ -34,7 +34,10 @@ def edit(args) -> Result:
                *(["--shot", str(picture)] if picture else []),
                *(["--frames", str(args.frames)] if args.frames is not None else []),
                *(["--video-driver", args.video_driver] if args.video_driver else []),
-               *watch.argument(watcher)]
+               *watch.argument(watcher),
+               "--game", str(app_exe("near_game", args.preset)), "--drafts", rel(NEAR_DIR / "drafts"),
+               "--", *game_folders()]
+    env = {**env, **report_environment(args.preset)}
     with watcher:
         result = run(command, env=env, log=log, timeout=args.timeout if limited else None, cwd=ROOT)
     lines = [line for line in result.output.strip().splitlines() if line.strip()]

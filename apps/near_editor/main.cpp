@@ -40,6 +40,9 @@ struct Options {
     std::string cache;
     std::string video_driver;
     std::string watch;
+    std::string game;
+    std::string drafts;
+    std::vector<std::string> game_arguments;
     std::optional<uint64_t> frames;
     nr::platform::Extent size{.width = 1600, .height = 900};
 };
@@ -53,6 +56,9 @@ constexpr std::string_view kUsage =
   --frames N      leave after N frames (default: when the window closes)
   --video-driver D  SDL video driver; offscreen needs no display (default: SDL's choice)
   --watch FILE    where near edit says which files changed (default: none)
+  --game FILE     near_game, for the button that plays (default: no button)
+  --drafts DIR    where scenes that were not saved are written, to be played
+  -- ARGUMENTS    all that follow are for the game
   --assets DIR    folder of the sources (default assets)
   --cooked DIR    folder where near_cooker put the models (default .near/cooked)
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none))";
@@ -74,6 +80,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); i += 2) {
         const std::string_view arg = args[i];
+        if (arg == "--") {
+            options.game_arguments.assign(args.begin() + static_cast<std::ptrdiff_t>(i) + 1, args.end());
+            break;
+        }
         if (i + 1 >= args.size()) {
             std::println(stderr, "error: {} needs a value\n{}", arg, kUsage);
             return std::nullopt;
@@ -95,6 +105,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.video_driver = value;
         } else if (arg == "--watch") {
             options.watch = value;
+        } else if (arg == "--game") {
+            options.game = value;
+        } else if (arg == "--drafts") {
+            options.drafts = value;
         } else if (arg == "--frames") {
             uint64_t frames = 0;
             if (!parse_number(value, frames)) {
@@ -141,7 +155,10 @@ nr::Result<std::unique_ptr<nr::editor::Editor>> open_editor(const Options& optio
     }
     nr::Result<std::unique_ptr<nr::editor::Editor>> editor = nr::editor::Editor::create(
         std::move(*document), renderer,
-        {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)});
+        {.assets = nr::path_from_utf8(options.assets), .cooked = nr::path_from_utf8(options.cooked)},
+        {.game = nr::path_from_utf8(options.game),
+         .drafts = nr::path_from_utf8(options.drafts),
+         .arguments = options.game_arguments});
     if (editor && !options.select.empty()) {
         if (nr::Result<void> selected = (*editor)->select(options.select); !selected) {
             return std::unexpected(std::move(selected).error());

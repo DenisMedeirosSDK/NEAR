@@ -7,6 +7,7 @@
 #include "editor/document.h"
 #include "editor/gizmo.h"
 #include "editor/inspector.h"
+#include "editor/play.h"
 #include "editor/viewport.h"
 #include "game/present/changes.h"
 #include "game/present/extract.h"
@@ -38,7 +39,7 @@ class Editor {
 public:
     // The renderer must stay where it is, and outlive the editor.
     static Result<std::unique_ptr<Editor>> create(Document document, render::Renderer& renderer,
-                                                  const game::Folders& folders);
+                                                  const game::Folders& folders, PlaySettings play = {});
 
     // One frame. Then the renderer draws frame().
     void update(const Input& input);
@@ -49,6 +50,12 @@ public:
 
     // By name, which stays the same when the scene is read again. Empty when nothing is.
     const std::string& selected() const { return selected_; }
+
+    // The game was opened by the button, or Ctrl+P, and has not been closed.
+    bool playing() const { return play_.running(); }
+
+    // The last thing that happened, as in the status line.
+    std::string_view notice() const { return notice_; }
 
     Tool tool() const { return gizmo_.tool; }
 
@@ -81,7 +88,7 @@ public:
     bool flying() const { return flying_; }
 
 private:
-    Editor(Document document, render::Renderer& renderer, const game::Folders& folders);
+    Editor(Document document, render::Renderer& renderer, const game::Folders& folders, PlaySettings play);
 
     // Something of the scene that can be pointed at.
     struct Target {
@@ -96,6 +103,7 @@ private:
     // False when nothing here uses the file.
     Result<bool> reload(const std::string& path);
     void save();
+    void play();
     void step(const Result<void>& done, std::string notice);
     void draw_toolbar(float width);
     void draw_leaving(platform::Extent size);
@@ -126,6 +134,8 @@ private:
     std::string notice_;                          // the last thing that happened, in the status line
     Inspector inspector_;
     Gizmo gizmo_;
+    Play play_;
+    int bots_ = 3;      // of the next match
     bool steps_ = true; // a drag of the gizmo goes in steps; Ctrl is the other way
     bool conflict_ = false;
     bool leaving_ = false;
