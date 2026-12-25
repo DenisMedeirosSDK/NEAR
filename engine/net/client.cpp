@@ -79,7 +79,7 @@ void Client::read(std::span<const std::byte> bytes, World& world) {
     case MessageType::State: {
         StateHeader header;
         data::load(in, header);
-        begin_match(header.match, bytes.subspan(in.position()), world);
+        begin_match(header.match, header.taken, bytes.subspan(in.position()), world);
         return;
     }
     case MessageType::Snapshot:
@@ -95,7 +95,7 @@ void Client::read(std::span<const std::byte> bytes, World& world) {
     }
 }
 
-void Client::begin_match(uint32_t match, std::span<const std::byte> state, World& world) {
+void Client::begin_match(uint32_t match, uint32_t taken, std::span<const std::byte> state, World& world) {
     if (const Result<void> restored = world.restore(state); !restored) {
         log::error("net", "the state the host sent cannot be used: {}", restored.error().to_string());
         end(Ending::Misunderstood);
@@ -104,6 +104,8 @@ void Client::begin_match(uint32_t match, std::span<const std::byte> state, World
     match_ = match;
     waiting_.clear();
     seen_.clear();
+    capture(world, first_);
+    taken_ = taken;
     told_ = world.tick;
     playback_.begin(world);
     joined_ = true;
@@ -183,6 +185,7 @@ void Client::read_snapshot(uint32_t number, std::span<const std::byte> bytes) {
     now.state.tick = header.tick;
     now.state.active = header.active;
     told_ = header.tick;
+    taken_ = header.taken;
     playback_.add(now.state);
     seen_.push_back(std::move(now));
     if (seen_.size() > kSnapshotsKept) {

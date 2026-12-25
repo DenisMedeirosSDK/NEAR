@@ -225,6 +225,8 @@ void write_events(const World& world, data::BinaryWriter& out) {
 }
 
 bool read_events(World& world, std::span<const std::byte> bytes) {
+    // After the ones that are there, which may be of a tick before.
+    const uint32_t first = world.next_event_sequence();
     const std::vector<EventType>& types = world.event_types().types();
     data::BinaryReader in(bytes);
     while (in.remaining() > 0 && !in.failed()) {
@@ -233,7 +235,8 @@ bool read_events(World& world, std::span<const std::byte> bytes) {
             return false;
         }
         for (auto left = in.pod<uint16_t>(); left > 0 && !in.failed(); --left) {
-            types[type].receive(world.registry, in);
+            types[type].receive(world.registry, in, first);
+            world.next_event_sequence();
         }
     }
     return !in.failed();

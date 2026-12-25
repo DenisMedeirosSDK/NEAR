@@ -48,6 +48,7 @@ NEAR/
     audio/  ui/
   game/
     sim/                        regras do jogo (não conhece tela nem som)
+    net/                        o que um jogo em rede precisa saber das regras: a predição
     input/                      dispositivos → jogadores → PlayerCommand
     config/                     arquivos de configuração do próprio jogo
     flow/                       do título ao resultado: menus, pausa e quem joga
@@ -269,7 +270,7 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 - **O cliente tem um `World` comum, que não simula**: `Client::tick` o leva ao tick seguinte do host, com os eventos dele, e `game/present` não sabe que há rede (`engine/net/playback.h`). Entre dois snapshots, o que se move é interpolado; o resto e os eventos já são os do segundo. Quem anda mais de 1 m por tick foi posto em outro lugar, e não passa pelo meio.
 - **Eventos vão no snapshot**: todos os que aconteceram desde o último confirmado. Quem o recebe tem todos os anteriores, e cada um acontece uma vez, no tick certo.
 - O atraso da exibição se ajusta sozinho: se falta o próximo tick, o cliente espera um; se sobra por dois segundos, adianta alguns. Com 100 ms e 5% de perda, fica cerca de 180 ms atrás do host.
-- O cliente interpola as outras entidades e faz predição **só do próprio personagem**. `CharacterVirtual` do Jolt ajuda: ele é atualizado em chamada própria, fora do passo da física, e pode ser ressimulado sozinho.
+- **O próprio personagem não espera a rede.** O cliente interpola as outras entidades e prevê **só** os jogadores daquela máquina (`game/net/prediction.h`): um segundo `World` recebe o estado mais novo do host e refaz nele os comandos ainda não confirmados, com as mesmas funções da simulação (`walk_player`, `start_push`) e o `CharacterVirtual` do Jolt, que anda sem um passo da física. Com o caminho livre, o resultado é o do host. O que não se prevê (um empurrão, o corpo de outro jogador, uma caixa) vira correção, que some aos poucos em um quarto de segundo. Custa 0,04 ms por tick, 0,2 no p99.
 - `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
 - Descoberta de partidas por broadcast UDP.
 

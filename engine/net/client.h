@@ -44,11 +44,9 @@ public:
     // which must have the same components and parts as the host's.
     void update(double seconds, World& world);
 
-    // While in the game, 60 times a second: how many times to call tick().
-    uint32_t due(const World& world) { return playback_.due(world); }
-
-    // Instead of simulating: takes `world` to its next tick, as the host had it, with its events. False when
-    // that tick did not arrive; then nothing moves and nothing happens, but the events before are gone.
+    // While in the game, 60 times a second, instead of simulating: takes `world` to its next tick, as the
+    // host had it, with its events; or a few ticks at once, when it is late. False when the next did not
+    // arrive; then nothing moves and nothing happens, but the events before are gone.
     bool tick(World& world);
 
     // Once per tick, after joining: what the players here want, one command for each of slots(), in order.
@@ -59,6 +57,16 @@ public:
 
     // The slots of this machine's players, one bit each. 0 before joining.
     uint32_t slots() const { return slots_; }
+
+    // The number of the last send().
+    uint32_t sent() const { return newest_; }
+
+    // The newest state of the host, which tick() shows later, its number, and the last send() that is in it.
+    const WorldState& newest() const { return seen_.empty() ? first_ : seen_.back().state; }
+
+    uint32_t newest_number() const { return seen_.empty() ? 0 : seen_.back().number; }
+
+    uint32_t taken() const { return taken_; }
 
     // Another number when `world` was replaced.
     uint32_t match() const { return match_; }
@@ -82,7 +90,7 @@ private:
     };
 
     void read(std::span<const std::byte> bytes, World& world);
-    void begin_match(uint32_t match, std::span<const std::byte> state, World& world);
+    void begin_match(uint32_t match, uint32_t taken, std::span<const std::byte> state, World& world);
     void read_piece(data::BinaryReader& in);
     void read_snapshot(uint32_t number, std::span<const std::byte> bytes);
     void end(Ending why);
@@ -98,7 +106,9 @@ private:
     uint32_t match_ = 0;
     std::vector<Pieces> waiting_; // by number
     std::deque<Seen> seen_;       // by number; the last is the newest that arrived whole
-    uint64_t told_ = 0;           // the last tick whose events arrived
+    WorldState first_;            // of the match, before any other
+    uint32_t taken_ = 0;
+    uint64_t told_ = 0; // the last tick whose events arrived
     Playback playback_;
     bool joined_ = false;
     Ending ending_ = Ending::None;

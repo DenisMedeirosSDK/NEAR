@@ -222,7 +222,7 @@ def net(args) -> Result:
     failure, output = run_headless(args.preset, arguments, "net", args.timeout)
     if failure:
         return failure
-    lines = [line for line in output.strip().splitlines() if line.startswith("client ")]
+    lines = [line for line in output.strip().splitlines() if line.startswith(("client ", "  "))]
     return Result(True, f"{rel(scene)}: {_last_line(output)}", lines, {"scene": rel(scene), "clients": lines})
 
 

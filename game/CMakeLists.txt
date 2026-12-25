@@ -12,6 +12,14 @@ add_library(near::game_sim ALIAS near_game_sim)
 target_include_directories(near_game_sim PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(near_game_sim PUBLIC near::sim near::physics near::nav PRIVATE near_options)
 
+# What a game over the network needs to know of its rules.
+add_library(near_game_net STATIC
+    net/prediction.cpp
+)
+add_library(near::game_net ALIAS near_game_net)
+target_include_directories(near_game_net PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(near_game_net PUBLIC near::game_sim near::net PRIVATE near_options)
+
 # How local devices become commands. Apart from presentation, so that near_headless can check the control file.
 add_library(near_game_input STATIC
     input/controls.cpp

@@ -37,6 +37,13 @@ void attach(World& world, JobSystem& jobs, const Limits& limits = {});
 // bodies back to their Transform, and emits CollisionBegan and CollisionEnded in a fixed order.
 void step(World& world);
 
+// For a World that is a copy and does not step: puts every body and character where the components say,
+// still, and creates and removes the ones that changed.
+void follow(World& world);
+
+// One tick of one character, as in step(), with the rest of the World still. After follow() or step().
+void move_alone(World& world, Entity character);
+
 // The colliders as Jolt has them, as the edges of their triangles: what `near shot --physics` draws.
 enum class DebugKind : uint8_t { Static, Kinematic, Awake, Asleep, Sensor };
 

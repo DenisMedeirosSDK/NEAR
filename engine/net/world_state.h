@@ -49,6 +49,9 @@ bool read_difference(const WorldState& from, data::BinaryReader& in, WorldState&
 std::vector<std::pair<Entity, Transform>> changed_transforms(const World& world, const WorldState& from,
                                                              const WorldState& to);
 
+// All components of an entity again, for who changed them. Nothing when it is not in the state.
+void show_again(World& world, const WorldState& state, Entity entity);
+
 // Makes the World, which is as in `from`, be as in `to`. Its tick and who plays are not touched.
 Result<void> show(World& world, const WorldState& from, const WorldState& to);
 

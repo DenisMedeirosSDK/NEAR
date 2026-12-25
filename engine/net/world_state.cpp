@@ -236,6 +236,16 @@ std::vector<std::pair<Entity, Transform>> changed_transforms(const World& world,
     return changed;
 }
 
+void show_again(World& world, const WorldState& state, Entity entity) {
+    const std::vector<ComponentType>& types = world.components().types();
+    for (const Item& item : std::ranges::equal_range(state.items, entity, {}, &Item::entity)) {
+        if (item.part >= kFirstComponent) {
+            data::BinaryReader in(state.of(item));
+            types[item.part - kFirstComponent].receive(world.registry, entity, in);
+        }
+    }
+}
+
 Result<void> show(World& world, const WorldState& from, const WorldState& to) {
     const std::vector<ComponentType>& types = world.components().types();
     bool good = true;

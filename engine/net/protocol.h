@@ -62,8 +62,9 @@ inline constexpr uint8_t kMostRepeated = 8;
 // Goes before the bytes of the World in a State.
 struct StateHeader {
     uint32_t match = 0; // goes up with each State sent to everyone: snapshots of another one do not count
+    uint32_t taken = 0; // as in SnapshotHeader
 };
-NR_REFLECT(StateHeader, match)
+NR_REFLECT(StateHeader, match, taken)
 
 // Before each piece. All of them are needed to read any.
 struct PieceHeader {

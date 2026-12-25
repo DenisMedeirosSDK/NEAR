@@ -24,4 +24,9 @@ void place_at_start(nr::World& world, nr::Entity player);
 void walk_players(nr::World& world);
 void push_players(nr::World& world);
 
+// The part of one player, which depends on nobody else: a client repeats it ahead of the host. start_push()
+// says whether it pushes in this tick.
+void walk_player(nr::World& world, nr::Entity player);
+bool start_push(nr::World& world, nr::Entity player);
+
 } // namespace game

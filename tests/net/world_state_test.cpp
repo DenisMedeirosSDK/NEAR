@@ -228,17 +228,15 @@ TEST_CASE("net: the World of a client is the host's, through a bad network and w
             joining = host.guests()[0].sent_bytes;
         }
         arrived.insert(client.playback().newest());
-        for (uint32_t due = client.due(there.world); due > 0; --due) {
-            if (!client.tick(there.world)) {
-                longest_wait = std::max(longest_wait, ++wait);
-                continue;
-            }
-            wait = 0;
-            if (arrived.contains(there.world.tick)) { // the others are in between two that did
-                ++new_ones;
-                net::capture(there.world, shown);
-                REQUIRE(same(shown, history[there.world.tick]));
-            }
+        if (!client.tick(there.world)) {
+            longest_wait = std::max(longest_wait, ++wait);
+            continue;
+        }
+        wait = 0;
+        if (arrived.contains(there.world.tick)) { // the others are in between two that did
+            ++new_ones;
+            net::capture(there.world, shown);
+            REQUIRE(same(shown, history[there.world.tick]));
         }
     }
     REQUIRE(client.joined());
@@ -259,9 +257,7 @@ TEST_CASE("net: the World of a client is the host's, through a bad network and w
         next.play(2);
         host.after_tick(next.world);
         client.update(i * kStep, there.world);
-        for (uint32_t due = client.due(there.world); due > 0; --due) {
-            client.tick(there.world);
-        }
+        client.tick(there.world);
         REQUIRE(client.ending() == net::Ending::None);
     }
     CHECK(there.world.tick > 40);

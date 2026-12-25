@@ -22,7 +22,7 @@ public:
     struct Counts {
         uint64_t shown = 0;  // ticks
         uint64_t waits = 0;  // calls that had nothing to show
-        uint64_t extras = 0; // ticks shown together with another, to be less late
+        uint64_t extras = 0; // ticks that went together with another, to be less late
     };
 
     // From the World as it is now.
@@ -33,11 +33,9 @@ public:
     // What happened in a tick, as write_events() gives it; also in order.
     void add_events(uint64_t tick, std::span<const std::byte> bytes);
 
-    // How many times to call tick() now, in a call 60 times a second: 1, unless it is too late.
-    uint32_t due(const World& world);
-
-    // Goes to the next tick. False when it did not arrive yet: then the World stays as it is, without events.
-    // Fails when what arrived does not fit the World.
+    // To be called 60 times a second: goes to the next tick of the host, or a few at once, with the events of
+    // all of them, when it is too late. False when the next did not arrive yet: then the World stays as it
+    // is, without events. Fails when what arrived does not fit the World.
     Result<bool> tick(World& world);
 
     // The newest tick that can be shown.
@@ -46,6 +44,8 @@ public:
     const Counts& counts() const { return counts_; }
 
 private:
+    uint64_t due(const World& world);
+
     struct Moving {
         Entity entity = kNoEntity;
         Transform from;

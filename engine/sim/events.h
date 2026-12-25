@@ -45,9 +45,10 @@ struct EventType {
     void (*clear)(entt::registry& registry) = nullptr;
     void (*collect)(const entt::registry& registry, const data::WriteContext& context, std::string_view name,
                     std::vector<EventLine>& out) = nullptr;
-    // The network: all of them, one after the other. receive() reads one more.
+    // The network: all of them, one after the other. receive() reads one more, and `first` is what the first
+    // of its tick has as its order here.
     uint32_t (*send)(const entt::registry& registry, data::BinaryWriter& out) = nullptr; // how many
-    void (*receive)(entt::registry& registry, data::BinaryReader& in) = nullptr;
+    void (*receive)(entt::registry& registry, data::BinaryReader& in, uint32_t first) = nullptr;
 };
 
 // The list of events, like the component table: explicit, built by the game.
@@ -76,10 +77,11 @@ public:
             }
             return static_cast<uint32_t>(items.size());
         };
-        type.receive = [](entt::registry& registry, data::BinaryReader& in) {
+        type.receive = [](entt::registry& registry, data::BinaryReader& in, uint32_t first) {
             Event<T> event;
             data::load(in, event.sequence);
             data::load(in, event.data);
+            event.sequence += first;
             if (!in.failed()) {
                 registry.ctx().get<EventQueue<T>>().items.push_back(std::move(event));
             }

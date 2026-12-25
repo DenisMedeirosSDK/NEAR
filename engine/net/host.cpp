@@ -197,7 +197,8 @@ void Host::send_state(const World& world) {
 void Host::send_state(Guest& guest, const World& world) {
     guest.since = world.tick;
     world.save(scratch_);
-    data::BinaryWriter out = write_message(MessageType::State, StateHeader{.match = match_});
+    data::BinaryWriter out =
+        write_message(MessageType::State, StateHeader{.match = match_, .taken = guest.commands.taken()});
     out.raw(scratch_.bytes.data(), scratch_.bytes.size());
     send(guest, Delivery::Reliable, out.bytes);
 }

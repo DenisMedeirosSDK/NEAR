@@ -23,6 +23,7 @@ SIMULATION_SIDE = {"core", "data", "sim", "physics", "nav", "net", "assets"}
 # Folder (relative to the repository) -> engine modules it may include.
 OTHER = {
     "game/sim": SIMULATION_SIDE,
+    "game/net": SIMULATION_SIDE,
     "game/input": {"core", "data", "sim", "input"},
     "game/config": {"core", "data"},
     "game/flow": {"core", "data", "sim", "input"},
@@ -35,12 +36,13 @@ OTHER = {
 # presentation.
 GAME = {
     "game/sim": {"game/sim"},
+    "game/net": {"game/sim", "game/net"},
     "game/input": {"game/sim", "game/input"},
     "game/config": {"game/config"},
     "game/flow": {"game/sim", "game/input", "game/config", "game/flow"},
     "game/present": {"game/sim", "game/config", "game/present"},
-    "apps": {"game/sim", "game/input", "game/config", "game/flow", "game/present"},
-    "tests": {"game/sim", "game/input", "game/config", "game/flow", "game/present"},
+    "apps": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
+    "tests": {"game/sim", "game/net", "game/input", "game/config", "game/flow", "game/present"},
 }
 
 # Third-party include prefix -> folders allowed to include it directly.

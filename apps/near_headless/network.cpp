@@ -4,7 +4,10 @@
 #include "core/jobs.h"
 #include "core/log.h"
 #include "core/math.h"
+#include "core/time.h"
+#include "game/net/prediction.h"
 #include "game/sim/bot.h"
+#include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "game/sim/tick.h"
 #include "net/client.h"
@@ -43,12 +46,14 @@ struct Truth {
 
 struct Guest {
     explicit Guest(nr::JobSystem& jobs, nr::Assets& assets)
-        : world(game::make_schema()) {
+        : world(game::make_schema())
+        , prediction(jobs, assets) {
         nr::physics::attach(world, jobs);
         world.assets = &assets;
     }
 
     nr::World world;
+    game::Prediction prediction;
     std::unique_ptr<nr::net::Client> client;
     game::Bots bots;
     uint64_t joined = 0; // tick of the host
@@ -57,15 +62,41 @@ struct Guest {
     uint64_t events = 0;
     uint64_t wrong = 0;        // ticks whose events are not the host's
     std::vector<float> errors; // meters, of each thing that moves in each tick
+    std::vector<double> times; // milliseconds that each tick of the client took
     float largest_error = 0.f;
     std::string where = "nothing moved"; // it was
 };
 
-void compare(Guest& guest, const Truth& truth, const Truth& before) {
-    const std::string seen = nr::write_events(guest.world);
+// The events of the World, without the tick and the order in it: they are others when a client shows two
+// ticks at once.
+std::string what_happened(const nr::World& world) {
+    const std::string lines = nr::write_events(world);
+    std::string out;
+    for (size_t begin = 0; begin < lines.size();) {
+        const size_t end = lines.find('\n', begin) + 1;
+        const size_t type = lines.find("\"type\"", begin);
+        out += lines.substr(type, end - type);
+        begin = end;
+    }
+    return out;
+}
+
+// The client went `ticks` forward, and the first of them is truths[first].
+void compare(Guest& guest, const std::deque<Truth>& truths, size_t first, size_t ticks) {
+    const std::string seen = what_happened(guest.world);
+    std::string expected;
+    for (size_t i = first; i < first + ticks; ++i) {
+        expected += truths[i].events;
+    }
     guest.events += static_cast<uint64_t>(std::ranges::count(seen, '\n'));
-    guest.wrong += seen == truth.events ? 0 : 1;
+    guest.wrong += seen == expected ? 0 : 1;
+    const Truth& truth = truths[first + ticks - 1];
+    const Truth& before = truths[first + ticks - 2];
     for (const auto [entity, transform] : guest.world.registry.view<nr::Transform>().each()) {
+        const auto* player = guest.world.registry.try_get<game::PlayerControlled>(entity);
+        if (player != nullptr && ((guest.client->slots() >> player->slot) & 1u) != 0) {
+            continue; // the prediction moves it
+        }
         const auto there = truth.places.find(entity);
         const auto was = before.places.find(entity);
         if (there == truth.places.end() || was == before.places.end() || there->second == was->second) {
@@ -81,7 +112,7 @@ void compare(Guest& guest, const Truth& truth, const Truth& before) {
 }
 
 Truth truth_of(const nr::World& world) {
-    Truth truth{.events = nr::write_events(world), .places = {}};
+    Truth truth{.events = what_happened(world), .places = {}};
     for (const auto [entity, transform] : world.registry.view<nr::Transform>().each()) {
         truth.places.emplace(entity, transform.position);
     }
@@ -146,11 +177,20 @@ int run_network(const NetworkOptions& options) {
                         guest->world, static_cast<uint8_t>(std::countr_zero(left)), false));
                 }
                 client.send(wanted);
-                for (uint32_t due = client.due(guest->world); due > 0; --due) {
-                    const uint64_t behind = world.tick - guest->world.tick;
-                    if (client.tick(guest->world) && behind < truths.size()) {
-                        compare(*guest, truths[truths.size() - behind], truths[truths.size() - behind - 1]);
-                    }
+                const uint64_t last = guest->world.tick;
+                const nr::Stopwatch showing;
+                const bool moved = client.tick(guest->world);
+                const double time = showing.milliseconds();
+                if (moved && world.tick - last < truths.size()) {
+                    // Before the prediction, which is ahead of all that.
+                    compare(*guest, truths, truths.size() - (world.tick - last), guest->world.tick - last);
+                }
+                const nr::Stopwatch predicting;
+                const nr::Result<void> done = guest->prediction.tick(client, wanted, guest->world);
+                guest->times.push_back(time + predicting.milliseconds());
+                if (!done) {
+                    std::println(stderr, "error: {}", done.error().to_string());
+                    return 1;
                 }
                 guest->behind += world.tick - guest->world.tick;
                 ++guest->calls;
@@ -176,17 +216,23 @@ int run_network(const NetworkOptions& options) {
             continue;
         }
         std::ranges::sort(guest.errors);
+        std::ranges::sort(guest.times);
         const float most = guest.errors.empty() ? 0.f : guest.errors[guest.errors.size() * 99 / 100];
         const double seconds = static_cast<double>(guest.calls) / nr::kTickRate;
         const double behind = static_cast<double>(guest.behind) / static_cast<double>(guest.calls);
+        const game::Prediction::Counts& own = guest.prediction.counts();
         const nr::net::Playback::Counts& counts = guest.client->playback().counts();
         std::println(
             "client {}: slots {:#x}, {:.1f} KB/s, {:.0f} ms behind the host, {} waits and {} extra ticks "
             "of {}, 99% of what moves within {:.3f} m of its place, the worst {:.3f} m ({}), {} events, {} "
-            "ticks with other events",
+            "ticks with other events\n  its own player was corrected {} times in {} ticks, by up to {:.3f} "
+            "m; "
+            "each tick took {:.2f} ms, 99% up to {:.2f} and the slowest {:.2f}",
             i + 1, guest.client->slots(), static_cast<double>(at_host->sent_bytes) / seconds / 1000.0,
             behind * 1000.0 / nr::kTickRate, counts.waits, counts.extras, counts.shown, most,
-            guest.largest_error, guest.where, guest.events, guest.wrong);
+            guest.largest_error, guest.where, guest.events, guest.wrong, own.corrections, own.ticks,
+            own.largest, guest.times[guest.times.size() / 2], guest.times[guest.times.size() * 99 / 100],
+            guest.times.back());
         good = good && guest.wrong == 0;
     }
     std::println("{} client(s), {} ticks, {:.0f} ms each way (+{:.0f}), {:.0f}% lost", guests.size(),

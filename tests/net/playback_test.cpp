@@ -26,6 +26,17 @@ namespace {
 
 constexpr double kStep = 1.0 / 60.0;
 
+// The lines without the tick and the order in it, which are others when two ticks are shown at once.
+std::string what_happened(const std::string& lines) {
+    std::string out;
+    for (size_t begin = 0; begin < lines.size();) {
+        const size_t end = lines.find('\n', begin) + 1;
+        out += lines.substr(lines.find("\"type\"", begin), end - lines.find("\"type\"", begin));
+        begin = end;
+    }
+    return out;
+}
+
 } // namespace
 
 TEST_CASE("net: the client sees every tick once, in order and with its events, through a bad network") {
@@ -59,7 +70,7 @@ TEST_CASE("net: the client sees every tick once, in order and with its events, t
         host.commands(commands);
         here.tick(commands);
         host.after_tick(here.world);
-        events[here.world.tick] = write_events(here.world);
+        events[here.world.tick] = what_happened(write_events(here.world));
         places[here.world.tick] = places_of(here.world);
         client.update(now, there.world);
         if (!client.joined()) {
@@ -68,24 +79,27 @@ TEST_CASE("net: the client sees every tick once, in order and with its events, t
         last = last == 0 ? there.world.tick : last;
         const PlayerCommand wanted = there.bots.command(there.world, 3, false);
         client.send({&wanted, 1});
-        for (uint32_t due = client.due(there.world); due > 0; --due) {
-            const bool moved = client.tick(there.world);
-            REQUIRE(client.ending() == net::Ending::None);
-            const std::string seen = write_events(there.world);
-            if (!moved) {
-                CHECK(there.world.tick == last);
-                CHECK(seen.empty()); // or they would happen twice
-                continue;
-            }
-            REQUIRE(there.world.tick == last + 1);
-            ++last;
-            REQUIRE(seen == events[last]);
-            lines += static_cast<int>(std::ranges::count(seen, '\n'));
-            const std::vector<Vec3> now_there = places_of(there.world);
-            for (size_t slot = 0; slot < now_there.size(); ++slot) {
-                if (places[last][slot] != places[last - 1][slot]) {
-                    errors.push_back(glm::distance(now_there[slot], places[last][slot]));
-                }
+        const bool moved = client.tick(there.world);
+        REQUIRE(client.ending() == net::Ending::None);
+        const std::string seen = what_happened(write_events(there.world));
+        if (!moved) {
+            CHECK(there.world.tick == last);
+            CHECK(seen.empty()); // or they would happen twice
+            continue;
+        }
+        REQUIRE(there.world.tick > last);
+        REQUIRE(there.world.tick <= last + 2); // one more now and then, to be less late
+        std::string expected;
+        for (uint64_t tick = last + 1; tick <= there.world.tick; ++tick) {
+            expected += events[tick];
+        }
+        REQUIRE(seen == expected);
+        last = there.world.tick;
+        lines += static_cast<int>(std::ranges::count(seen, '\n'));
+        const std::vector<Vec3> now_there = places_of(there.world);
+        for (size_t slot = 0; slot < now_there.size(); ++slot) {
+            if (places[last][slot] != places[last - 1][slot]) {
+                errors.push_back(glm::distance(now_there[slot], places[last][slot]));
             }
         }
     }
@@ -139,7 +153,7 @@ TEST_CASE("net: what moves is in between, and what is put elsewhere is there at 
     CHECK(near_to(place(crown), crown_before + Vec3(1.f, 0.f, 0.f)));
 }
 
-TEST_CASE("net: after a pause, the client goes back to a small delay without missing a tick") {
+TEST_CASE("net: after a pause, the client goes back to a small delay without a jump") {
     Machine here;
     here.load_arena();
     here.play(2);
@@ -163,11 +177,10 @@ TEST_CASE("net: after a pause, the client goes back to a small delay without mis
     uint64_t last = there.world.tick;
     for (int i = 0; i < 2400; ++i) {
         host_tick();
-        for (uint32_t due = playback.due(there.world); due > 0; --due) {
-            if (playback.tick(there.world).value()) {
-                REQUIRE(there.world.tick == ++last);
-            }
-        }
+        const bool moved = playback.tick(there.world).value();
+        REQUIRE(there.world.tick >= last + (moved ? 1 : 0));
+        REQUIRE(there.world.tick <= last + 4);
+        last = there.world.tick;
     }
     CHECK(here.world.tick - there.world.tick <= 5);
 }
