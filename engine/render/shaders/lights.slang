@@ -38,7 +38,7 @@ struct LightList
     float z_near;
     uint count;
     uint atlas; // index in textures
-    uint unused;
+    float pixel; // how wide one is, one meter away from the camera
 };
 
 // The first index and how many. `position` is SV_Position.
@@ -71,9 +71,9 @@ float3 arriving(SceneLight light, float3 world, out float3 to_light)
 }
 
 // How much of the light gets to a point: 0 in the shadow of something, 1 in the open. `offset` goes from the light to
-// the point.
+// the point, and `pixel` is how wide the pixel is there, in meters.
 float lit(LightList list, Texture2D atlas, SamplerComparisonState shadows, SceneLight light, float3 world, float3 offset,
-          float3 normal)
+          float3 normal, float pixel)
 {
     if (light.tiles == 0)
     {
@@ -100,9 +100,11 @@ float lit(LightList list, Texture2D atlas, SamplerComparisonState shadows, Scene
     ShadowTile tile = list.tiles[tile_index];
     // A texel of the atlas covers a piece of the surface, so the surface would shade itself in stripes. Moving the
     // point out of it, more where the light comes from the side, avoids that.
+    // Also, the camera and the light draw the mesh with different details. The surface of the one that the camera sees
+    // may be up to a pixel inside the other (choose_lod in engine/render/frame.h).
     float distance = length(offset);
     float cosine = saturate(-dot(offset, normal) / distance);
-    world += normal * (tile.texel * distance * (0.5 + 2.0 * sqrt(1.0 - cosine * cosine)));
+    world += normal * (tile.texel * distance * (0.5 + 2.0 * sqrt(1.0 - cosine * cosine)) + pixel);
     float4 clip = mul(tile.world_to_clip, float4(world, 1.0));
     float2 at = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
     float depth = clip.z / clip.w * 1.001;

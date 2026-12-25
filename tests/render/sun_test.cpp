@@ -80,6 +80,47 @@ TEST_CASE("sun: a pixel covers the same piece of the world wherever the camera g
     }
 }
 
+TEST_CASE("sun: a far model, drawn with less detail than in its shadow, does not shade itself") {
+    std::optional<Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    const Result<MeshId> ball = renderer->add_mesh("ball", assets::make_round(0.9f, 0.f));
+    REQUIRE(ball);
+    Frame frame{.instances = {{.mesh = *ball}}};
+    // From the side of the sun, so that everything in the picture is lit.
+    const Vec3 to_sun = -glm::normalize(frame.sun.direction);
+    // A lamp there would do the same.
+    const Light lamp{.position = to_sun * 6.f, .range = 20.f, .color = Vec3(60.f), .shadow = true};
+    for (const bool by_lamp : {false, true}) {
+        CAPTURE(by_lamp);
+        if (by_lamp) {
+            frame.sun.color = Vec3(0.f);
+            frame.lights = {lamp};
+        }
+        for (const uint32_t size : {60u, 100u, 200u}) {
+            CAPTURE(size);
+            frame.views = {{.camera = look_from(to_sun * 9.f, Vec3(0.f))}};
+            const platform::Extent extent{.width = size, .height = size};
+            frame.quality.sun_cascades = 4;
+            const Result<assets::Picture> with = renderer->capture(frame, extent);
+            frame.quality.sun_cascades = 0;
+            Frame open = frame;
+            for (Light& light : open.lights) {
+                light.shadow = false;
+            }
+            const Result<assets::Picture> without = renderer->capture(open, extent);
+            REQUIRE(with);
+            REQUIRE(without);
+            int darker = 0;
+            for (size_t i = 0; i < with->rgba.size(); ++i) {
+                darker += int{without->rgba[i]} - int{with->rgba[i]} > 6 ? 1 : 0;
+            }
+            CHECK(darker == 0);
+        }
+    }
+}
+
 TEST_CASE("sun: a box hides the floor behind it, and a surface does not shade itself") {
     std::optional<Renderer> renderer = gpu::renderer_or_skip();
     if (!renderer) {

@@ -63,7 +63,7 @@ struct GpuView {
     float z_near;
     uint32_t light_count;
     uint32_t atlas;
-    uint32_t unused;
+    float pixel;
     VkDeviceAddress cascades;
     Vec2 sun_atlas_texel;
     uint32_t cascade_count;
@@ -667,7 +667,7 @@ Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent
             .z_near = view.camera.z_near,
             .light_count = static_cast<uint32_t>(frame.lights.size()),
             .atlas = atlas_,
-            .unused = 0,
+            .pixel = 2.f * std::tan(view.camera.fov_y * 0.5f) / static_cast<float>(rect.extent.height),
             .cascades = cascades,
             .sun_atlas_texel =
                 1.f / glm::max(Vec2(sun_atlas_extent(frame.views.size(), frame.quality)), Vec2(1.f)),
