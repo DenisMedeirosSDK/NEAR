@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-25):** fases 0 a 5 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas e navegação. Rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 6 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação e rede local. O editor ainda é projeto. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -232,7 +232,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 
 ## 6. Multiplayer local
 
-"Local" aqui cobre dois casos: **mesma tela** (até 4 jogadores, tela dividida ou câmera compartilhada) e **rede local**. O primeiro entra cedo; o segundo fica preparado na estrutura e é implementado na fase 6.
+"Local" aqui cobre dois casos: **mesma tela** (até 4 jogadores, tela dividida ou câmera compartilhada) e **rede local**. O primeiro veio na fase 3, e o segundo, na 6. Os dois se misturam: cada PC da partida pode ter mais de uma pessoa.
 
 ### 6.1 Regras válidas desde o primeiro dia
 
