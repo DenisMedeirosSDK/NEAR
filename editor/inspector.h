@@ -49,10 +49,10 @@ private:
     void keep(const Place& place, const Result<void>& done);
     void apply(Document& document, const Place& place, json::Value value);
 
-    Place last_;          // what was changed last
-    Gesture gesture_ = 1; // of the drag, or of the typing, that is going on
-    bool active_ = false; // whether one was, at the end of the last frame
-    Place refused_;       // where a value was not accepted
+    Place last_;               // what was changed last
+    Gesture gesture_ = kAlone; // of the drag, or of the typing, that is going on
+    bool active_ = false;      // whether one was, at the end of the last frame
+    Place refused_;            // where a value was not accepted
     std::string reason_;
     // The angles as they were typed: many of them are the same rotation, and the field must not jump to
     // others while it is dragged.

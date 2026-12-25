@@ -12,6 +12,7 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <filesystem>
 #include <initializer_list>
 #include <memory>
@@ -403,6 +404,56 @@ TEST_CASE("editor: the keyboard duplicates, erases and undoes what is selected")
     desk.type({Key::Delete});
     CHECK(exists("door"));
     CHECK(desk.editor->selected() == "door");
+}
+
+TEST_CASE("editor: dragging a handle moves along its axis, in steps, and is one undo") {
+    std::optional<render::Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    Desk desk(*renderer, kSandbox);
+    const std::string before = desk.editor->document().text();
+    REQUIRE(desk.editor->select("walker"));
+    desk.editor->look_at_selected();
+    desk.rest(3);
+    const auto now = [&] {
+        const World& world = desk.editor->document().world();
+        return world.registry.get<Transform>(world.find("walker"));
+    };
+    const Transform start = now();
+    // The eye looks to -Z, so +X is to the right.
+    const Vec2 arrow = desk.pixel_of("walker") + Vec2{60.f, 0.f};
+    desk.drag(arrow, arrow + Vec2{150.f, 0.f});
+    const float moved = now().position.x - start.position.x;
+    CHECK(moved > 0.2f);
+    CHECK(std::fmod(moved, kMoveStep) == doctest::Approx(0.f));
+    CHECK(now().position.y == start.position.y);
+    CHECK(now().position.z == start.position.z);
+    CHECK(desk.editor->selected() == "walker"); // the drag was not a click in the scene
+    CHECK(desk.editor->document().undo_label() == "walker: transform.position");
+    desk.type({Key::LeftCtrl, Key::Z});
+    CHECK(desk.editor->document().text() == before);
+
+    desk.press(Key::R);
+    CHECK(desk.editor->tool() == Tool::Scale);
+    desk.drag(arrow, arrow + Vec2{60.f, 0.f});
+    CHECK(now().scale.x > 1.2f);
+    CHECK(now().scale.y == 1.f);
+    CHECK(now().position == start.position);
+    desk.type({Key::LeftCtrl, Key::Z});
+    CHECK(desk.editor->document().text() == before);
+
+    // The ring of Z, from the front. Only its nearer half is there: the upper one, as the eye looks down.
+    desk.press(Key::E);
+    CHECK(desk.editor->tool() == Tool::Turn);
+    const Vec2 ring = desk.pixel_of("walker") + Vec2{0.f, -108.f};
+    desk.drag(ring, ring + Vec2{90.f, 20.f});
+    CHECK(std::abs(now().rotation.w) < 0.999f);
+    CHECK(now().rotation.x == doctest::Approx(0.f));
+    CHECK(now().rotation.y == doctest::Approx(0.f));
+    CHECK(now().scale == start.scale);
+    desk.type({Key::LeftCtrl, Key::Z});
+    CHECK(desk.editor->document().text() == before);
 }
 
 TEST_CASE("editor: leaving asks first when there is something to save") {

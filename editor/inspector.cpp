@@ -176,7 +176,7 @@ std::optional<Value> Inspector::edit(const FieldType& field, const Value& value,
 
 void Inspector::apply(Document& document, const Place& place, Value value) {
     if (place != last_) {
-        ++gesture_;
+        gesture_ = document.new_gesture();
         last_ = place;
     }
     keep(place, document.set(place.entity, place.component, place.field, std::move(value), gesture_));
@@ -308,7 +308,7 @@ void Inspector::draw_new_component(Document& document, const std::string& entity
 std::string Inspector::draw(Document& document, const std::string& entity) {
     // Between two drags of the same field there is a moment with nothing active.
     if (!active_) {
-        ++gesture_;
+        gesture_ = document.new_gesture();
     }
     std::string now = draw_name(document, entity);
     const Value* components = document.scene().find("entities")->find(now);

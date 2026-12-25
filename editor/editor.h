@@ -5,6 +5,7 @@
 
 #include "core/error.h"
 #include "editor/document.h"
+#include "editor/gizmo.h"
 #include "editor/inspector.h"
 #include "editor/viewport.h"
 #include "game/present/changes.h"
@@ -48,6 +49,8 @@ public:
 
     // By name, which stays the same when the scene is read again. Empty when nothing is.
     const std::string& selected() const { return selected_; }
+
+    Tool tool() const { return gizmo_.tool; }
 
     // Why the last value typed in the inspector was not accepted, or empty.
     std::string_view refusal() const { return inspector_.refusal(); }
@@ -122,6 +125,8 @@ private:
     std::vector<std::string> prefabs_;            // of the open list
     std::string notice_;                          // the last thing that happened, in the status line
     Inspector inspector_;
+    Gizmo gizmo_;
+    bool steps_ = true; // a drag of the gizmo goes in steps; Ctrl is the other way
     bool conflict_ = false;
     bool leaving_ = false;
     bool left_ = false;

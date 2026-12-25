@@ -22,8 +22,8 @@
 
 namespace nr::editor {
 
-// Dragging something makes many changes, and one undo takes back all of those with the same number. The one
-// who drags picks a new number each time.
+// Dragging something makes many changes, and one undo takes back all of those with the same number, which
+// comes from Document::new_gesture() when the drag begins.
 using Gesture = uint64_t;
 inline constexpr Gesture kAlone = 0;
 
@@ -58,6 +58,9 @@ public:
 
     // The scene as in the file: only what differs from the prefabs and from the defaults.
     const json::Value& scene() const { return scene_; }
+
+    // For a drag that begins.
+    Gesture new_gesture() { return ++gestures_; }
 
     // A change that the scene's reader refuses changes nothing, and the error says why.
     Result<void> set(std::string_view entity, std::string_view component, std::string_view field,
@@ -143,6 +146,7 @@ private:
     std::string path_;
     std::unique_ptr<World> world_;
     uint64_t revision_ = 0;
+    Gesture gestures_ = kAlone;
     json::Value scene_;
     std::vector<Moment> history_;
     size_t now_ = 0;

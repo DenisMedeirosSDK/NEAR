@@ -371,6 +371,23 @@ void Editor::draw_toolbar(float width) {
         if (button("Refazer", !redo.empty(), "Ctrl+Y: " + redo)) {
             step(document_.redo(), "Refeito: " + redo);
         }
+        const auto tool = [&](const char* label, Tool which, const char* about) {
+            if (ImGui::RadioButton(label, gizmo_.tool == which)) {
+                gizmo_.tool = which;
+            }
+            ImGui::SetItemTooltip("%s", about);
+            ImGui::SameLine();
+        };
+        ImGui::Dummy({12.f, 0.f});
+        ImGui::SameLine();
+        tool("Mover", Tool::Move, "W");
+        tool("Girar", Tool::Turn, "E");
+        tool("Escalar", Tool::Scale, "R");
+        ImGui::Checkbox("Em passos", &steps_);
+        ImGui::SetItemTooltip("%s", std::format("{:g} m, {:g}° e {:g} de escala; com Ctrl, o contrário",
+                                                kMoveStep, kTurnStepDeg, kScaleStep)
+                                        .c_str());
+        ImGui::SameLine(0.f, 20.f);
         text(document_.changed() ? "mudanças por salvar" : "");
     }
     ImGui::End();
@@ -532,6 +549,13 @@ void Editor::update(const Input& input) {
     shortcuts();
     draw_toolbar(width);
     draw_entities(down);
+    // Under the panels, which are drawn over it. The mouse is of the camera while it flies.
+    if (const Result<void> moved =
+            gizmo_.draw(document_, flying_ || conflict_ || leaving_ ? std::string() : selected_,
+                        frame_.views.front(), input.size, steps_ != ImGui::GetIO().KeyCtrl);
+        !moved) {
+        notice_ = moved.error().to_string();
+    }
     ImGui::SetNextWindowPos({width - kInspectorWidth, kToolbarHeight});
     ImGui::SetNextWindowSize({kInspectorWidth, down});
     if (document_.world().find(selected_) == kNoEntity) {
@@ -554,7 +578,7 @@ void Editor::update(const Input& input) {
     }
     const render::UiWants wants = renderer_.ui_wants();
 
-    if (input.mouse.left && !was_left_ && !wants.mouse && !flying_) {
+    if (input.mouse.left && !was_left_ && !wants.mouse && !gizmo_.busy() && !flying_) {
         const Target* target = under(input.mouse, input.size);
         reveal_ = target != nullptr;
         selected_ = target != nullptr ? target->name : std::string();
@@ -565,8 +589,16 @@ void Editor::update(const Input& input) {
     was_right_ = input.mouse.right;
     if (flying_) {
         fly(input);
-    } else if (!wants.text && pressed(input.keyboard, Key::F)) {
-        look_at_selected();
+    } else if (!wants.text) {
+        if (pressed(input.keyboard, Key::F)) {
+            look_at_selected();
+        }
+        for (const auto& [key, tool] :
+             {std::pair{Key::W, Tool::Move}, std::pair{Key::E, Tool::Turn}, std::pair{Key::R, Tool::Scale}}) {
+            if (pressed(input.keyboard, key)) {
+                gizmo_.tool = tool;
+            }
+        }
     }
     if (!wants.mouse) {
         camera_.move({0.f, 0.f, input.mouse.wheel * kMetersPerWheelStep});

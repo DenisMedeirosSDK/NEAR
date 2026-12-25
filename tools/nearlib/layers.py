@@ -66,6 +66,7 @@ THIRD_PARTY = {
     "miniaudio.h": {"engine/audio", "engine/cook"},
     "RmlUi/": {"engine/ui"},
     "imgui": {"engine/render", "game/present", "editor", "tests"},
+    "ImGuizmo": {"editor"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},
     "fmt/": set(),  # use std::format

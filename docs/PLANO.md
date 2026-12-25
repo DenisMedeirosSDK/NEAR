@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 7. **Próxima etapa:** 7.8, gizmos.
+**Fase atual:** 7. **Próxima etapa:** 7.9, jogar a partir do editor.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -276,7 +276,7 @@ Resultado: `near edit arena` abre uma janela em que uma pessoa vê a cena, escol
 | [x] | **7.5** O arquivo muda em disco: sem mudança por salvar, recarrega e mantém a seleção; com mudança, avisa e deixa escolher. Asset e prefab também recarregam | Teste grava a cena por fora nos dois casos; nenhum trabalho se perde sem aviso | `feat(editor): recarrega a cena` |
 | [x] | **7.6** Inspetor por reflexão: cada componente e campo, com o tipo certo (número, vetor, cor, lista de opções, asset, entidade), e o que vem do prefab distinto do que a cena mudou | Todo componente do schema aparece, sem código por componente; um campo mudado volta ao valor do prefab | `feat(editor): adiciona inspetor` |
 | [x] | **7.7** Criar, duplicar, renomear e apagar entidades; pôr e tirar componentes | Renomear corrige quem cita a entidade; apagar uma que é citada diz por quem | `feat(editor): cria e apaga entidades` |
-| [ ] | **7.8** Gizmos de mover, girar e escalar, com encaixe em passos; um arrasto é um só desfazer | Teste arrasta um eixo e confere posição e histórico | `feat(editor): adiciona gizmos` |
+| [x] | **7.8** Gizmos de mover, girar e escalar, com encaixe em passos; um arrasto é um só desfazer | Teste arrasta um eixo e confere posição e histórico | `feat(editor): adiciona gizmos` |
 | [ ] | **7.9** Jogar a partir do editor, com o que está na tela, mesmo sem salvar | O jogo abre a cena mudada, em outro processo; fechá-lo ou uma queda dele não afeta o editor | `feat(editor): joga a cena aberta` |
 | [ ] | **7.10** **[VOCÊ]** Usar o editor; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 7` |
 
