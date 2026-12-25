@@ -48,6 +48,7 @@ add_executable(near_tests
     render/reload_test.cpp
     render/renderer_test.cpp
     render/shadows_test.cpp
+    render/skin_test.cpp
     render/sun_test.cpp
     rhi/device_test.cpp
     rhi/frames_test.cpp

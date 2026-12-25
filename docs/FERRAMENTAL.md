@@ -111,7 +111,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 
 ### Shaders
 
-- Um `.slang` por conjunto de entradas, em `engine/render/shaders/`, com `vertex_main` e `fragment_main`. `near_shaders` (`cmake/NearShaders.cmake`) compila cada um num módulo SPIR-V e o embute no executável; o nome é declarado em `engine/render/shaders.h`.
+- Um `.slang` por conjunto de entradas, em `engine/render/shaders/`, com `vertex_main` e `fragment_main`, ou só `compute_main`. `near_shaders` (`cmake/NearShaders.cmake`) compila cada um num módulo SPIR-V e o embute no executável; o nome é declarado em `engine/render/shaders.h`.
 - Shader com aviso não compila, e o `near build` mostra arquivo, linha e motivo. Mudar um `.slang` recompila só ele: 2,3 s com os links.
 - O que o driver compila fica em `.near/cache/pipelines.bin` (`near_game --cache DIR`). Com o arquivo danificado, o jogo avisa e o refaz.
 

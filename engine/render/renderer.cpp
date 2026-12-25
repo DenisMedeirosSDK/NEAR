@@ -7,6 +7,7 @@
 #include "render/lines.h"
 #include "render/passes.h"
 #include "render/scene.h"
+#include "render/skin.h"
 #include "render/tonemap.h"
 #include "render/ui_pass.h"
 #include "rhi/commands.h"
@@ -42,6 +43,7 @@ struct Renderer::Impl {
     std::unique_ptr<rhi::Swapchain> swapchain; // null without a window
     std::unique_ptr<rhi::Frames> frames;
     std::unique_ptr<Scene> scene;
+    std::unique_ptr<SkinPass> skin;
     std::unique_ptr<Lines> lines;
     std::unique_ptr<Tonemap> tonemap;
     std::unique_ptr<DebugUi> debug_ui;
@@ -191,6 +193,10 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
 }
 
 void Renderer::Impl::record(Passes& passes, const Frame& frame) {
+    if (!scene->skin_jobs().empty()) {
+        passes.run({.name = "skin", .color = {}, .depth = {}, .uses = {}},
+                   [&](VkCommandBuffer commands) { skin->run(commands, scene->skin_jobs()); });
+    }
     if (scene->shadow_tiles_to_draw() > 0) {
         passes.run({.name = "shadows",
                     .extent = {.width = kShadowAtlasSize, .height = kShadowAtlasSize},
@@ -313,6 +319,11 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(atlas.error());
     }
     impl->scene->use_shadow_atlas(*atlas);
+    Result<std::unique_ptr<SkinPass>> skin = SkinPass::create(*impl->device);
+    if (!skin) {
+        return std::unexpected(std::move(skin).error());
+    }
+    impl->skin = std::move(*skin);
     Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kLightFormat, kDepthFormat);
     if (!lines) {
         return std::unexpected(std::move(lines).error());
@@ -381,6 +392,9 @@ Result<void> Renderer::replace_shader(std::string_view name, std::span<const uin
     const auto set = [&]() -> Result<void> {
         if (name == "scene") {
             return impl_->scene->set_shader(spirv);
+        }
+        if (name == "skin") {
+            return impl_->skin->set_shader(spirv);
         }
         if (name == "lines") {
             return impl_->lines->set_shader(spirv);
@@ -463,6 +477,10 @@ std::vector<GpuTime> Renderer::gpu_times() const {
 
 std::vector<ViewStats> Renderer::view_stats() const {
     return impl_->scene->stats();
+}
+
+size_t Renderer::meshes_posed() const {
+    return impl_->scene->skin_jobs().size();
 }
 
 size_t Renderer::shadow_tiles_drawn() const {

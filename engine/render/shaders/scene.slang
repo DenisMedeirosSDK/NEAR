@@ -61,8 +61,8 @@ struct Varyings
 [shader("vertex")]
 Varyings vertex_main(uint vertex_index : SV_VulkanVertexID, uint instance_index : SV_VulkanInstanceID)
 {
-    MeshVertex vertex = constants.vertices[vertex_index];
     MeshInstance instance = constants.instances[constants.visible[instance_index]];
+    MeshVertex vertex = constants.vertices[vertex_index + instance.vertex_shift];
 
     Varyings result;
     result.world = world_position(vertex, instance);

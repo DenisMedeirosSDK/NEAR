@@ -123,6 +123,8 @@ public:
 
     // The caller destroys it.
     Result<VkPipeline> create_pipeline(const PipelineDesc& desc);
+    // Of the entry point compute_main.
+    Result<VkPipeline> create_compute_pipeline(std::string_view name, std::span<const uint32_t> code);
 
     // Shared by every pipeline: kPushConstantBytes of push constants, visible to every stage, and the global
     // set of textures and samplers.
@@ -196,6 +198,8 @@ private:
     Result<void> create_allocator();
     Result<void> create_bindless();
     Result<void> create_pipeline_objects();
+    // Also says that a pipeline comes too late when the game is running.
+    Result<VkShaderModule> create_module(std::string_view name, std::span<const uint32_t> code);
     // Records with `record`, submits and waits.
     template <class Record>
     Result<void> run_now(Record&& record);

@@ -13,6 +13,7 @@ near_module(render
         renderer.cpp
         scene.cpp
         shadows.cpp
+        skin.cpp
         sun.cpp
         tonemap.cpp
         ui_pass.cpp
@@ -27,6 +28,7 @@ near_module(render
 near_shaders(near_render
     shaders/lines.slang
     shaders/scene.slang
+    shaders/skin.slang
     shaders/tonemap.slang
     shaders/ui.slang
 )

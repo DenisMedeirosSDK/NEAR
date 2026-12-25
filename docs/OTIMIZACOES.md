@@ -205,7 +205,7 @@ O número de pixels é quase o mesmo; o que multiplica é o trabalho por view: c
 
 ## 7. Animação, áudio e UI
 
-- **[BASE]** Skinning uma vez por frame, em compute, reaproveitado por todas as views e sombras.
+- **[BASE]** Skinning uma vez por frame, em compute, reaproveitado por todas as views e sombras. Medido na fase 5, com modelos de 3,3 mil vértices: 4 deles custam 0,01 ms de GPU, e 32, 0,04, tanto com 1 view como com 4.
 - **[MEDIR]** Reduzir a taxa de animação de personagens pequenos na tela.
 - **[BASE]** Limite de vozes com prioridade, por exemplo 64. Som distante ou mascarado é descartado.
 - **[BASE]** Com vários ouvintes, cada som toca **uma vez**, pelo ouvinte mais próximo. Tocar por jogador soma volume e custo.

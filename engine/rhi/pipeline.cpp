@@ -112,23 +112,56 @@ void Device::end_loading() {
     save_pipeline_cache();
 }
 
-Result<VkPipeline> Device::create_pipeline(const PipelineDesc& desc) {
+Result<VkShaderModule> Device::create_module(std::string_view name, std::span<const uint32_t> code) {
     if (!loading_) {
         log::error("rhi",
                    "the pipeline '{}' was created during the game, which stalls the frame; create it "
                    "while loading",
-                   desc.name);
+                   name);
     }
-    const Stopwatch clock;
-    const VkShaderModuleCreateInfo module_info{.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-                                               .codeSize = desc.code.size_bytes(),
-                                               .pCode = desc.code.data()};
+    const VkShaderModuleCreateInfo info{.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+                                        .codeSize = code.size_bytes(),
+                                        .pCode = code.data()};
     VkShaderModule module = VK_NULL_HANDLE;
-    if (const VkResult result = vkCreateShaderModule(device_, &module_info, nullptr, &module);
+    if (const VkResult result = vkCreateShaderModule(device_, &info, nullptr, &module);
         result != VK_SUCCESS) {
-        return fail("cannot load the shader of the pipeline '{}': {}", desc.name, to_string(result));
+        return fail("cannot load the shader of the pipeline '{}': {}", name, to_string(result));
     }
-    set_name(module, desc.name);
+    set_name(module, name);
+    return module;
+}
+
+Result<VkPipeline> Device::create_compute_pipeline(std::string_view name, std::span<const uint32_t> code) {
+    const Stopwatch clock;
+    const Result<VkShaderModule> module = create_module(name, code);
+    if (!module) {
+        return std::unexpected(module.error());
+    }
+    const VkComputePipelineCreateInfo info{
+        .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                  .stage = VK_SHADER_STAGE_COMPUTE_BIT,
+                  .module = *module,
+                  .pName = "compute_main"},
+        .layout = pipeline_layout_};
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    const VkResult result = vkCreateComputePipelines(device_, pipeline_cache_, 1, &info, nullptr, &pipeline);
+    vkDestroyShaderModule(device_, *module, nullptr);
+    if (result != VK_SUCCESS) {
+        return fail("cannot create the pipeline '{}': {}", name, to_string(result));
+    }
+    set_name(pipeline, name);
+    log::debug("rhi", "pipeline '{}' ready in {:.1f} ms", name, clock.seconds() * 1000.0);
+    return pipeline;
+}
+
+Result<VkPipeline> Device::create_pipeline(const PipelineDesc& desc) {
+    const Stopwatch clock;
+    const Result<VkShaderModule> loaded = create_module(desc.name, desc.code);
+    if (!loaded) {
+        return std::unexpected(loaded.error());
+    }
+    const VkShaderModule module = *loaded;
 
     const std::array stages{
         VkPipelineShaderStageCreateInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,

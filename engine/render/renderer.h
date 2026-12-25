@@ -77,6 +77,9 @@ public:
     // that.
     std::vector<GpuTime> gpu_times() const;
 
+    // How many meshes the last frame moved to a pose: only those that some view or shadow shows.
+    size_t meshes_posed() const;
+
     // What each view of the last frame drew.
     std::vector<ViewStats> view_stats() const;
 

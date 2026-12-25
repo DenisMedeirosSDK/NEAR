@@ -53,6 +53,10 @@ struct Instance {
     MeshId mesh;
     MaterialId material;
     bool shadow = true; // whether it stops the light
+    // The pose of a mesh with a skin, in Frame::joints: as many as its skeleton has. Without them, it stays
+    // as it was made. The parts of a model may share a pose.
+    uint32_t first_joint = 0;
+    uint32_t joint_count = 0;
 };
 
 struct Camera {
@@ -112,6 +116,7 @@ struct Line {
 
 struct Frame {
     std::vector<Instance> instances;
+    std::vector<Mat4> joints; // from where the vertices were made to the pose (assets::to_skin)
     std::vector<Light> lights;
     std::vector<Line> lines;
     std::vector<View> views;
