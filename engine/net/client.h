@@ -1,0 +1,65 @@
+#pragma once
+
+// The side that joins somebody else's game. Its World is a copy: the host decides what happens in it, and
+// whoever draws it does not know the difference (docs/ARQUITETURA.md, section 6.3).
+
+#include "data/reflect.h"
+#include "net/transport.h"
+#include "sim/world.h"
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+namespace nr::net {
+
+// Why it is over.
+enum class Ending : uint8_t {
+    None,
+    Unreachable,   // nobody answered at that address
+    OtherVersion,  // the games speak different protocols, or have other components
+    OtherData,     // same program, but scenes or prefabs are not the same
+    Full,          // no slots for everyone who wanted to come
+    Misunderstood, // one side sent what the other cannot read
+    Lost           // the host closed the game, or stopped answering
+};
+NR_ENUM(Ending, None, Unreachable, OtherVersion, OtherData, Full, Misunderstood, Lost)
+
+class Client {
+public:
+    struct Desc {
+        uint64_t data = 0;   // data_hash() of this machine's assets
+        uint8_t players = 1; // who play on this machine
+    };
+
+    // `transport` is already on its way to the host.
+    Client(std::unique_ptr<ITransport> transport, const Desc& desc);
+
+    // Reads what arrived. Only between ticks: it may replace the whole state of `world`, which must have the
+    // same components and parts as the host's.
+    void update(double seconds, World& world);
+
+    // In the game: `world` is the host's.
+    bool joined() const { return joined_; }
+
+    // The slots of this machine's players, one bit each. 0 before joining.
+    uint32_t slots() const { return slots_; }
+
+    // None while it is not over. Afterwards nothing else happens here.
+    Ending ending() const { return ending_; }
+
+private:
+    void read(std::span<const std::byte> bytes, World& world);
+    void end(Ending why);
+
+    std::unique_ptr<ITransport> transport_;
+    Desc desc_;
+    std::vector<Incoming> incoming_;
+    Peer host_ = 0; // 0 until the connection opens
+    uint32_t slots_ = 0;
+    bool joined_ = false;
+    Ending ending_ = Ending::None;
+};
+
+} // namespace nr::net

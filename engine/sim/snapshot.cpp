@@ -28,6 +28,10 @@ uint64_t schema_hash(const ComponentTable& table, const std::vector<StatePart>& 
 
 } // namespace
 
+uint64_t World::layout_hash() const {
+    return schema_hash(schema_.components, parts_);
+}
+
 void World::save(Snapshot& out) const {
     NR_ASSERT(pending_destroy_.empty() && pending_spawn_.empty(),
               "snapshot in the middle of a tick, before flush");
@@ -44,7 +48,7 @@ void World::save(Snapshot& out) const {
     section("world", [&] {
         writer.pod(kMagic);
         writer.pod(kVersion);
-        writer.pod(schema_hash(schema_.components, parts_));
+        writer.pod(layout_hash());
         writer.pod(tick);
         writer.pod(rng.state);
         writer.pod(rng.increment);
@@ -85,7 +89,7 @@ Result<void> World::restore(std::span<const std::byte> bytes) {
     if (reader.pod<uint32_t>() != kMagic || reader.pod<uint32_t>() != kVersion) {
         return fail("not a NEAR snapshot, or from an older format");
     }
-    if (reader.pod<uint64_t>() != schema_hash(schema_.components, parts_)) {
+    if (reader.pod<uint64_t>() != layout_hash()) {
         return fail("snapshot made by a build with other components or fields; it can only be loaded by the "
                     "same build");
     }

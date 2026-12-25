@@ -3,11 +3,15 @@ find_package(unofficial-enet CONFIG REQUIRED)
 # ENet's header brings the ones of the system's sockets; it stays inside enet.cpp.
 near_module(net
     SOURCES
+        client.cpp
+        data_hash.cpp
         enet.cpp
+        host.cpp
         loopback.cpp
     PUBLIC
         near::core
-    PRIVATE
+        near::data
         near::sim
+    PRIVATE
         unofficial::enet::enet
 )

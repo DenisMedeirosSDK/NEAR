@@ -119,6 +119,9 @@ public:
     void save(Snapshot& out) const;
     // Replaces the whole state. Fails if the snapshot is from another build.
     Result<void> restore(std::span<const std::byte> bytes);
+    // Changes with the components, their fields and the parts: two Worlds with the same one can load each
+    // other's snapshots.
+    uint64_t layout_hash() const;
     // Adds a part to every later snapshot. A snapshot loads only into a World with the same parts.
     void add_state_part(StatePart part);
 

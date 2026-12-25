@@ -40,6 +40,7 @@ add_executable(near_tests
     game/split_screen_test.cpp
     input/devices_test.cpp
     nav/nav_test.cpp
+    net/connection_test.cpp
     net/transport_test.cpp
     physics/physics_test.cpp
     platform/window_test.cpp
