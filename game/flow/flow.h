@@ -1,0 +1,100 @@
+#pragma once
+
+// The program from the title to the end of a match and back: which screen is on, who moves in its menu, and
+// what the simulation receives meanwhile. It knows no window and draws nothing; describe() is what
+// assets/ui/menu.rml shows. The transitions are the table at the top of flow.cpp.
+
+#include "data/json.h"
+#include "data/reflect.h"
+#include "game/config/settings.h"
+#include "game/input/menu.h"
+#include "game/input/players.h"
+#include "input/devices.h"
+#include "sim/input.h"
+#include "sim/world.h"
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace game {
+
+enum class Screen : uint8_t { Title, TitleOptions, Lobby, Playing, Paused, PauseOptions, Results };
+NR_ENUM(Screen, Title, TitleOptions, Lobby, Playing, Paused, PauseOptions, Results)
+
+// The lines of the menus.
+enum class Item : uint8_t {
+    None,
+    Play,
+    Options,
+    Quit,
+    Start,
+    Bots,
+    Back,
+    Volume,
+    Effects,
+    Music,
+    Resume,
+    Leave,
+    Again
+};
+NR_ENUM(Item, None, Play, Options, Quit, Start, Bots, Back, Volume, Effects, Music, Resume, Leave, Again)
+
+enum class FlowTrigger : uint8_t { Join, Options, Back, Start, Pause, Resume, Finish, Again, Leave };
+
+class Flow {
+public:
+    // Title, or Playing to go straight to the match. `bots` play by themselves, in the last of the slots.
+    Flow(Screen first, uint8_t bots, Settings settings);
+
+    // What only the program can do.
+    struct Outcome {
+        bool quit = false;
+        bool new_session = false;      // the simulation starts again from the scene
+        bool settings_changed = false; // and the menu that changes them was left
+    };
+
+    // Once per frame. Also moves `players`: who joins, who lost the device, and what they press in the game.
+    // `mouse_busy` as in LocalPlayers.
+    Outcome update(const nr::input::Devices& devices, float seconds, bool mouse_busy, const nr::World& world,
+                   LocalPlayers& players);
+
+    // What the next tick receives, ordered by slot.
+    void commands(const nr::World& world, LocalPlayers& players, std::vector<nr::SlotCommand>& out);
+
+    // While paused, no tick runs.
+    bool simulates() const { return screen_ != Screen::Paused && screen_ != Screen::PauseOptions; }
+
+    Screen screen() const { return screen_; }
+
+    Item item() const;
+
+    uint8_t bots() const { return bots_; }
+
+    const Settings& settings() const { return settings_; }
+
+    // Whose pause it is, which nobody else ends. Empty when anybody can.
+    std::optional<uint8_t> owner() const { return owner_; }
+
+    // The data of ui/menu.rml, as in ui/menu.json.
+    nr::json::Value describe(const nr::World& world, const LocalPlayers& players) const;
+
+private:
+    void go(FlowTrigger trigger, Outcome& outcome, LocalPlayers& players);
+    void choose(const MenuPress& press, Outcome& outcome, LocalPlayers& players);
+    void adjust(int32_t by, LocalPlayers& players);
+    bool may_use(uint32_t device, const LocalPlayers& players) const;
+    void pause_for_the_lost(Outcome& outcome, LocalPlayers& players);
+
+    Screen screen_;
+    uint8_t bots_;
+    Settings settings_;
+    Settings saved_;
+    MenuReader reader_;
+    size_t selected_ = 0;
+    std::optional<uint8_t> owner_;
+    uint32_t lost_ = 0;  // the slots without a device, one bit each
+    bool again_ = false; // another match was asked for and did not start yet
+};
+
+} // namespace game

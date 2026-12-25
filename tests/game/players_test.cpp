@@ -120,7 +120,7 @@ TEST_CASE("players: keys and mouse become movement and angles") {
 
     // While a tool window has the pointer, only the keys work.
     press(devices.keyboard, Key::MouseLeft);
-    players.update(devices, kFrame, true);
+    players.update(devices, kFrame, {.mouse_busy = true});
     const nr::PlayerCommand busy = players.commands()[0].command;
     CHECK(busy.yaw == command.yaw);
     CHECK((busy.buttons & game::kPush) == 0);

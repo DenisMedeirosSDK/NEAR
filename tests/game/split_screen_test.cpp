@@ -177,12 +177,20 @@ TEST_CASE("image: points, time and messages over each player's view") {
     frame.views = {{.camera = {}, .rect = {}, .slot = 0}};
     check_reference("hud_1", draw(alone), renderer->gpu());
 
-    frame.views.resize(1); // nobody plays: the whole screen asks for a player
-    frame.views[0].rect = {};
-    interface->begin_frame(kTickSeconds);
-    frame.ui.clear();
-    hud.draw(world, {}, kSize, frame.ui);
-    check_reference("hud_nobody", must(renderer->capture(frame, kSize)), renderer->gpu());
+    // The menus, from the example next to the document.
+    json::Value menu = must(ui::example_data(asset_folders().assets, "ui/menu.rml"));
+    REQUIRE(hud.open_menu(menu));
+    const auto draw_menu = [&](std::string_view screen, std::string_view item) {
+        *menu.find("screen") = json::Value::from_string(std::string(screen));
+        *menu.find("item") = json::Value::from_string(std::string(item));
+        interface->begin_frame(kTickSeconds);
+        frame.ui.clear();
+        hud.draw_menu(menu, kSize, frame.ui);
+        return must(renderer->capture(frame, kSize));
+    };
+    check_reference("menu_title", draw_menu("title", "play"), renderer->gpu());
+    check_reference("menu_lobby", draw_menu("lobby", "bots"), renderer->gpu());
+    check_reference("menu_pause_options", draw_menu("pause_options", "music"), renderer->gpu());
 
     // A mistake in a file that was changed with the game open.
     interface->begin_frame(kTickSeconds);

@@ -7,7 +7,6 @@
   "won": false,
   "winner": 0,
   "winner_color": "#ffffff",
-  "again": false,
   "players": [
     {
       "color": "#4d8ce6",

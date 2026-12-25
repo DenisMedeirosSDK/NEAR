@@ -18,7 +18,7 @@ namespace {
 using nr::json::Value;
 
 constexpr std::string_view kPlayer = "ui/hud.rml";
-constexpr std::string_view kTitle = "ui/title.rml";
+constexpr std::string_view kMenu = "ui/menu.rml";
 constexpr std::string_view kNotes = "ui/notes.rml";
 
 std::string color_of(const nr::World& world, nr::Entity player) {
@@ -109,12 +109,11 @@ Value hud_data(const nr::World& world, uint8_t slot) {
     data.add("won", Value::from_bool(finished && winner != nullptr && match.winner == player));
     data.add("winner", Value::from_int(finished && winner != nullptr ? winner->slot + 1 : 0));
     data.add("winner_color", Value::from_string(color_of(world, match.winner)));
-    data.add("again", Value::from_bool(finished && match.ticks > match.result_s * rate));
     data.add("players", players_data(world, slot));
     return data;
 }
 
-nr::Result<Hud::Documents> Hud::open_all(nr::ui::Ui& ui) {
+nr::Result<Hud::Documents> Hud::open_all() const {
     Documents documents;
     // The members and their types; what they say comes before the first drawing.
     Value player = Value::object();
@@ -126,21 +125,22 @@ nr::Result<Hud::Documents> Hud::open_all(nr::ui::Ui& ui) {
     player.add("won", Value::from_bool(false));
     player.add("winner", Value::from_int(0));
     player.add("winner_color", Value::from_string("#ffffff"));
-    player.add("again", Value::from_bool(false));
     player.add("players", Value::array());
     for (std::unique_ptr<nr::ui::Document>& document : documents.players) {
-        nr::Result<std::unique_ptr<nr::ui::Document>> opened = ui.open(kPlayer, player, {});
+        nr::Result<std::unique_ptr<nr::ui::Document>> opened = ui_->open(kPlayer, player, {});
         if (!opened) {
             return std::unexpected(std::move(opened).error());
         }
         document = std::move(*opened);
     }
-    nr::Result<std::unique_ptr<nr::ui::Document>> title = ui.open(kTitle, Value::object(), {});
-    if (!title) {
-        return std::unexpected(std::move(title).error());
+    if (menu_) {
+        nr::Result<std::unique_ptr<nr::ui::Document>> menu = ui_->open(kMenu, *menu_, {});
+        if (!menu) {
+            return std::unexpected(std::move(menu).error());
+        }
+        documents.menu = std::move(*menu);
     }
-    documents.title = std::move(*title);
-    nr::Result<std::unique_ptr<nr::ui::Document>> notes = ui.open(kNotes, notes_data("", {}), {});
+    nr::Result<std::unique_ptr<nr::ui::Document>> notes = ui_->open(kNotes, notes_data("", {}), {});
     if (!notes) {
         return std::unexpected(std::move(notes).error());
     }
@@ -150,7 +150,7 @@ nr::Result<Hud::Documents> Hud::open_all(nr::ui::Ui& ui) {
 
 nr::Result<Hud> Hud::open(nr::ui::Ui& ui) {
     Hud hud(ui);
-    nr::Result<Documents> documents = open_all(ui);
+    nr::Result<Documents> documents = hud.open_all();
     if (!documents) {
         return std::unexpected(std::move(documents).error());
     }
@@ -165,7 +165,7 @@ nr::Result<bool> Hud::reload(std::string_view path) {
     if (!path.ends_with(".rml") && !path.ends_with(".rcss")) {
         return false;
     }
-    nr::Result<Documents> documents = open_all(*ui_);
+    nr::Result<Documents> documents = open_all();
     if (!documents) {
         return std::unexpected(std::move(documents).error());
     }
@@ -178,17 +178,28 @@ void Hud::draw(const nr::World& world, std::span<const nr::render::View> views, 
     if (find_match(world) == nullptr) {
         return;
     }
-    if (views.empty()) {
-        documents_.title->place(whole(size));
-        documents_.title->draw(out);
-        return;
-    }
     for (const nr::render::View& view : views) {
         nr::ui::Document& document = *documents_.players[view.slot];
         document.place(place_of(view, size));
         document.set_data(hud_data(world, view.slot));
         document.draw(out);
     }
+}
+
+nr::Result<void> Hud::open_menu(const Value& data) {
+    nr::Result<std::unique_ptr<nr::ui::Document>> menu = ui_->open(kMenu, data, {});
+    if (!menu) {
+        return std::unexpected(std::move(menu).error());
+    }
+    documents_.menu = std::move(*menu);
+    menu_ = data;
+    return {};
+}
+
+void Hud::draw_menu(const Value& data, nr::platform::Extent size, nr::render::UiLayer& out) {
+    documents_.menu->place(whole(size));
+    documents_.menu->set_data(data);
+    documents_.menu->draw(out);
 }
 
 void Hud::draw_notes(std::string_view notice, std::span<const std::string> problems,

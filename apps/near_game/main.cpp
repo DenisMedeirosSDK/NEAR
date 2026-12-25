@@ -12,6 +12,8 @@
 #include "core/log.h"
 #include "core/profile.h"
 #include "core/time.h"
+#include "game/config/settings.h"
+#include "game/flow/flow.h"
 #include "game/input/controls.h"
 #include "game/input/players.h"
 #include "game/present/camera.h"
@@ -21,7 +23,6 @@
 #include "game/present/hud.h"
 #include "game/present/report.h"
 #include "game/present/sounds.h"
-#include "game/sim/bot.h"
 #include "game/sim/components.h"
 #include "game/sim/events.h"
 #include "game/sim/match.h"
@@ -74,7 +75,9 @@ struct Options {
     std::string reports;
     std::string load_state;
     std::string watch;
+    std::string settings;
     uint8_t bots = 0;
+    bool play = false;
     bool report = false;
     std::optional<uint64_t> frames;
     std::optional<uint64_t> threads;
@@ -99,7 +102,9 @@ constexpr std::string_view kUsage = R"(usage: near_game [options]
   --threads N     worker threads besides the main one (default: 7, or fewer on a small CPU)
   --video-driver NAME  SDL video driver, such as offscreen, which needs no display
   --cache DIR     folder for what is faster to reuse, such as compiled pipelines (default: none)
+  --play          straight to the match, without the menu before it
   --bots K        players who play by themselves, in the last K of the 4 slots (0..4)
+  --settings FILE where the options menu keeps what was chosen (default: nowhere)
   --load-state FILE  continue from a saved state of this build instead of the scene as loaded
   --reports DIR   folder where F8 and crashes write what is needed to see a problem again (default: none)
   --watch FILE    reload what this file says that changed; near run writes it (game/present/changes.h)
@@ -137,6 +142,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         const std::string_view arg = args[i];
         if (arg == "--no-render") {
             options.render = false;
+            continue;
+        }
+        if (arg == "--play") {
+            options.play = true;
             continue;
         }
         if (arg == "--mute") {
@@ -178,6 +187,8 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
             options.load_state = value;
         } else if (arg == "--watch") {
             options.watch = value;
+        } else if (arg == "--settings") {
+            options.settings = value;
         } else if (arg == "--bots") {
             const std::optional<uint64_t> number = parse_number(value);
             if (!number || *number > game::kMaxLocalPlayers) {
@@ -233,7 +244,8 @@ std::string environment(const char* name) {
     return value != nullptr ? value : "";
 }
 
-nr::json::Value describe(const Options& options, const game::LocalPlayers& players, std::string_view gpu) {
+nr::json::Value describe(const Options& options, const game::LocalPlayers& players, uint32_t bots,
+                         std::string_view gpu) {
     nr::json::Value info = nr::json::Value::object();
     info.add("commit", nr::json::Value::from_string(environment("NEAR_COMMIT")));
     info.add("preset", nr::json::Value::from_string(environment("NEAR_PRESET")));
@@ -247,22 +259,11 @@ nr::json::Value describe(const Options& options, const game::LocalPlayers& playe
                                                : *player.device == 0 ? "keyboard and mouse"
                                                                      : "gamepad"));
     }
-    for (uint32_t i = 0; i < options.bots; ++i) {
-        slots.add(std::format("{}", game::kMaxLocalPlayers - options.bots + i),
-                  nr::json::Value::from_string("bot"));
+    for (uint32_t i = 0; i < bots; ++i) {
+        slots.add(std::format("{}", game::kMaxLocalPlayers - bots + i), nr::json::Value::from_string("bot"));
     }
     info.add("players", std::move(slots));
     return info;
-}
-
-// The commands of this tick, by slot: the people first, then the bots.
-void gather_commands(const nr::World& world, uint8_t bots, std::span<const nr::SlotCommand> people,
-                     std::vector<nr::SlotCommand>& commands) {
-    commands.assign(people.begin(), people.end());
-    for (uint32_t i = 0; i < bots; ++i) {
-        const auto slot = static_cast<uint8_t>(game::kMaxLocalPlayers - bots + i);
-        commands.push_back({slot, game::bot_command(world, slot, false)});
-    }
 }
 
 // While it lives, a crash leaves a report.
@@ -353,8 +354,20 @@ int run(const Options& options) {
     if (!report(controls)) {
         return 1;
     }
-    game::LocalPlayers players(std::move(*controls),
-                               static_cast<uint8_t>(game::kMaxLocalPlayers - options.bots));
+    game::LocalPlayers players(std::move(*controls));
+    game::Settings settings;
+    if (!options.settings.empty()) {
+        // Not worth refusing to play.
+        if (const nr::Result<game::Settings> loaded =
+                game::load_settings(nr::path_from_utf8(options.settings))) {
+            settings = *loaded;
+        } else {
+            nr::log::warn("game", "the options are the default ones: {}", loaded.error().to_string());
+        }
+    }
+    const bool straight =
+        options.play || !options.load_state.empty() || game::find_match(session->world) == nullptr;
+    game::Flow flow(straight ? game::Screen::Playing : game::Screen::Title, options.bots, settings);
 
     nr::Result<nr::platform::Platform> platform =
         nr::platform::Platform::create({.video_driver = options.video_driver});
@@ -404,6 +417,9 @@ int run(const Options& options) {
             return 1;
         }
         hud = std::move(*opened);
+        if (!report(hud->open_menu(flow.describe(session->world, players)))) {
+            return 1;
+        }
     }
     nr::render::Frame frame;
     std::vector<game::PlayerLook> looks;
@@ -457,14 +473,14 @@ int run(const Options& options) {
 
     const auto write_report = [&](const nr::World* now, const nr::assets::Picture* picture,
                                   const std::string& crash) {
-        return game::write_report(
-            nr::path_from_utf8(options.reports),
-            {.replay = &session->recorder.replay(),
-             .start_state = session->start_state.bytes,
-             .world = now,
-             .picture = picture,
-             .crash = crash,
-             .info = describe(options, players, renderer ? renderer->gpu() : std::string_view("none"))});
+        return game::write_report(nr::path_from_utf8(options.reports),
+                                  {.replay = &session->recorder.replay(),
+                                   .start_state = session->start_state.bytes,
+                                   .world = now,
+                                   .picture = picture,
+                                   .crash = crash,
+                                   .info = describe(options, players, flow.bots(),
+                                                    renderer ? renderer->gpu() : std::string_view("none"))});
     };
     const CrashReports crash_reports([&](const std::string& what) {
         if (!options.reports.empty()) {
@@ -478,7 +494,6 @@ int run(const Options& options) {
     nr::FixedStep step;
     nr::Stopwatch frame_clock;
     uint64_t frames = 0;
-    bool mouse_released = false; // with Esc, until the window is clicked again
     double dropped = 0.0;
     std::vector<nr::SlotCommand> commands;
     std::string notice;
@@ -585,8 +600,6 @@ int run(const Options& options) {
                 frame_clock.restart(); // the time it took is not a slow frame
             }
         }
-        nr::World& world = session->world;
-        nr::Recorder& recorder = session->recorder;
         const nr::platform::Events events = platform->poll();
         if (events.quit) {
             break;
@@ -599,7 +612,12 @@ int run(const Options& options) {
             }
         }
         ++frames;
-        sounds.set_volumes(panel.volumes);
+        const auto level = [](int32_t volume) {
+            return static_cast<float>(volume) / static_cast<float>(game::kLoudest);
+        };
+        sounds.set_volumes({.master = level(flow.settings().volume),
+                            .effects = level(flow.settings().effects),
+                            .music = level(flow.settings().music)});
         sounds.update();
         if (window->minimized()) {
             // Nothing to show: the game pauses, and the time away does not count.
@@ -612,10 +630,22 @@ int run(const Options& options) {
         if ((events.function_keys & 1u) != 0) {
             panel.open = !panel.open;
         }
-        mouse_released = (mouse_released || events.escape) && !events.mouse.left;
-        const bool mouse_busy = panel.open || mouse_released;
         const size_t playing = players.players().size();
-        players.update(platform->devices(), static_cast<float>(frame_seconds), mouse_busy);
+        const game::Flow::Outcome outcome = flow.update(
+            platform->devices(), static_cast<float>(frame_seconds), panel.open, session->world, players);
+        if (outcome.quit) {
+            break;
+        }
+        if (outcome.settings_changed && !options.settings.empty()) {
+            report(game::save_settings(nr::path_from_utf8(options.settings), flow.settings()));
+        }
+        if (outcome.new_session) {
+            if (const nr::Result<void> restarted = restart(); !restarted) {
+                nr::log::error("game", "the scene goes on as it was: {}", restarted.error().to_string());
+            }
+        }
+        nr::World& world = session->world;
+        nr::Recorder& recorder = session->recorder;
         for (size_t slot = playing; slot < players.players().size(); ++slot) {
             // Someone who was already in a loaded state goes on looking the same way.
             if (const nr::Entity body = game::players_by_slot(world)[slot]; body != nr::kNoEntity) {
@@ -623,9 +653,10 @@ int run(const Options& options) {
                              game::yaw_of(world.registry.get<nr::Transform>(body).rotation));
             }
         }
-        window->capture_mouse(players.uses_mouse() && !mouse_busy);
+        window->capture_mouse(players.uses_mouse() && !panel.open && flow.screen() == game::Screen::Playing);
         gather_looks();
-        const nr::FixedStep::Advance advance = step.advance(frame_seconds);
+        const nr::FixedStep::Advance advance =
+            flow.simulates() ? step.advance(frame_seconds) : nr::FixedStep::Advance{};
         if (advance.dropped_seconds > 0.0) {
             dropped += advance.dropped_seconds;
             nr::log::warn("game", "frame took {:.0f} ms; the simulation slowed down and skipped {:.0f} ms",
@@ -633,7 +664,7 @@ int run(const Options& options) {
         }
         for (uint32_t i = 0; i < advance.ticks; ++i) {
             NR_ZONE("tick");
-            gather_commands(world, options.bots, players.commands(), commands);
+            flow.commands(world, players, commands);
             nr::log::set_tick(world.tick + 1);
             recorder.before_tick(world, commands);
             game::tick(world, commands);
@@ -661,6 +692,7 @@ int run(const Options& options) {
         ui->begin_frame(static_cast<float>(frame_seconds));
         frame.ui.clear();
         hud->draw(world, player_views, size, frame.ui);
+        hud->draw_menu(flow.describe(world, players), size, frame.ui);
         std::vector<std::string> wrong = told;
         for (const auto& [path, problem] : problems) {
             wrong.push_back(problem);

@@ -2,7 +2,6 @@
 
 // Tools for whoever develops the game, person or AI. They read the simulation and never change it.
 
-#include "audio/sounds.h"
 #include "render/renderer.h"
 #include "sim/world.h"
 
@@ -19,7 +18,6 @@ void add_colliders(const nr::World& world, nr::render::Frame& frame);
 struct DebugPanel {
     bool open = false;
     bool colliders = false;
-    nr::audio::Volumes volumes;
     std::array<float, 120> frame_ms{}; // a ring
     size_t next = 0;
 };

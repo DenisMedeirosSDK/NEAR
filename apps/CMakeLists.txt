@@ -5,7 +5,7 @@ add_executable(near_cooker near_cooker/main.cpp)
 target_link_libraries(near_cooker PRIVATE near_options near::cook)
 
 add_executable(near_game near_game/main.cpp)
-target_link_libraries(near_game PRIVATE near_options near::game_input near::game_present near::platform)
+target_link_libraries(near_game PRIVATE near_options near::game_flow near::game_input near::game_present near::platform)
 
 add_executable(near_shot near_shot/main.cpp)
 target_link_libraries(near_shot PRIVATE near_options near::game_present near::ui)

@@ -69,9 +69,6 @@ void draw_debug_panel(DebugPanel& panel, const nr::World& world, const nr::rende
         text(std::format("tick {}, {} entities, {} bodies", world.tick, names != nullptr ? names->size() : 0,
                          nr::physics::body_count(world)));
         ImGui::Checkbox("colliders", &panel.colliders);
-        ImGui::SliderFloat("volume", &panel.volumes.master, 0.f, 1.f, "%.2f");
-        ImGui::SliderFloat("effects", &panel.volumes.effects, 0.f, 1.f, "%.2f");
-        ImGui::SliderFloat("music", &panel.volumes.music, 0.f, 1.f, "%.2f");
     }
     ImGui::End();
 }

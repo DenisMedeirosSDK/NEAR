@@ -18,8 +18,6 @@
     <p class="headline" data-if="winner > 0 &amp;&amp; !won" data-style-color="winner_color">Jogador {{ winner }} venceu</p>
     <p id="respawn" data-if="respawn > 0">Voltando em {{ respawn }}</p>
 
-    <p class="hint" data-if="waiting &amp;&amp; players.size > 1">Enter ou Start: começar a partida</p>
     <p class="hint" data-if="waiting &amp;&amp; players.size == 1">Treino livre: espere mais um jogador</p>
-    <p class="hint" data-if="again">Aperte um botão para jogar de novo</p>
 </body>
 </rml>

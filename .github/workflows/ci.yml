@@ -89,7 +89,7 @@ jobs:
           python tools/near.py replay .near/out/many.replay --verify --threads 3 --preset ${{ matrix.preset }}
       - name: Open the game without a display and replay its report
         run: |
-          python tools/near.py run arena --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
+          python tools/near.py run arena --play --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
           python tools/near.py replay last --verify --preset ${{ matrix.preset }}
       - name: Hear a match without loudspeakers
         run: python tools/near.py listen arena --bots 4 --ticks 1500 --preset ${{ matrix.preset }}

@@ -1,6 +1,7 @@
 #include "game/input/players.h"
 
 #include "core/log.h"
+#include "game/input/menu.h"
 #include "game/sim/buttons.h"
 
 #include <algorithm>
@@ -23,7 +24,20 @@ bool any(const std::vector<Control>& controls, const std::bitset<N>& state) {
 template <class Map, size_t N>
 uint32_t actions(const Map& map, const std::bitset<N>& state) {
     return (any(map.jump, state) ? kJump : 0u) | (any(map.push, state) ? kPush : 0u) |
-           (any(map.run, state) ? kRun : 0u) | (any(map.start, state) ? kStart : 0u);
+           (any(map.run, state) ? kRun : 0u);
+}
+
+// The keys only, when the pointer belongs to a tool window.
+nr::input::Keyboard without_mouse(nr::input::Keyboard keyboard, bool mouse_busy) {
+    using nr::input::Key;
+    if (mouse_busy) {
+        for (const Key key : {Key::MouseLeft, Key::MouseRight, Key::MouseMiddle}) {
+            keyboard.held.reset(static_cast<size_t>(key));
+            keyboard.pressed.reset(static_cast<size_t>(key));
+        }
+        keyboard.mouse_motion = nr::Vec2(0.f);
+    }
+    return keyboard;
 }
 
 } // namespace
@@ -31,23 +45,14 @@ uint32_t actions(const Map& map, const std::bitset<N>& state) {
 LocalPlayers::Intent LocalPlayers::read(const nr::input::Keyboard& keyboard, bool mouse_busy) const {
     using nr::input::Key;
     const KeyboardControls& map = controls_.keyboard;
-    std::bitset<nr::input::kKeyCount> held = keyboard.held;
-    std::bitset<nr::input::kKeyCount> pressed = keyboard.pressed;
-    if (mouse_busy) {
-        for (const Key key : {Key::MouseLeft, Key::MouseRight, Key::MouseMiddle}) {
-            held.reset(static_cast<size_t>(key));
-            pressed.reset(static_cast<size_t>(key));
-        }
-    }
+    const auto [held, pressed, motion] = without_mouse(keyboard, mouse_busy);
     const auto axis = [&](const std::vector<Key>& plus, const std::vector<Key>& minus) {
         return (any(plus, held) ? 1.f : 0.f) - (any(minus, held) ? 1.f : 0.f);
     };
     Intent intent;
     // Two keys at once must not walk faster than one.
     intent.move = nr::input::apply_dead_zone({axis(map.right, map.left), axis(map.forward, map.back)}, 0.f);
-    if (!mouse_busy) {
-        intent.turn = -keyboard.mouse_motion * nr::deg_to_rad(map.look_deg_per_pixel);
-    }
+    intent.turn = -motion * nr::deg_to_rad(map.look_deg_per_pixel);
     intent.held = actions(map, held);
     intent.pressed = actions(map, pressed);
     return intent;
@@ -77,18 +82,22 @@ std::optional<LocalPlayers::Intent> LocalPlayers::read(uint32_t device, const nr
     return gamepad != nullptr ? std::optional(read(*gamepad, seconds)) : std::nullopt;
 }
 
-void LocalPlayers::update(const nr::input::Devices& devices, float seconds, bool mouse_busy) {
+void LocalPlayers::update(const nr::input::Devices& devices, float seconds, const Reading& reading) {
     for (LocalPlayer& player : players_) {
         if (!player.device) {
             continue;
         }
         Buttons& buttons = buttons_[player.slot];
-        const std::optional<Intent> intent = read(*player.device, devices, seconds, mouse_busy);
+        const std::optional<Intent> intent = read(*player.device, devices, seconds, reading.mouse_busy);
         if (!intent) {
             nr::log::info("input", "player {} lost the gamepad; any free device can press a button to go on",
                           player.slot + 1);
             player.device.reset();
             buttons = {};
+            continue;
+        }
+        if (!reading.playing) {
+            buttons = {.ignored = intent->held};
             continue;
         }
         player.yaw = std::remainder(player.yaw + intent->turn.x, 2.f * nr::kPi);
@@ -98,28 +107,52 @@ void LocalPlayers::update(const nr::input::Devices& devices, float seconds, bool
         buttons.held = intent->held & ~buttons.ignored;
         buttons.pending |= intent->pressed;
     }
-    try_join(kKeyboard, read(devices.keyboard, mouse_busy), "keyboard and mouse");
+    if (reading.joining == Joining::Nobody) {
+        return;
+    }
+    const bool returning = reading.joining == Joining::Returning;
+    // Still down from the press that joined, the buttons do nothing until they are up.
+    if (joins(controls_, without_mouse(devices.keyboard, reading.mouse_busy))) {
+        if (const LocalPlayer* player = take_slot(kKeyboard, returning)) {
+            buttons_[player->slot] = {.ignored = read(devices.keyboard, reading.mouse_busy).held};
+        }
+    }
     for (const nr::input::Gamepad& gamepad : devices.gamepads) {
-        try_join(gamepad.id, read(gamepad, seconds), gamepad.name);
+        if (joins(controls_, gamepad)) {
+            if (const LocalPlayer* player = take_slot(gamepad.id, returning)) {
+                buttons_[player->slot] = {.ignored = read(gamepad, seconds).held};
+            }
+        }
     }
 }
 
-void LocalPlayers::try_join(uint32_t device, const Intent& intent, std::string_view name) {
-    if (intent.pressed == 0 || std::ranges::contains(players_, std::optional(device), &LocalPlayer::device)) {
-        return;
+void LocalPlayers::join(uint32_t device) {
+    take_slot(device, false);
+}
+
+void LocalPlayers::clear() {
+    players_.clear();
+    buttons_ = {};
+}
+
+const LocalPlayer* LocalPlayers::take_slot(uint32_t device, bool returning) {
+    if (std::ranges::contains(players_, std::optional(device), &LocalPlayer::device)) {
+        return nullptr;
     }
     auto player = std::ranges::find(players_, std::optional<uint32_t>(), &LocalPlayer::device);
     if (player == players_.end()) {
-        if (players_.size() == max_players_) {
-            return;
+        if (returning || players_.size() >= max_players_) {
+            return nullptr;
         }
-        // Slots are never given back, so the next one is always free.
+        // Nobody leaves alone, so the next slot is always free.
         players_.push_back({.slot = static_cast<uint8_t>(players_.size())});
         player = players_.end() - 1;
     }
     player->device = device;
-    buttons_[player->slot] = {.ignored = intent.held};
-    nr::log::info("input", "player {} plays with {}", player->slot + 1, name);
+    buttons_[player->slot] = {};
+    nr::log::info("input", "player {} plays with {}", player->slot + 1,
+                  device == kKeyboard ? "keyboard and mouse" : "a gamepad");
+    return &*player;
 }
 
 void LocalPlayers::look(uint8_t slot, float yaw) {

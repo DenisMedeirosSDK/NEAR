@@ -255,7 +255,10 @@ def run_game(args) -> Result:
     if not built.ok:
         return built
     arguments = ["--scene", rel(scene), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
-                 "--reports", rel(NEAR_DIR / "reports"), "--bots", str(args.bots)]
+                 "--reports", rel(NEAR_DIR / "reports"), "--settings", rel(NEAR_DIR / "settings.json"),
+                 "--bots", str(args.bots)]
+    if args.play:
+        arguments.append("--play")
     if state:
         arguments += ["--load-state", str(state)]
     if args.report:

@@ -8,7 +8,13 @@
     "jump": ["space"],
     "push": ["mouse_left"],
     "run": ["left_shift"],
-    "start": ["enter"],
+    "pause": ["escape"],
+    "menu_up": ["w", "up"],
+    "menu_down": ["s", "down"],
+    "menu_left": ["a", "left"],
+    "menu_right": ["d", "right"],
+    "menu_accept": ["enter", "space"],
+    "menu_back": ["escape", "backspace"],
     "look_deg_per_pixel": 0.1
   },
   "gamepad": {
@@ -17,7 +23,13 @@
     "jump": ["south"],
     "push": ["west"],
     "run": ["east"],
-    "start": ["start"],
+    "pause": ["start"],
+    "menu_up": ["dpad_up"],
+    "menu_down": ["dpad_down"],
+    "menu_left": ["dpad_left"],
+    "menu_right": ["dpad_right"],
+    "menu_accept": ["south"],
+    "menu_back": ["east"],
     "look_deg_per_second": 200,
     "dead_zone": 0.2
   }

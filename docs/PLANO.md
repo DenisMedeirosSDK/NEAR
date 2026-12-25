@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 5. **Próxima etapa:** 5.7.
+**Fase atual:** 5. **Próxima etapa:** 5.8.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 5 estão detalhadas. As fases 6 e 7 estão em linhas gerais e são detalhadas ao começar cada uma, com o que se aprendeu até lá.
 
@@ -199,7 +199,7 @@ Resultado: o Coroa tem som, menus, personagens animados e partículas, e vai do 
 | [x] | **5.4** Música por streaming e volumes (geral, efeitos, música) | A música repete sem emenda; a leitura do disco fica fora da thread de áudio e da principal | `feat(audio): adiciona música` |
 | [x] | **5.5** Módulo `ui` com RmlUi, desenhado pelo `render`, com fonte de licença livre em `assets/` | Imagem de referência de um documento; `.rml` errado diz arquivo e linha; sem mudança de dado, o layout não é refeito | `feat(ui): adiciona RmlUi` |
 | [x] | **5.6** Placar por jogador em `.rml` e `.rcss`, com hot reload. O ImGui fica só no painel do F1 | Imagens com 1, 2 e 4 jogadores; mudar o `.rcss` muda a tela com o jogo aberto | `feat(game): refaz o placar em RmlUi` |
-| [ ] | **5.7** Fluxo do programa em tabela de estados: menu, entrada dos jogadores, partida, pausa com slot dono, opções de volume, fim e volta ao menu, por teclado ou controle | Teste percorre o fluxo inteiro só com input; o controle que cai pausa em nome do seu slot; o replay de uma partida não muda | `feat(game): adiciona menus` |
+| [x] | **5.7** Fluxo do programa em tabela de estados: menu, entrada dos jogadores, partida, pausa com slot dono, opções de volume, fim e volta ao menu, por teclado ou controle | Teste percorre o fluxo inteiro só com input; o controle que cai pausa em nome do seu slot; o replay de uma partida não muda | `feat(game): adiciona menus` |
 | [ ] | **5.8** Esqueleto e animação do glTF na cozinha, com amostragem dos clipes | A pose num instante é a do arquivo, em teste; arquivo com ossos demais dá erro claro | `feat(cook): importa animações` |
 | [ ] | **5.9** Skinning em compute, uma vez por quadro, para todas as views e sombras | Imagem igual à do mesmo cálculo na CPU; custo com 1 e 4 views | `feat(render): adiciona skinning` |
 | [ ] | **5.10** Mistura e estados de animação em `game/present`, e um personagem no lugar da cápsula: parado, andar, correr, pular, empurrar, cair e vencer | A simulação tem o mesmo hash com e sem animação; imagem de cada estado; as cores dos jogadores continuam legíveis | `feat(game): anima os personagens` |

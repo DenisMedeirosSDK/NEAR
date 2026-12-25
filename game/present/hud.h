@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,10 +33,13 @@ public:
     // When the new one is not valid, the one before stays.
     nr::Result<bool> reload(std::string_view path);
 
-    // `views` are the players' as they are drawn, or empty when nobody plays yet. Draws nothing when the
-    // scene has no match.
+    // `views` are the players' as they are drawn. Draws nothing when the scene has no match.
     void draw(const nr::World& world, std::span<const nr::render::View> views, nr::platform::Extent size,
               nr::render::UiLayer& out);
+
+    // What game::Flow describes, over everything. open_menu() comes first, with what the menu shows then.
+    nr::Result<void> open_menu(const nr::json::Value& data);
+    void draw_menu(const nr::json::Value& data, nr::platform::Extent size, nr::render::UiLayer& out);
 
     // For the person who runs the game and not for a player: one line, when it is not empty, and what is
     // wrong with files that were just changed.
@@ -45,16 +49,17 @@ public:
 private:
     struct Documents {
         std::array<std::unique_ptr<nr::ui::Document>, nr::kMaxPlayers> players;
-        std::unique_ptr<nr::ui::Document> title;
+        std::unique_ptr<nr::ui::Document> menu;
         std::unique_ptr<nr::ui::Document> notes;
     };
 
     explicit Hud(nr::ui::Ui& ui)
         : ui_(&ui) {}
 
-    static nr::Result<Documents> open_all(nr::ui::Ui& ui);
+    nr::Result<Documents> open_all() const;
 
     nr::ui::Ui* ui_;
+    std::optional<nr::json::Value> menu_; // the last, once it is open
     Documents documents_;
 };
 

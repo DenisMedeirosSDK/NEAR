@@ -74,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--frames", type=int, help="quit after N frames (default: when the window closes)")
     p.add_argument("--video-driver", help="SDL video driver; offscreen needs no display")
     p.add_argument("--bots", type=int, default=0, help="players who play by themselves, in the last K of the 4 slots")
+    p.add_argument("--play", action="store_true", help="straight to the match, without the menu before it")
     p.add_argument("--load-state", help="continue from a state file, or from the moment of a report: its folder, or last")
     p.add_argument("--report", action="store_true", help="write a report at the end, as F8 does while playing")
     p.add_argument("--fps", type=int, help="frames per second at most (default: the display's refresh rate)")

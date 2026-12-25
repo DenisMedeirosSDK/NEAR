@@ -1,0 +1,33 @@
+{
+  "screen": "lobby",
+  "item": "start",
+  "bots": 1,
+  "volume": 10,
+  "effects": 7,
+  "music": 3,
+  "owner": 0,
+  "lost": false,
+  "nobody": false,
+  "players": [
+    {
+      "number": 1,
+      "color": "#4d8ce6",
+      "who": "keyboard"
+    },
+    {
+      "number": 2,
+      "color": "#e68c4d",
+      "who": "gamepad"
+    },
+    {
+      "number": 3,
+      "color": "#59bf66",
+      "who": "free"
+    },
+    {
+      "number": 4,
+      "color": "#d966b3",
+      "who": "bot"
+    }
+  ]
+}

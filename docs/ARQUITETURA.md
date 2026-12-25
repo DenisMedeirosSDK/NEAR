@@ -49,6 +49,7 @@ NEAR/
     sim/                        regras do jogo (não conhece tela nem som)
     input/                      dispositivos → jogadores → PlayerCommand
     config/                     arquivos de configuração do próprio jogo
+    flow/                       do título ao resultado: menus, pausa e quem joga
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
@@ -69,7 +70,7 @@ Cada módulo é uma biblioteca estática do CMake. As dependências só descem, 
 
 ```
 apps                near_game · near_headless · editor
-game                game/present · game/input ─► game/sim · game/config
+game                game/present · game/flow ─► game/input ─► game/sim · game/config
 apresentação        render · audio · ui             │
 simulação           physics · net · sim ◄───────────┘
 base                assets · data · input · platform · rhi
@@ -271,6 +272,8 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 
 As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `game/sim/match.h`. A cena que tem um componente `match` tem partida; sem ele, os jogadores só andam. Os valores (pontos, tempos, alcance do empurrão) são campos dos componentes `match`, `crown` e `player_controlled`, e a cena ou o prefab os muda.
 
+O caminho do título ao resultado e de volta é uma tabela de estados em `game/flow/flow.cpp`: `title`, `lobby`, `playing`, `paused`, `results` e as opções. Ela não conhece janela nem desenho: lê os dispositivos, diz o que a simulação recebe a cada tick e descreve a tela em dados, que `ui/menu.rml` mostra. Por isso um teste a percorre inteira só com input. Os menus ficam fora da simulação: pausado, nenhum tick roda, e cada partida começa de um `World` novo, para o replay ter só ela. Quem pede o início da partida à simulação é o fluxo, com `kStart`, que nenhum dispositivo envia. As opções ficam em `.near/settings.json`.
+
 A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
 
 O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as palavras e a aparência, e `game/present/hud.h` diz a cada um os dados do seu jogador. O ImGui fica só no painel do F1.
@@ -333,7 +336,7 @@ O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as pa
 - **`assets/config/sounds.json`** liga cada acontecimento do jogo a um som, com volume, alcance em metros, variação de tom e prioridade (`game/config/sounds.h` lista os campos). `near check` o valida, e ele recarrega com o jogo aberto, assim como cada `.wav`.
 - `game::hear` (`game/present/sounds.h`) lê os eventos do tick e decide o que se ouve, em números. Cada som toca **uma vez**, pelo ouvido mais próximo: as caixas de som são as mesmas para todos. O ouvido fica no corpo do jogador e gira com a câmera dele. `near listen` grava e lista o resultado.
 - **Música** (`engine/audio/music.h`) é lida do disco enquanto toca, 0,4 s à frente, por uma thread própria; a de áudio só pega o que já está na memória, e disco lento vira silêncio, nunca espera. Repete sem emenda, e uma dá lugar à outra depois de sumir em meio segundo. `music_waiting` e `music_match`, no `sounds.json`, dizem qual toca fora e dentro da partida. O arquivo é aberto só a cada leitura, para que `near cook` possa trocá-lo.
-- **Volumes:** geral, efeitos e música (`audio::Volumes`), por enquanto no painel do F1; o menu de opções chega na 5.7.
+- **Volumes:** geral, efeitos e música (`audio::Volumes`), no menu de opções.
 - Sem placa de som, `Output::open` falha e o jogo segue em silêncio, com aviso.
 
 ### UI de jogo
