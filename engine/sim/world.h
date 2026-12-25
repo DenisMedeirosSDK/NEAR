@@ -104,6 +104,10 @@ public:
     // and empties the event queues.
     void begin_tick(std::span<const SlotCommand> commands);
 
+    // The same for a copy, which does not simulate: whoever copies then sets what is different and what
+    // happened. The tick may be the one it is in.
+    void begin_copied_tick(uint64_t of, uint32_t active_players);
+
     // Order of the next event of this tick.
     uint32_t next_event_sequence() { return event_sequence_++; }
 
@@ -145,6 +149,8 @@ private:
     };
 
     void clear_events();
+    // Forgets what belongs to the tick before.
+    void turn_page();
 
     Schema schema_;
     std::vector<StatePart> parts_;
@@ -180,6 +186,11 @@ const std::vector<Event<T>>& events(const World& world) {
 // All events of the current tick as JSON lines: {"tick":5,"seq":0,"type":"expired","data":{...}}, in emission
 // order. What --dump-events writes.
 std::string write_events(const World& world);
+
+// The same in bytes, for a copy of the World; nothing when nothing happened.
+void write_events(const World& world, data::BinaryWriter& out);
+// Adds them to the current tick. False when the bytes make no sense.
+bool read_events(World& world, std::span<const std::byte> bytes);
 
 // The whole state in a file, for the same build to continue from: --save-state and --load-state.
 Result<void> save_state(const World& world, const std::filesystem::path& path);

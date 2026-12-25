@@ -186,7 +186,4 @@ private:
     std::vector<uint32_t> before_;
 };
 
-// Position and scale move in a straight line, and the rotation takes the short way.
-nr::Transform interpolate(const nr::Transform& from, const nr::Transform& to, float alpha);
-
 } // namespace game

@@ -2,7 +2,7 @@
 
 Compiladores, bibliotecas, comandos e processo. O porquê das escolhas estruturais está em [ARQUITETURA.md](ARQUITETURA.md), seção 11.
 
-**Estado (2026-12-25):** fases 0 a 5 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `listen`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
+**Estado (2026-12-25):** fases 0 a 5 concluídas. Presets, vcpkg fixado e os comandos `doctor`, `setup`, `build`, `test`, `check`, `cook`, `sim`, `replay`, `diff-state`, `run`, `shot`, `listen`, `net`, `bench` e `mv` existem; o CI usa todos, menos `diff-state`, `bench` e `mv`.
 
 ---
 
@@ -156,6 +156,7 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `shot <cena ou documento> [--data F.json] [--load-state S] [--tick N] [--camera C] [--players K] [--bots] [--physics] [--nav] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1, com jogadores parados, que aparecem a partir de `--tick 1`, com o placar por cima; com `--bots`, eles jogam; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor); `--nav` desenha por onde se anda (amarelo: a borda; azul: entre polígonos; magenta: portas). Com `ui/sample.rml`, desenha o documento, com os dados do `.json` ao lado ou de `--data`. **Existe** |
 | `listen <cena, replay ou relato> [--ticks N] [--bots K] [--load-state S] [-o F.wav]` | Faz pelo som o que o `shot` faz pela imagem: grava em WAV o que os jogadores ouviriam e lista cada som em texto, com tick, evento, de quem é o ouvido, volume, lado e tom, e a música que toca. O mesmo replay dá o mesmo WAV. Sem jogadores, quem ouve é a primeira câmera da cena. **Existe** |
 | `replay <arquivo ou relato> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
+| `net <cena> [--clients N] [--bots K] [--delay MS] [--jitter MS] [--loss PCT] [--ticks N] [--seed S]` | Joga a cena com bots num host e em N clientes, numa rede em memória com atraso, variação e perda, e diz o que cada cliente recebeu: KB/s, atraso em relação ao host, ticks de espera, erro de posição (com quem e quando foi o pior) e eventos. Falha se algum tick tiver eventos diferentes dos do host. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [nome...] [--runs N] [--update] [--slow-us N]` | Mede cenas fixas (OTIMIZACOES, seção 2) em 1080p, com bots onde há jogadores, no preset `ship`, 5 vezes cada, e compara com `tests/bench/<cpu>_<gpu>.json`; falha se piorar mais de 10%. `--update` grava a referência; `--slow-us` planta uma lentidão, para provar que ela é acusada. Leva 2 minutos. Feche outros programas pesados antes. **Existe** |
 | `mv A B` | Move um asset, ou uma pasta deles, e corrige quem o cita em `assets/`, em `CREDITS.md` e no código, inclusive os links relativos de `.rml` e `.rcss`; o exemplo de um documento vai com ele. Depois carrega e cozinha tudo; se algo quebrou, desfaz a mudança inteira. Lista o que só um leitor corrige: documentos e caminhos montados em partes. **Existe** |
@@ -261,7 +262,7 @@ Jobs:
 3. `check` no Windows: formatação, camadas, `assets/` e clang-tidy, com todos os núcleos do runner.
 4. Em todos os jobs de teste: `near sim` com replay verificado, também com outro número de threads.
 5. Em todos os jobs de teste: `near run` com bots, o driver `offscreen` e `--no-render`, para abrir e fechar o jogo sem tela nem GPU; ele grava um relato, que o `near replay` confere.
-6. Em todos os jobs de teste: `near listen` de uma partida, sem placa de som.
+6. Em todos os jobs de teste: `near listen` de uma partida, sem placa de som. E `near net`, uma partida com três clientes, 100 ms e 5% de perda.
 7. Em `linux-gcc` e `linux-clang`: Vulkan por software (lavapipe) com `NEAR_REQUIRE_GPU=1`. Rodam os testes de GPU e de imagem, `near shot` e `near run` com render, sem tela. Os sanitizers ficam sem ele, porque vigiariam também o driver.
 8. Os testes cozinham os assets em todos os jobs, e o `check` também.
 

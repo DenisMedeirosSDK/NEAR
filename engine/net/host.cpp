@@ -1,5 +1,6 @@
 #include "net/host.h"
 
+#include "core/assert.h"
 #include "core/log.h"
 #include "net/protocol.h"
 
@@ -12,7 +13,6 @@ namespace nr::net {
 namespace {
 
 constexpr double kSecondsToGreet = 5.0;
-constexpr uint64_t kTicksPerSnapshot = 2; // 30 a second
 
 } // namespace
 
@@ -185,6 +185,7 @@ void Host::forget(Peer peer) {
 
 void Host::send_state(const World& world) {
     gone_.clear();
+    happened_.clear();
     ++match_;
     match_began_ = number_;
     for (Guest& guest : guests_) {
@@ -194,6 +195,7 @@ void Host::send_state(const World& world) {
 }
 
 void Host::send_state(Guest& guest, const World& world) {
+    guest.since = world.tick;
     world.save(scratch_);
     data::BinaryWriter out = write_message(MessageType::State, StateHeader{.match = match_});
     out.raw(scratch_.bytes.data(), scratch_.bytes.size());
@@ -201,7 +203,16 @@ void Host::send_state(Guest& guest, const World& world) {
 }
 
 void Host::after_tick(const World& world) {
-    if (guests_.empty() || world.tick % kTicksPerSnapshot != 0) {
+    std::erase_if(happened_, [&](const Happened& before) { return before.tick + kTicksKept <= world.tick; });
+    if (guests_.empty()) {
+        return;
+    }
+    data::BinaryWriter events;
+    write_events(world, events);
+    if (!events.bytes.empty()) {
+        happened_.push_back({.tick = world.tick, .bytes = std::move(events.bytes)});
+    }
+    if (world.tick % kTicksPerSnapshot != 0) {
         return;
     }
     ++number_;
@@ -215,12 +226,24 @@ void Host::after_tick(const World& world) {
 void Host::send_snapshot(Guest& guest, const WorldState& now) {
     const WorldState nothing;
     const bool kept = guest.seen != 0 && number_ - guest.seen < kept_.size();
+    const WorldState& from = kept ? kept_[guest.seen % kept_.size()] : nothing;
+    const uint64_t known = kept ? from.tick : guest.since;
+    const auto first =
+        std::ranges::find_if(happened_, [&](const Happened& what) { return what.tick > known; });
     data::BinaryWriter whole;
     data::save(whole, SnapshotHeader{.from = kept ? guest.seen : 0,
                                      .tick = now.tick,
                                      .active = now.active,
-                                     .taken = guest.commands.taken()});
-    write_difference(kept ? kept_[guest.seen % kept_.size()] : nothing, now, whole);
+                                     .taken = guest.commands.taken(),
+                                     .happened = static_cast<uint8_t>(happened_.end() - first)});
+    for (const Happened& what : std::ranges::subrange(first, happened_.end())) {
+        NR_ASSERT(what.bytes.size() <= UINT16_MAX, "the events of tick {} have {} bytes", what.tick,
+                  what.bytes.size());
+        data::save(whole, EventsHeader{.before = static_cast<uint8_t>(now.tick - what.tick),
+                                       .size = static_cast<uint16_t>(what.bytes.size())});
+        whole.raw(what.bytes.data(), what.bytes.size());
+    }
+    write_difference(from, now, whole);
     const size_t pieces = (whole.bytes.size() + kPieceBytes - 1) / kPieceBytes;
     if (pieces > UINT8_MAX) {
         log::error("net", "{} bytes changed in the World, too many for a snapshot", whole.bytes.size());

@@ -4,6 +4,7 @@
 // whoever draws it does not know the difference (docs/ARQUITETURA.md, section 6.3).
 
 #include "data/reflect.h"
+#include "net/playback.h"
 #include "net/transport.h"
 #include "net/world_state.h"
 #include "sim/input.h"
@@ -39,9 +40,16 @@ public:
     // `transport` is already on its way to the host.
     Client(std::unique_ptr<ITransport> transport, const Desc& desc);
 
-    // Reads what arrived. Only between ticks: it may replace the whole state of `world`, which must have the
-    // same components and parts as the host's.
+    // Reads what arrived. Only between ticks: when a match begins, it replaces the whole state of `world`,
+    // which must have the same components and parts as the host's.
     void update(double seconds, World& world);
+
+    // While in the game, 60 times a second: how many times to call tick().
+    uint32_t due(const World& world) { return playback_.due(world); }
+
+    // Instead of simulating: takes `world` to its next tick, as the host had it, with its events. False when
+    // that tick did not arrive; then nothing moves and nothing happens, but the events before are gone.
+    bool tick(World& world);
 
     // Once per tick, after joining: what the players here want, one command for each of slots(), in order.
     void send(std::span<const PlayerCommand> commands);
@@ -51,6 +59,11 @@ public:
 
     // The slots of this machine's players, one bit each. 0 before joining.
     uint32_t slots() const { return slots_; }
+
+    // Another number when `world` was replaced.
+    uint32_t match() const { return match_; }
+
+    const Playback& playback() const { return playback_; }
 
     // None while it is not over. Afterwards nothing else happens here.
     Ending ending() const { return ending_; }
@@ -70,8 +83,8 @@ private:
 
     void read(std::span<const std::byte> bytes, World& world);
     void begin_match(uint32_t match, std::span<const std::byte> state, World& world);
-    void read_piece(data::BinaryReader& in, World& world);
-    void read_snapshot(uint32_t number, std::span<const std::byte> bytes, World& world);
+    void read_piece(data::BinaryReader& in);
+    void read_snapshot(uint32_t number, std::span<const std::byte> bytes);
     void end(Ending why);
 
     std::unique_ptr<ITransport> transport_;
@@ -85,7 +98,8 @@ private:
     uint32_t match_ = 0;
     std::vector<Pieces> waiting_; // by number
     std::deque<Seen> seen_;       // by number; the last is the newest that arrived whole
-    WorldState shown_;            // what the World is like
+    uint64_t told_ = 0;           // the last tick whose events arrived
+    Playback playback_;
     bool joined_ = false;
     Ending ending_ = Ending::None;
 };

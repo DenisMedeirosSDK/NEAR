@@ -42,6 +42,7 @@ add_executable(near_tests
     nav/nav_test.cpp
     net/commands_test.cpp
     net/connection_test.cpp
+    net/playback_test.cpp
     net/transport_test.cpp
     net/world_state_test.cpp
     physics/physics_test.cpp

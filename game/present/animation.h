@@ -68,8 +68,9 @@ struct Situation {
     float run_speed = 7.f;
     float jump_speed = 5.f;
     bool on_ground = true;
-    bool jumped = false; // in this tick, as the next three
-    bool pushes = false; // also when nobody is in reach
+    int32_t push_wait =
+        0;               // of PlayerControlled: when it goes up, there was a push, even with nobody in reach
+    bool jumped = false; // in this tick, as the next two
     bool was_pushed = false;
     bool placed = false; // at a start point
     bool won = false;    // the match is over, and this is the winner
@@ -94,14 +95,15 @@ private:
     void compute(const Rig& rig, const Situation& now);
 
     Motion motion_ = Motion::Ground;
-    int32_t ticks_ = 0;    // in the motion
-    int32_t airborne_ = 0; // ticks since the ground was left
-    int32_t push_ = -1;    // ticks since the push, or none
-    float cycle_ = 0.f;    // of the steps, 0 to 1
-    float turned_ = 0.f;   // of the legs, toward where the body goes, in radians
-    float idle_ = 0.f;     // seconds
-    bool fresh_ = true;    // nothing was shown yet
-    int32_t fading_ = 0;   // ticks left of the change from fade_from_
+    int32_t ticks_ = 0;     // in the motion
+    int32_t airborne_ = 0;  // ticks since the ground was left
+    int32_t push_ = -1;     // ticks since the push, or none
+    int32_t push_wait_ = 0; // the last one
+    float cycle_ = 0.f;     // of the steps, 0 to 1
+    float turned_ = 0.f;    // of the legs, toward where the body goes, in radians
+    float idle_ = 0.f;      // seconds
+    bool fresh_ = true;     // nothing was shown yet
+    int32_t fading_ = 0;    // ticks left of the change from fade_from_
     std::vector<nr::assets::JointPose> fade_from_;
     std::vector<nr::assets::JointPose> before_;
     std::vector<nr::assets::JointPose> now_;

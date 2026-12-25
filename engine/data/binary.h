@@ -85,6 +85,11 @@ public:
         return text;
     }
 
+    void skip(size_t size) {
+        failed_ = failed_ || size > bytes_.size() - pos_;
+        pos_ += failed_ ? 0 : size;
+    }
+
     // For checks the reader cannot make, such as a count larger than what is left.
     void fail() { failed_ = true; }
 

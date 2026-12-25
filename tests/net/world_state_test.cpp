@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdint>
 #include <ostream> // doctest prints std::string_view with operator<<
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -142,6 +143,7 @@ TEST_CASE("net: a World follows another from one state to the next") {
             here.world.destroy(here.world.find("player_2"));
         }
         net::capture(here.world, now);
+        there.world.begin_copied_tick(now.tick, now.active);
         const Result<void> done = net::show(there.world, shown, now);
         REQUIRE_MESSAGE(done, (done ? "" : done.error().to_string()));
         shown = now;
@@ -199,7 +201,7 @@ TEST_CASE("net: the World of a client is the host's, through a bad network and w
     std::vector<WorldState> history(kTicks + 1); // by tick
     std::vector<SlotCommand> commands;
     WorldState shown;
-    uint64_t last = 0;
+    std::set<uint64_t> arrived;
     int new_ones = 0;
     int longest_wait = 0;
     int wait = 0;
@@ -225,16 +227,19 @@ TEST_CASE("net: the World of a client is the host's, through a bad network and w
         if (joining == 0 && i > 120) {
             joining = host.guests()[0].sent_bytes;
         }
-        if (there.world.tick == last) {
-            longest_wait = std::max(longest_wait, ++wait);
-            continue;
+        arrived.insert(client.playback().newest());
+        for (uint32_t due = client.due(there.world); due > 0; --due) {
+            if (!client.tick(there.world)) {
+                longest_wait = std::max(longest_wait, ++wait);
+                continue;
+            }
+            wait = 0;
+            if (arrived.contains(there.world.tick)) { // the others are in between two that did
+                ++new_ones;
+                net::capture(there.world, shown);
+                REQUIRE(same(shown, history[there.world.tick]));
+            }
         }
-        wait = 0;
-        CHECK(there.world.tick > last);
-        last = there.world.tick;
-        ++new_ones;
-        net::capture(there.world, shown);
-        REQUIRE(same(shown, history[last]));
     }
     REQUIRE(client.joined());
     CHECK(new_ones > 700); // of the 900 that were sent; late ones do not count
@@ -254,6 +259,9 @@ TEST_CASE("net: the World of a client is the host's, through a bad network and w
         next.play(2);
         host.after_tick(next.world);
         client.update(i * kStep, there.world);
+        for (uint32_t due = client.due(there.world); due > 0; --due) {
+            client.tick(there.world);
+        }
         REQUIRE(client.ending() == net::Ending::None);
     }
     CHECK(there.world.tick > 40);

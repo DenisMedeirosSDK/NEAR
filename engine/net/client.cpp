@@ -83,7 +83,7 @@ void Client::read(std::span<const std::byte> bytes, World& world) {
         return;
     }
     case MessageType::Snapshot:
-        read_piece(in, world);
+        read_piece(in);
         break;
     default:
         in.fail();
@@ -104,12 +104,13 @@ void Client::begin_match(uint32_t match, std::span<const std::byte> state, World
     match_ = match;
     waiting_.clear();
     seen_.clear();
-    capture(world, shown_);
+    told_ = world.tick;
+    playback_.begin(world);
     joined_ = true;
     log::info("net", "in the game from tick {}", world.tick);
 }
 
-void Client::read_piece(data::BinaryReader& in, World& world) {
+void Client::read_piece(data::BinaryReader& in) {
     PieceHeader header;
     data::load(in, header);
     if (in.failed() || header.piece >= header.pieces) {
@@ -143,10 +144,10 @@ void Client::read_piece(data::BinaryReader& in, World& world) {
         whole.insert(whole.end(), piece.begin(), piece.end());
     }
     waiting_.erase(waiting_.begin(), found + 1); // the older ones are of no use anymore
-    read_snapshot(header.number, whole, world);
+    read_snapshot(header.number, whole);
 }
 
-void Client::read_snapshot(uint32_t number, std::span<const std::byte> bytes, World& world) {
+void Client::read_snapshot(uint32_t number, std::span<const std::byte> bytes) {
     data::BinaryReader in(bytes);
     SnapshotHeader header;
     data::load(in, header);
@@ -161,24 +162,42 @@ void Client::read_snapshot(uint32_t number, std::span<const std::byte> bytes, Wo
         }
         from = &found->state;
     }
+    for (uint8_t i = 0; i < header.happened && !in.failed(); ++i) {
+        EventsHeader events;
+        data::load(in, events);
+        const uint64_t tick = header.tick - events.before;
+        if (events.size > in.remaining() || events.before > header.tick) {
+            in.fail();
+        } else if (tick > told_) { // the others came with a snapshot before
+            playback_.add_events(tick, bytes.subspan(in.position(), events.size));
+        }
+        in.skip(events.size);
+    }
     Seen now{.number = number, .state = {}};
-    if (!read_difference(*from, in, now.state) || in.failed() || in.remaining() != 0) {
+    if (!read_difference(*from, in, now.state) || in.failed() || in.remaining() != 0 ||
+        header.tick <= playback_.newest()) {
         log::error("net", "snapshot {} makes no sense", number);
         end(Ending::Misunderstood);
         return;
     }
     now.state.tick = header.tick;
     now.state.active = header.active;
-    if (const Result<void> shown = show(world, shown_, now.state); !shown) {
-        log::error("net", "{}", shown.error().to_string());
-        end(Ending::Misunderstood);
-        return;
-    }
-    shown_ = now.state;
+    told_ = header.tick;
+    playback_.add(now.state);
     seen_.push_back(std::move(now));
     if (seen_.size() > kSnapshotsKept) {
         seen_.pop_front();
     }
+}
+
+bool Client::tick(World& world) {
+    const Result<bool> moved = playback_.tick(world);
+    if (!moved) {
+        log::error("net", "{}", moved.error().to_string());
+        end(Ending::Misunderstood);
+        return false;
+    }
+    return *moved;
 }
 
 void Client::end(Ending why) {

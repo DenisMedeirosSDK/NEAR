@@ -74,19 +74,31 @@ struct PieceHeader {
 };
 NR_REFLECT(PieceHeader, match, number, piece, pieces)
 
-// At the start of the pieces put together; then comes the difference (net/world_state.h).
+// At the start of the pieces put together. Then come the ticks after `from` in which something happened, each
+// with its events, and at last the difference (net/world_state.h). So who has this has every event before it.
 struct SnapshotHeader {
     uint32_t from = 0; // number of the snapshot it is a difference from; 0 is a World with nothing
     uint64_t tick = 0;
     uint32_t active = 0;
-    uint32_t taken = 0; // the last tick of the client's commands that is in it
+    uint32_t taken = 0;   // the last tick of the client's commands that is in it
+    uint8_t happened = 0; // how many EventsHeader come next
 };
-NR_REFLECT(SnapshotHeader, from, tick, active, taken)
+NR_REFLECT(SnapshotHeader, from, tick, active, taken, happened)
+
+// Before the events of a tick, as nr::write_events() gives them.
+struct EventsHeader {
+    uint8_t before = 0; // the tick of the snapshot, by how much
+    uint16_t size = 0;
+};
+NR_REFLECT(EventsHeader, before, size)
 
 // The type, the header of the piece and these bytes fill one unreliable message.
 inline constexpr size_t kPieceBytes = kLargestUnreliable - 11;
 // Both sides keep this many snapshots, two seconds of them, to make and read differences.
 inline constexpr uint32_t kSnapshotsKept = 64;
+inline constexpr uint64_t kTicksPerSnapshot = 2; // 30 a second
+inline constexpr uint64_t kTicksKept = kSnapshotsKept * kTicksPerSnapshot;
+static_assert(kTicksKept <= UINT8_MAX);
 
 template <class T>
 data::BinaryWriter write_message(MessageType type, const T& message) {

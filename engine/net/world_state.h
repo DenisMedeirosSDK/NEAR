@@ -5,11 +5,13 @@
 
 #include "core/error.h"
 #include "data/binary.h"
+#include "sim/components.h"
 #include "sim/world.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace nr::net {
@@ -43,7 +45,11 @@ void write_difference(const WorldState& from, const WorldState& to, data::Binary
 // The other way around: `to` from `from` and the difference. False when the bytes make no sense.
 bool read_difference(const WorldState& from, data::BinaryReader& in, WorldState& to);
 
-// Makes the World, which is as in `from`, be as in `to`. Its tick and who plays are set too.
+// The transforms of the World that are not the same in both, as they are in it. Only of who is in both.
+std::vector<std::pair<Entity, Transform>> changed_transforms(const World& world, const WorldState& from,
+                                                             const WorldState& to);
+
+// Makes the World, which is as in `from`, be as in `to`. Its tick and who plays are not touched.
 Result<void> show(World& world, const WorldState& from, const WorldState& to);
 
 } // namespace nr::net

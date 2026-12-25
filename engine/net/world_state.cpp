@@ -220,6 +220,22 @@ bool read_difference(const WorldState& from, data::BinaryReader& in, WorldState&
     return true;
 }
 
+std::vector<std::pair<Entity, Transform>> changed_transforms(const World& world, const WorldState& from,
+                                                             const WorldState& to) {
+    const std::vector<ComponentType>& types = world.components().types();
+    const auto found = std::ranges::find(types, "transform", &ComponentType::name);
+    NR_ASSERT(found != types.end(), "the World has no transforms");
+    const int part = static_cast<int>(found - types.begin()) + kFirstComponent;
+    std::vector<std::pair<Entity, Transform>> changed;
+    walk(from.items, to.items, [&](const Item* before, const Item* after) {
+        if (before != nullptr && after != nullptr && before->part == part &&
+            !same(from, *before, to, *after)) {
+            changed.emplace_back(before->entity, world.registry.get<Transform>(before->entity));
+        }
+    });
+    return changed;
+}
+
 Result<void> show(World& world, const WorldState& from, const WorldState& to) {
     const std::vector<ComponentType>& types = world.components().types();
     bool good = true;
@@ -265,8 +281,6 @@ Result<void> show(World& world, const WorldState& from, const WorldState& to) {
     if (!good) {
         return fail("the state of tick {} does not fit this World", to.tick);
     }
-    world.tick = to.tick;
-    world.players.active = to.active;
     return {};
 }
 

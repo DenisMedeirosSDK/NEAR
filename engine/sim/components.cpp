@@ -4,6 +4,16 @@
 
 namespace nr {
 
+Transform interpolate(const Transform& from, const Transform& to, float alpha) {
+    // The rounding of the mix would move what is still a little each time, and shadows are redrawn for it.
+    if (from.position == to.position && from.rotation == to.rotation && from.scale == to.scale) {
+        return to;
+    }
+    return {.position = glm::mix(from.position, to.position, alpha),
+            .rotation = glm::slerp(from.rotation, to.rotation, alpha),
+            .scale = glm::mix(from.scale, to.scale, alpha)};
+}
+
 Result<void> nr_validate(const Visual& visual) {
     if (!visual.material.path.empty() && !visual.material.path.starts_with("materials/")) {
         return fail("material is '{}'; materials are the files in assets/materials/, as in "

@@ -214,6 +214,18 @@ def sim(args) -> Result:
                   {"scene": rel(scene), "dump": rel(dump), "ticks": args.ticks})
 
 
+def net(args) -> Result:
+    scene = resolve_scene(args.scene)
+    arguments = ["--scene", rel(scene), "--net", str(args.clients), "--ticks", str(args.ticks), "--seed", str(args.seed),
+                 "--bots", str(args.bots), "--delay", str(args.delay), "--jitter", str(args.jitter),
+                 "--loss", str(args.loss)]
+    failure, output = run_headless(args.preset, arguments, "net", args.timeout)
+    if failure:
+        return failure
+    lines = [line for line in output.strip().splitlines() if line.startswith("client ")]
+    return Result(True, f"{rel(scene)}: {_last_line(output)}", lines, {"scene": rel(scene), "clients": lines})
+
+
 def resolve_replay(name: str) -> Path:
     """A replay file, or a report folder."""
     path = report_or_path(name).resolve()

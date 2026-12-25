@@ -3,6 +3,7 @@
 #include "core/assert.h"
 
 #include <algorithm>
+#include <cstring>
 #include <format>
 #include <utility>
 
@@ -100,6 +101,16 @@ void World::begin_tick(std::span<const SlotCommand> commands) {
         players.current[command.slot] = command.command;
         players.active |= 1u << command.slot;
     }
+    turn_page();
+}
+
+void World::begin_copied_tick(uint64_t of, uint32_t active_players) {
+    tick = of;
+    players.active = active_players;
+    turn_page();
+}
+
+void World::turn_page() {
     clear_events();
     destroyed_last_tick_.swap(destroyed_this_tick_);
     destroyed_this_tick_.clear();
@@ -193,6 +204,39 @@ Result<void> read_components(World& world, Entity entity, const json::Value& com
         world.registry.emplace_or_replace<PrefabRef>(entity, prefab->text);
     }
     return read_values(world, entity, components, context, false);
+}
+
+void write_events(const World& world, data::BinaryWriter& out) {
+    const std::vector<EventType>& types = world.event_types().types();
+    NR_ASSERT(types.size() <= UINT8_MAX, "{} kinds of events are too many to number", types.size());
+    for (size_t i = 0; i < types.size(); ++i) {
+        const size_t begin = out.bytes.size();
+        out.pod(static_cast<uint8_t>(i));
+        out.pod(uint16_t{0});
+        const uint32_t count = types[i].send(world.registry, out);
+        if (count == 0) {
+            out.bytes.resize(begin);
+            continue;
+        }
+        NR_ASSERT(count <= UINT16_MAX, "{} events '{}' in a tick", count, types[i].name);
+        const auto known = static_cast<uint16_t>(count);
+        std::memcpy(out.bytes.data() + begin + 1, &known, sizeof(known));
+    }
+}
+
+bool read_events(World& world, std::span<const std::byte> bytes) {
+    const std::vector<EventType>& types = world.event_types().types();
+    data::BinaryReader in(bytes);
+    while (in.remaining() > 0 && !in.failed()) {
+        const auto type = in.pod<uint8_t>();
+        if (type >= types.size()) {
+            return false;
+        }
+        for (auto left = in.pod<uint16_t>(); left > 0 && !in.failed(); --left) {
+            types[type].receive(world.registry, in);
+        }
+    }
+    return !in.failed();
 }
 
 std::string write_events(const World& world) {

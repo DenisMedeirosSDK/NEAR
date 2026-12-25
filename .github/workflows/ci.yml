@@ -91,6 +91,8 @@ jobs:
         run: |
           python tools/near.py run arena --play --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
           python tools/near.py replay last --verify --preset ${{ matrix.preset }}
+      - name: Play a match over a bad network, in memory
+        run: python tools/near.py net arena --clients 3 --delay 100 --jitter 20 --loss 5 --preset ${{ matrix.preset }}
       - name: Hear a match without loudspeakers
         run: python tools/near.py listen arena --bots 4 --ticks 1500 --preset ${{ matrix.preset }}
       - name: Render without a display

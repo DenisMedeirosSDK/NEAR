@@ -30,7 +30,8 @@ public:
         Peer peer = 0;
         uint32_t slots = 0; // of its players, one bit each
         CommandQueue commands;
-        uint32_t seen = 0; // the last snapshot that it has
+        uint32_t seen = 0;  // the last snapshot that it has
+        uint64_t since = 0; // tick of the whole state that it began with
         uint64_t sent_bytes = 0;
     };
 
@@ -44,7 +45,7 @@ public:
     // someone else enters in their place.
     void commands(std::vector<SlotCommand>& out);
 
-    // After each tick: sends what changed, in every second one.
+    // After each tick, always: sends what changed, in every second one, and what happened.
     void after_tick(const World& world);
 
     // The World was replaced, such as by another match: everybody goes on from this one, and the players who
@@ -67,6 +68,11 @@ private:
         double since = 0.0;
     };
 
+    struct Happened {
+        uint64_t tick = 0;
+        std::vector<std::byte> bytes;
+    };
+
     void hear_commands(Guest& guest, data::BinaryReader& in);
     void read(Peer peer, std::span<const std::byte> bytes, const World& world, uint32_t open);
     void welcome(Peer peer, uint8_t players, const World& world, uint32_t open);
@@ -82,7 +88,8 @@ private:
     std::vector<Incoming> incoming_;
     std::vector<Guest> guests_;
     std::vector<Stranger> strangers_;
-    std::vector<SlotCommand> gone_; // the last of each player who is gone
+    std::vector<SlotCommand> gone_;  // the last of each player who is gone
+    std::vector<Happened> happened_; // in the last ticks that had events
     Snapshot scratch_;
     uint32_t match_ = 1;
     uint32_t number_ = 0;          // of the last snapshot

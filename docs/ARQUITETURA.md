@@ -266,6 +266,9 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 - O cliente não acerta o relógio com o do host: este tem uma fila de comandos por cliente, consome um por tick e, se falta, repete o último.
 - Clientes enviam comandos a 60 Hz, repetindo os últimos para tolerar perda. O host responde com snapshots em delta a 30 Hz, contra o último que o cliente confirmou.
 - O snapshot leva todos os componentes (`engine/net/world_state.h`), comparados byte a byte com o que o cliente já tem: o que não mudou não ocupa nada, e não há lista do que replicar para esquecer de atualizar. Um componente que muda sempre pode ter uma forma menor, em `engine/sim/wire.h`: o `Transform` vai em 15 bytes, com milímetros. A arena com 4 jogadores custa cerca de 12 KB/s por cliente.
+- **O cliente tem um `World` comum, que não simula**: `Client::tick` o leva ao tick seguinte do host, com os eventos dele, e `game/present` não sabe que há rede (`engine/net/playback.h`). Entre dois snapshots, o que se move é interpolado; o resto e os eventos já são os do segundo. Quem anda mais de 1 m por tick foi posto em outro lugar, e não passa pelo meio.
+- **Eventos vão no snapshot**: todos os que aconteceram desde o último confirmado. Quem o recebe tem todos os anteriores, e cada um acontece uma vez, no tick certo.
+- O atraso da exibição se ajusta sozinho: se falta o próximo tick, o cliente espera um; se sobra por dois segundos, adianta alguns. Com 100 ms e 5% de perda, fica cerca de 180 ms atrás do host.
 - O cliente interpola as outras entidades e faz predição **só do próprio personagem**. `CharacterVirtual` do Jolt ajuda: ele é atualizado em chamada própria, fora do passo da física, e pode ser ressimulado sozinho.
 - `ITransport` tem duas implementações: `Loopback`, em memória e com atraso e perda simulados, e `ENet`. O jogo em uma só máquina não passa pela rede.
 - Descoberta de partidas por broadcast UDP.

@@ -68,6 +68,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300)
     p.set_defaults(run=sim.sim)
 
+    p = commands.add_parser("net", parents=[common], help="play a scene with bots on a host and its clients, on a network "
+                                                         "in memory, and say what each client got")
+    p.add_argument("scene", help="path, or name under assets/scenes/")
+    p.add_argument("--clients", type=int, default=1, help="machines besides the host, with a player each (default 1)")
+    p.add_argument("--bots", type=int, default=1, help="players on the host (default 1)")
+    p.add_argument("--delay", type=int, default=0, help="milliseconds that a message takes, one way (default 0)")
+    p.add_argument("--jitter", type=int, default=0, help="up to this many milliseconds more (default 0)")
+    p.add_argument("--loss", type=int, default=0, help="percentage of messages that do not arrive (default 0)")
+    p.add_argument("--ticks", type=int, default=1800, help="60 per second (default 1800)")
+    p.add_argument("--seed", type=int, default=1, help="of the game and of the network; the same one repeats everything")
+    p.add_argument("--preset", default="dev", choices=presets)
+    p.add_argument("--timeout", type=float, default=300)
+    p.set_defaults(run=sim.net)
+
     p = commands.add_parser("run", parents=[common], help="open the game in a window")
     p.add_argument("scene", nargs="?", help="path, or name under assets/scenes/ (default arena)")
     p.add_argument("--size", default="1280x720", help="window size, WIDTHxHEIGHT (default 1280x720)")
