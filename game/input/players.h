@@ -60,6 +60,9 @@ public:
     // play on a device here. Who already has a slot stays.
     void set_open(uint32_t slots) { open_ = slots; }
 
+    // Into these slots, as many as there are people, in the same order: those that a host gave.
+    void move_to(uint32_t slots);
+
     // The ones that they have, one bit each.
     uint32_t slots() const;
 

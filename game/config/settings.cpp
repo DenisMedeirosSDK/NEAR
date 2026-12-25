@@ -19,6 +19,9 @@ nr::Result<void> nr_validate(const Settings& settings) {
             return nr::fail("volume, effects and music go from 0 to {}, got {}", kLoudest, volume);
         }
     }
+    if (settings.address.find_first_not_of("0123456789.") != std::string::npos) {
+        return nr::fail("address must be one such as 192.168.0.10, got '{}'", settings.address);
+    }
     return {};
 }
 

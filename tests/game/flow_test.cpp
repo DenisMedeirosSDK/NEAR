@@ -274,6 +274,7 @@ TEST_CASE("flow: bots fill the slots that people leave") {
 TEST_CASE("flow: the options change the volumes and go back to where they were opened") {
     Program program;
     program.press(Key::Down);
+    program.press(Key::Down);
     program.press(Key::Enter);
     REQUIRE(program.flow.screen() == Screen::TitleOptions);
     program.press(Key::Down);

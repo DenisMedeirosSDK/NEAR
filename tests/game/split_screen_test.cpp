@@ -190,6 +190,11 @@ TEST_CASE("image: points, time and messages over each player's view") {
     };
     check_reference("menu_title", draw_menu("title", "play"), renderer->gpu());
     check_reference("menu_lobby", draw_menu("lobby", "bots"), renderer->gpu());
+    check_reference("menu_network", draw_menu("network", "game"), renderer->gpu());
+    check_reference("menu_address", draw_menu("address", "none"), renderer->gpu());
+    check_reference("menu_problem", draw_menu("problem", "back"), renderer->gpu());
+    *menu.find("side") = json::Value::from_string("host");
+    check_reference("menu_lobby_host", draw_menu("lobby", "start"), renderer->gpu());
     check_reference("menu_pause_options", draw_menu("pause_options", "music"), renderer->gpu());
 
     // A mistake in a file that was changed with the game open.
