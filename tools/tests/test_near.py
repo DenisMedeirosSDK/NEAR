@@ -420,6 +420,21 @@ class FormatTest(unittest.TestCase):
             check.check_format([*many, bad], env, fix=True)
             self.assertEqual(bad.read_text(encoding="utf-8"), "int b = 0;\n")
 
+    def test_two_checks_at_once_do_not_mix_their_files(self):
+        seen = []
+
+        def another_check_starts_meanwhile(command, **_):
+            if not seen:
+                seen.append("")
+                check.check_format([Path("second.cpp")], {}, fix=False)
+            seen.append(Path(command[-1].removeprefix("--files=")).read_text(encoding="utf-8"))
+            return mock.Mock(output="")
+
+        with mock.patch.object(check, "run", another_check_starts_meanwhile), \
+             mock.patch.object(toolchain, "find_tool", lambda name, env: name):
+            check.check_format([Path("first.cpp")], {}, fix=False)
+        self.assertEqual(seen, ["", "second.cpp", "first.cpp"])
+
 
 @unittest.skipUnless(common.IS_WINDOWS, "only the compiler of Windows has the limit")
 class LongFolderTest(unittest.TestCase):
