@@ -13,6 +13,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | Área | Escolha | Versão | Entra na fase |
 | --- | --- | --- | --- |
 | Linguagem | C++23, sem módulos | – | 0 |
+| CLI e scripts | Python, só com a biblioteca padrão | 3.11 ou mais nova | 0 |
 | Build | CMake, Ninja, CMakePresets | 4.1 / 1.11 | 0 |
 | Dependências | vcpkg em manifest mode | baseline fixo | 0 |
 | Testes | doctest | 2.5.3 | 0 |
@@ -286,5 +287,8 @@ Como não há Linux local, **o CI é a única prova de que o código funciona l�
 4. Fica atrás de um módulo. Só `engine/physics` inclui Jolt; só `engine/rhi` e `engine/render` incluem Vulkan.
 5. Atualizar é um commit isolado, com todos os testes rodando.
 6. Ao adicionar ou trocar, atualize a tabela da seção 1 no mesmo commit.
+7. Os scripts em Python usam só a biblioteca padrão, e um teste acusa qualquer outro import. Por isso não há `requirements.txt`. Se uma biblioteca valer a pena, crie-o com a versão exata e faça o `setup`, o CI e o `docs/GUIA.md` a instalarem.
+
+**Onde cada versão é fixada:** as bibliotecas de C++, no `builtin-baseline` do `vcpkg.json`; o MSVC, em `tools/nearlib/toolchain.py` e nos triplets; o CMake mínimo, em `CMakeLists.txt`; o Python mínimo, em `tools/nearlib/python_version.py`. A 3.11 é a mais antiga em que os scripts são testados; com uma anterior, o `near` para e diz o que instalar.
 
 **Aviso para IAs:** algumas destas versões são mais novas que o seu treinamento. O EnTT 4.0, por exemplo, removeu e renomeou partes da API 3.x. Na dúvida, leia o header em `.near/` em vez de confiar na memória.

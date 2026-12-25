@@ -38,6 +38,7 @@ winget install --id Kitware.CMake -e
 winget install --id Ninja-build.Ninja -e
 ```
 
+   Não é preciso usar `pip`: os comandos da NEAR só usam o que vem com o Python, da versão 3.11 em diante. As bibliotecas do jogo se instalam sozinhas no passo 3, sempre nas mesmas versões, fixadas no arquivo `vcpkg.json`.
 2. Instale o compilador, o [Visual Studio Community 2022](https://visualstudio.microsoft.com/vs/older-downloads/). Leia a licença dele: a edição Community é gratuita para uso individual, com limites para empresas. No instalador, marque a carga de trabalho **Desenvolvimento para desktop com C++** e, em *Componentes individuais*, dois itens. Os nomes podem aparecer traduzidos; a busca do instalador os acha pelo que está em negrito:
    - MSVC v143 - VS 2022 C++ x64/x86 build tools (v**14.44**);
    - C++ **Clang** Compiler for Windows.
@@ -292,6 +293,7 @@ Quanto mais você mudar a engine, mais trabalho dá juntar as duas.
 | `MSVC 14.44 not found` | Falta o componente **v14.44** do passo 1. Outra versão do compilador não serve |
 | `path too long` no `doctor` | Mova a pasta do projeto para um lugar curto, como `C:\Jogos\MeuJogo` |
 | `python` não é reconhecido, ou abre a loja da Microsoft | Feche e abra o terminal. Se continuar, desligue o `python.exe` em *Aliases de execução do aplicativo*, nas configurações do Windows |
+| `NEAR needs Python 3.11 or newer` | Instale o Python do passo 1 e abra o terminal de novo. Se a mensagem continuar, outro Python, mais antigo, vem antes: ela diz em que pasta ele está. Desinstale-o, ou ponha o novo antes dele no `PATH` |
 | O jogo não abre e fala de Vulkan | Atualize o driver. O `doctor` mostra a versão; se for menor que 1.3 com o driver novo, a placa não serve |
 | A primeira compilação para no meio de um download | Rode o mesmo comando de novo: ele continua de onde parou |
 | Texturas ou modelos não carregam depois de copiar | `git lfs pull` baixa os arquivos grandes |

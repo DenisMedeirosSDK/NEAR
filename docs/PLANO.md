@@ -315,6 +315,7 @@ Resultado: uma pessoa que nunca viu o projeto copia o repositório, prepara o co
 - **Dois documentos, porque são dois leitores.** O guia fala com a pessoa, que pode não programar; as receitas falam com a IA dela, que vai escrever o código.
 - **O Coroa fica como exemplo, e se muda a partir dele.** Um modelo vazio à parte seria um segundo jogo para manter funcionando.
 - **Só documentação.** Defeito da engine ou da CLI achado ao seguir o guia vira commit `fix` separado, com teste.
+- **Sem `requirements.txt`** (o usuário perguntou, e concordou): nenhum script usa biblioteca de fora do Python, e um teste garante. O que faltava fixar era a versão do próprio Python, que o `near` agora confere.
 
 **Fica de fora:** tradução para outros idiomas, vídeo, e tutorial de C++.
 

@@ -1,9 +1,11 @@
 """Tests for the near command line. Run: python -m unittest discover -s tools/tests"""
 
+import ast
 import contextlib
 import io
 import json
 import re
+import runpy
 import sys
 import tempfile
 import unittest
@@ -12,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import bench, build, check, cli, common, diff, doctor, move, pack, sim, tidy_cache, toolchain, watch  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, move, pack, python_version, sim, tidy_cache, toolchain, watch  # noqa: E402
 
 
 def call(*argv):
@@ -41,6 +43,52 @@ class DoctorTest(unittest.TestCase):
     def test_missing_optional_tool_is_only_a_warning(self):
         check = doctor.check_tool("surely-not-installed", {"PATH": ""}, required=False)
         self.assertEqual(check.status, doctor.WARN)
+
+
+def imported_by(code):
+    """The top-level modules a script imports, wherever the import is."""
+    names = set()
+    for node in ast.walk(ast.parse(code)):
+        if isinstance(node, ast.Import):
+            names |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+class PythonTest(unittest.TestCase):
+    def test_old_python_is_refused_with_what_to_do(self):
+        problem = python_version.problem((3, 9, 13), "C:/old/python.exe")
+        for part in ("3.11 or newer", "3.9.13", "C:/old/python.exe", "python.org"):
+            self.assertIn(part, problem)
+        self.assertEqual(python_version.problem((3, 11, 0)), "")
+        self.assertEqual(python_version.problem((3, 14, 2)), "")
+
+    def test_near_checks_the_version_before_importing_the_rest(self):
+        with mock.patch.object(python_version, "MINIMUM", (99, 0)), \
+             mock.patch.dict(sys.modules, {"nearlib.cli": None}), self.assertRaises(SystemExit) as stop:
+            runpy.run_path(str(common.ROOT / "tools" / "near.py"))
+        self.assertIn("99.0 or newer", stop.exception.code)
+
+    def test_doctor_shows_the_version(self):
+        self.assertEqual(doctor.check_python().status, doctor.OK)
+        with mock.patch.object(python_version, "MINIMUM", (99, 0)):
+            self.assertEqual(doctor.check_python().status, doctor.FAIL)
+
+    # Whoever clones the project installs nothing with pip. If a library is ever worth it, pin its exact version in
+    # requirements.txt and make setup, the CI and docs/GUIA.md install it.
+    def test_scripts_need_only_what_comes_with_python(self):
+        folders = [f for f in common.ROOT.iterdir() if f.is_dir() and not f.name.startswith(".")]
+        scripts = [script for folder in folders for script in folder.rglob("*.py")]
+        self.assertGreater(len(scripts), 10)
+        foreign = []
+        for script in scripts:
+            ours = {f.stem for f in script.parent.iterdir()} | {"nearlib"}
+            foreign += [f"{script.relative_to(common.ROOT).as_posix()}: {name}"
+                        for name in sorted(imported_by(script.read_text(encoding="utf-8")))
+                        if name not in sys.stdlib_module_names and name not in ours]
+        self.assertEqual(foreign, [])
+        self.assertEqual(imported_by("import os.path\ndef f():\n    from numpy.linalg import norm"), {"os", "numpy"})
 
 
 class ToolPathTest(unittest.TestCase):
