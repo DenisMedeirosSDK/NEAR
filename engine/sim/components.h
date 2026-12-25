@@ -88,6 +88,14 @@ struct Light {
 NR_REFLECT(Light, shape, color, intensity, range, direction, angle_deg, inner_angle_deg, shadow)
 Result<void> nr_validate(const Light& light);
 
+// Particles that come out of the entity all the time. Like Visual, only carried by the simulation: what they
+// do is in the file (engine/assets/effect.h), and they are drawn by game/present/effects.h.
+struct Emitter {
+    AssetRef effect; // "effects/fire.json"
+};
+NR_REFLECT(Emitter, effect)
+Result<void> nr_validate(const Emitter& emitter);
+
 // The light that is everywhere. One per scene; without it, a plain day.
 struct Environment {
     Vec3 sun_direction{-0.4f, -1.f, -0.6f}; // of the light, from the sun

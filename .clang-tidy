@@ -1,10 +1,12 @@
 # Only checks that find real defects or enforce a project rule. Style belongs to clang-format.
 # EnumCastOutOfRange is off: it takes the flags that std and fastgltf combine with | for mistakes.
+# forward-declaration-namespace is off: it takes the Texture that RmlUi declares for a mistyped nr::assets::Texture.
 Checks: >
   -*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-exception-escape,
+  -bugprone-forward-declaration-namespace,
   clang-analyzer-*,
   -clang-analyzer-optin.core.EnumCastOutOfRange,
   concurrency-*,

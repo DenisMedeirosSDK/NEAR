@@ -148,7 +148,11 @@ def check_assets(env: dict, fix: bool, log: Path, preset: str) -> list[str]:
                 if line.strip() and not line.startswith("rewrote ") and "asset files checked" not in line]
     if not result.ok and not problems:
         problems = [f"asset check failed with code {result.code}: {result.output.strip()[-300:]}"]
-    return problems + cook_assets(preset, env, log)[0]
+    problems += cook_assets(preset, env, log)[0]
+    # After cooking: documents show pictures.
+    result = run([str(app_exe("near_shot", preset)), "--check-documents"], env=env, log=log, timeout=300, cwd=ROOT)
+    found = [line.strip() for line in result.output.splitlines() if line.strip()]
+    return problems + (found or ([] if result.ok else [f"document check failed with code {result.code}"]))
 
 
 def check(args) -> Result:

@@ -1,0 +1,61 @@
+<rml>
+<head>
+    <title>Every screen but the match itself: near shot ui/menu.rml</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <link type="text/rcss" href="menu.rcss"/>
+</head>
+<!-- `screen` and `item`, the line that is chosen, have the names in game/flow/flow.h. -->
+<body data-model="data" data-class-dark="screen == 'paused' || screen == 'pause_options'">
+    <div class="screen" data-if="screen == 'title'">
+        <h1>COROA</h1>
+        <p class="item" data-class-chosen="item == 'play'">Jogar</p>
+        <p class="item" data-class-chosen="item == 'options'">Opções</p>
+        <p class="item" data-class-chosen="item == 'quit'">Sair</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'lobby'">
+        <h2>Quem vai jogar?</h2>
+        <div id="players">
+            <div class="player" data-for="player : players" data-class-free="player.who == 'free'"
+                 data-style-border-color="player.color">
+                <p class="number" data-style-color="player.color">{{ player.number }}</p>
+                <p data-if="player.who == 'keyboard'">Teclado</p>
+                <p data-if="player.who == 'gamepad'">Controle</p>
+                <p data-if="player.who == 'lost'">Sem controle</p>
+                <p data-if="player.who == 'bot'">Robô</p>
+                <p data-if="player.who == 'free'">Aperte um botão</p>
+            </div>
+        </div>
+        <p class="item" data-class-chosen="item == 'start'">Começar</p>
+        <p class="item" data-class-chosen="item == 'bots'">Robôs: &lt; {{ bots }} &gt;</p>
+        <p class="item" data-class-chosen="item == 'back'">Voltar</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'title_options' || screen == 'pause_options'">
+        <h2>Opções</h2>
+        <div class="item level" data-class-chosen="item == 'volume'"><p>Volume geral</p>
+            <div class="bar"><div class="fill" data-style-width="(volume * 10) + '%'"></div></div></div>
+        <div class="item level" data-class-chosen="item == 'effects'"><p>Efeitos</p>
+            <div class="bar"><div class="fill" data-style-width="(effects * 10) + '%'"></div></div></div>
+        <div class="item level" data-class-chosen="item == 'music'"><p>Música</p>
+            <div class="bar"><div class="fill" data-style-width="(music * 10) + '%'"></div></div></div>
+        <p class="item" data-class-chosen="item == 'back'">Voltar</p>
+    </div>
+
+    <div class="screen" data-if="screen == 'paused'">
+        <h2>Pausa</h2>
+        <p class="note" data-if="owner > 0 &amp;&amp; !lost">do jogador {{ owner }}</p>
+        <p class="note" data-if="lost">O controle do jogador {{ owner }} sumiu. Aperte um botão em um que esteja livre.</p>
+        <p class="item" data-class-chosen="item == 'resume'">Continuar</p>
+        <p class="item" data-class-chosen="item == 'options'">Opções</p>
+        <p class="item" data-class-chosen="item == 'leave'">Sair para o menu</p>
+    </div>
+
+    <div class="screen low" data-if="screen == 'results'">
+        <p class="item" data-class-chosen="item == 'again'">Jogar de novo</p>
+        <p class="item" data-class-chosen="item == 'leave'">Voltar ao menu</p>
+    </div>
+
+    <p id="join" data-if="screen == 'playing' &amp;&amp; nobody">Aperte um botão para entrar</p>
+</body>
+</rml>

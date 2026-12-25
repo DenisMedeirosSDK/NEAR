@@ -4,6 +4,8 @@
 #include "core/hash.h"
 #include "data/binary.h"
 
+#include <algorithm>
+#include <fstream>
 #include <type_traits>
 #include <utility>
 
@@ -42,7 +44,19 @@ uint32_t read_count(data::BinaryReader& in) {
     return count;
 }
 
-enum class Content : uint32_t { Model, Texture };
+enum class Content : uint32_t { Model, Texture, Sound };
+
+std::string_view name_of(Content kind) {
+    switch (kind) {
+    case Content::Model:
+        return "model";
+    case Content::Texture:
+        return "texture";
+    case Content::Sound:
+        return "sound";
+    }
+    return "file of an unknown kind";
+}
 
 struct Opened {
     CookedSource source;
@@ -84,7 +98,7 @@ Result<data::BinaryReader> open_as(std::span<const std::byte> file, Content kind
         return std::unexpected(opened.error());
     }
     if (opened->kind != kind) {
-        return fail("it is a {}", opened->kind == Content::Model ? "model" : "texture");
+        return fail("it is a {}", name_of(opened->kind));
     }
     return data::BinaryReader(opened->content);
 }
@@ -134,6 +148,25 @@ Texture read_texture(data::BinaryReader& in) {
     return texture;
 }
 
+static_assert(std::is_trivially_copyable_v<JointPose> && sizeof(JointPose) == 40);
+
+template <class T>
+void write_track(data::BinaryWriter& body, const Track<T>& track) {
+    body.pod(track.steps);
+    write_array(body, track.times);
+    write_array(body, track.values);
+}
+
+template <class T>
+void read_track(data::BinaryReader& in, Track<T>& track) {
+    track.steps = in.pod<bool>();
+    track.times = read_array<float>(in);
+    track.values = read_array<T>(in);
+    if (track.times.size() != track.values.size()) {
+        in.fail();
+    }
+}
+
 // Says which asset it was and how to make it again.
 template <class T>
 Result<T> load(const std::filesystem::path& folder, std::string_view asset,
@@ -164,6 +197,7 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
         write_array(body, part.mesh.vertices);
         write_array(body, part.mesh.indices);
         write_array(body, part.mesh.lods);
+        write_array(body, part.mesh.skin);
         body.raw(&part.mesh.cube, sizeof(part.mesh.cube));
         body.raw(&part.mesh.uv_low, sizeof(part.mesh.uv_low));
         body.raw(&part.mesh.uv_high, sizeof(part.mesh.uv_high));
@@ -185,12 +219,36 @@ std::vector<std::byte> write_cooked(const Model& model, const CookedSource& sour
     for (const Texture& texture : model.textures) {
         write_texture(body, texture);
     }
+    body.pod(static_cast<uint32_t>(model.skeleton.joints.size()));
+    for (const Joint& joint : model.skeleton.joints) {
+        body.string(joint.name);
+        body.pod(joint.parent);
+        body.raw(&joint.rest, sizeof(joint.rest));
+        body.raw(&joint.inverse_bind, sizeof(joint.inverse_bind));
+    }
+    body.pod(static_cast<uint32_t>(model.clips.size()));
+    for (const Clip& clip : model.clips) {
+        body.string(clip.name);
+        body.pod(clip.seconds);
+        for (const JointTracks& tracks : clip.joints) {
+            write_track(body, tracks.translation);
+            write_track(body, tracks.rotation);
+            write_track(body, tracks.scale);
+        }
+    }
     return finish(body);
 }
 
 std::vector<std::byte> write_cooked(const Texture& texture, const CookedSource& source) {
     data::BinaryWriter body = start(source, Content::Texture);
     write_texture(body, texture);
+    return finish(body);
+}
+
+std::vector<std::byte> write_cooked(const Sound& sound, const CookedSource& source) {
+    data::BinaryWriter body = start(source, Content::Sound);
+    body.pod(sound.channels);
+    write_array(body, sound.samples);
     return finish(body);
 }
 
@@ -215,6 +273,7 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
         part.mesh.vertices = read_array<PackedVertex>(in);
         part.mesh.indices = read_array<uint32_t>(in);
         part.mesh.lods = read_array<Lod>(in);
+        part.mesh.skin = read_array<VertexSkin>(in);
         in.raw(&part.mesh.cube, sizeof(part.mesh.cube));
         in.raw(&part.mesh.uv_low, sizeof(part.mesh.uv_low));
         in.raw(&part.mesh.uv_high, sizeof(part.mesh.uv_high));
@@ -236,6 +295,24 @@ Result<Model> read_cooked_model(std::span<const std::byte> file) {
     for (Texture& texture : model.textures) {
         texture = read_texture(in);
     }
+    model.skeleton.joints.resize(read_count(in));
+    for (Joint& joint : model.skeleton.joints) {
+        joint.name = in.string();
+        joint.parent = in.pod<uint32_t>();
+        in.raw(&joint.rest, sizeof(joint.rest));
+        in.raw(&joint.inverse_bind, sizeof(joint.inverse_bind));
+    }
+    model.clips.resize(read_count(in));
+    for (Clip& clip : model.clips) {
+        clip.name = in.string();
+        clip.seconds = in.pod<float>();
+        clip.joints.resize(model.skeleton.joints.size());
+        for (JointTracks& tracks : clip.joints) {
+            read_track(in, tracks.translation);
+            read_track(in, tracks.rotation);
+            read_track(in, tracks.scale);
+        }
+    }
     if (Result<void> ended = check_end(in); !ended) {
         return std::unexpected(std::move(ended).error());
     }
@@ -254,12 +331,84 @@ Result<Texture> read_cooked_texture(std::span<const std::byte> file) {
     return texture;
 }
 
+Result<Sound> read_cooked_sound(std::span<const std::byte> file) {
+    Result<data::BinaryReader> opened = open_as(file, Content::Sound);
+    if (!opened) {
+        return std::unexpected(std::move(opened).error());
+    }
+    Sound sound;
+    sound.channels = opened->pod<uint32_t>();
+    sound.samples = read_array<int16_t>(*opened);
+    if (Result<void> ended = check_end(*opened); !ended) {
+        return std::unexpected(std::move(ended).error());
+    }
+    if (sound.channels < 1 || sound.channels > 2 || sound.samples.size() % sound.channels != 0) {
+        return fail("it has {} channels and {} samples", sound.channels, sound.samples.size());
+    }
+    return sound;
+}
+
 Result<Model> load_model(const std::filesystem::path& folder, std::string_view asset) {
     return load<Model>(folder, asset, read_cooked_model);
 }
 
 Result<Texture> load_texture(const std::filesystem::path& folder, std::string_view asset) {
     return load<Texture>(folder, asset, read_cooked_texture);
+}
+
+Result<Sound> load_sound(const std::filesystem::path& folder, std::string_view asset) {
+    return load<Sound>(folder, asset, read_cooked_sound);
+}
+
+Result<SoundFile> SoundFile::open(const std::filesystem::path& folder, std::string_view asset) {
+    SoundFile sound;
+    sound.path_ = cooked_path(folder, asset);
+    const auto damaged = [&](std::string_view what) {
+        return fail("loading asset '{}' from {}: {}; run: python tools/near.py cook", asset,
+                    path_to_utf8(sound.path_), what);
+    };
+    std::ifstream file(sound.path_, std::ios::binary | std::ios::ate);
+    if (!file) {
+        return damaged("it cannot be opened");
+    }
+    const auto size = static_cast<uint64_t>(file.tellg());
+    // More than what comes before the samples, whose hash is not checked: it would mean reading them all.
+    std::vector<std::byte> bytes(static_cast<size_t>(std::min<uint64_t>(size, 4096)));
+    file.seekg(0);
+    file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    data::BinaryReader in(bytes);
+    if (in.pod<uint32_t>() != kMagic || in.pod<uint32_t>() != kCookedFormat) {
+        return damaged("it is not a cooked file of this build");
+    }
+    in.pod<uint64_t>(); // hash
+    in.pod<uint64_t>(); // key
+    const uint32_t files = read_count(in);
+    for (uint32_t i = 0; i < files; ++i) {
+        in.string();
+    }
+    const auto kind = in.pod<Content>();
+    sound.channels_ = in.pod<uint32_t>();
+    const auto samples = in.pod<uint64_t>();
+    sound.start_ = in.position();
+    if (!file || in.failed() || kind != Content::Sound) {
+        return damaged("it is not a sound");
+    }
+    if (sound.channels_ < 1 || sound.channels_ > 2 || samples == 0 || samples % sound.channels_ != 0 ||
+        size - sound.start_ != samples * sizeof(int16_t)) {
+        return damaged("it is damaged");
+    }
+    sound.frames_ = samples / sound.channels_;
+    return sound;
+}
+
+Result<void> SoundFile::read(uint64_t frame, std::span<int16_t> out) const {
+    std::ifstream file(path_, std::ios::binary);
+    file.seekg(static_cast<std::streamoff>(start_ + frame * channels_ * sizeof(int16_t)));
+    file.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size_bytes()));
+    if (!file) {
+        return fail("cannot read {} samples of {} from frame {}", out.size(), path_to_utf8(path_), frame);
+    }
+    return {};
 }
 
 } // namespace nr::assets

@@ -167,7 +167,7 @@ class BenchTest(unittest.TestCase):
     def test_unknown_name_lists_the_ones_that_exist(self):
         code, out = call("bench", "nothing")
         self.assertEqual(code, 1)
-        self.assertIn("many_bodies, many_meshes, many_lights, many_lights_4, split_4", out)
+        self.assertIn("many_bodies, many_meshes, many_lights, many_lights_4, fx_heavy, fx_heavy_4, split_4", out)
 
 
 class CookTest(unittest.TestCase):
@@ -222,6 +222,11 @@ class WatchTest(unittest.TestCase):
         self.cooks = [([], ["cooked wood.png", "1 cooked, 0 up to date"])]
         self.assertEqual(self.told(), ["changed wood.png", "changed materials/gold.json"])
         self.assertEqual(self.told(), [])
+
+    def test_a_document_is_not_cooked(self):
+        (self.root / "assets/menu.rml").write_text("<rml/>")
+        (self.root / "assets/menu.rcss").write_text("p {}")
+        self.assertEqual(self.told(), ["changed menu.rcss", "changed menu.rml"])  # and no cook was expected
 
     def test_a_problem_is_told_until_it_is_fixed(self):
         (self.root / "assets/wood.png").write_bytes(b"x")
@@ -292,6 +297,21 @@ class MoveTest(unittest.TestCase):
         self.assertEqual(self.read("assets/scenes/b.json"), '["models/a.glb"]')
         self.assertFalse((self.root / "assets/models/things").exists())
         self.assertTrue((self.root / "assets/models").exists())
+
+    def test_corrects_the_links_of_documents(self):
+        self.write("assets/textures/a.png", "a")
+        self.write("assets/ui/fonts/b.ttf", "b")
+        self.write("assets/ui/base.rcss", "@font-face { src: ui/fonts/b.ttf; }")
+        self.write("assets/ui/menu.json", "{}")
+        self.write("assets/ui/menu.rml", '<link href="base.rcss"/><img src="../textures/a.png"/><img src="/textures/a.png"/>')
+        self.move("textures/a.png", "textures/stone/c.png")
+        self.move("ui/fonts/b.ttf", "ui/fonts/d.ttf")
+        self.assertEqual(self.read("assets/ui/base.rcss"), "@font-face { src: ui/fonts/d.ttf; }")
+        self.move("ui/menu.rml", "ui/screens/menu.rml")  # with its example
+        self.assertTrue((self.root / "assets/ui/screens/menu.json").exists())
+        self.assertEqual(self.read("assets/ui/screens/menu.rml"),
+                         '<link href="../base.rcss"/><img src="../../textures/stone/c.png"/>'
+                         '<img src="/textures/stone/c.png"/>')
 
     def test_refuses_what_would_break(self):
         for source, target, reason in (("models/none.glb", "models/b.glb", "there are: models/crate.glb"),

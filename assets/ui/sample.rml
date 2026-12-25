@@ -1,0 +1,68 @@
+<rml>
+<head>
+    <title>What a document can show: near shot ui/sample.rml</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <style>
+        #panel {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 760dp;
+            margin-left: -400dp;
+            margin-top: -260dp;
+            padding: 20dp;
+            background-color: #14181fe0;
+            border: 2dp #ffffff40;
+            border-radius: 16dp;
+        }
+        h1 {
+            font-size: 44dp;
+            color: #ffd24a;
+        }
+        .row {
+            display: flex;
+            align-items: center;
+            margin-top: 10dp;
+            padding: 8dp 16dp;
+            background-color: #ffffff14;
+            border-left: 8dp #808080;
+        }
+        .row.leader {
+            decorator: horizontal-gradient(#ffd24a50 #ffd24a00);
+        }
+        .name {
+            flex: 1;
+        }
+        .points {
+            width: 80dp;
+            text-align: right;
+            font-weight: bold;
+        }
+        img {
+            width: 96dp;
+            height: 96dp;
+            margin-top: 16dp;
+        }
+        .note {
+            display: inline-block;
+            width: 560dp;
+            margin-left: 20dp;
+            font-size: 18dp;
+            color: #b8bcc4;
+        }
+    </style>
+</head>
+<body data-model="data">
+    <div id="panel">
+        <h1>{{ title }}</h1>
+        <div class="row" data-for="player : players" data-class-leader="player.leader"
+             data-style-border-left-color="player.color">
+            <div class="name">{{ player.name }}</div>
+            <div class="points">{{ player.points }}</div>
+        </div>
+        <img src="../textures/bricks.png"/>
+        <p class="note">Ação, coração, pêssego, às três: <strong data-if="players.size > 1">{{ players.size }} jogadores</strong>
+            em {{ seconds | format(1) }} s.</p>
+    </div>
+</body>
+</rml>

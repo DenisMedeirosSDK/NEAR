@@ -1,0 +1,33 @@
+<rml>
+<head>
+    <title>For whoever changes the files with the game open: near shot ui/notes.rml</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <style>
+        #notes {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+        }
+        #notice {
+            padding: 12dp;
+            text-align: center;
+            font-size: 32dp;
+            color: #ffcd3c;
+            font-effect: outline(2dp #000000a0);
+        }
+        #problems {
+            padding: 24dp;
+            background-color: #460a0ae6;
+        }
+    </style>
+</head>
+<body data-model="data">
+    <div id="notes">
+        <p id="notice" data-if="notice != ''">{{ notice }}</p>
+        <div id="problems" data-if="problems.size > 0">
+            <p data-for="problem : problems">{{ problem }}</p>
+        </div>
+    </div>
+</body>
+</rml>

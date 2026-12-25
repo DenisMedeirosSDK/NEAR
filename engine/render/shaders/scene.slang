@@ -5,6 +5,7 @@
 #include "lights.slang"
 #include "mesh.slang"
 #include "sun.slang"
+#include "view.slang"
 
 struct SceneMaterial
 {
@@ -19,17 +20,6 @@ struct SceneMaterial
     uint emission_texture;
     float tiles_per_meter; // 0 to lay the textures as the mesh says
     uint2 unused;
-};
-
-struct SceneView
-{
-    float4x4 world_to_clip;
-    float4 to_sun;
-    float4 sun_color;
-    float4 ambient; // from straight above; half of it from below
-    float4 eye;
-    LightList lamps;
-    SunShadow sun_shadow;
 };
 
 struct Constants
@@ -61,8 +51,8 @@ struct Varyings
 [shader("vertex")]
 Varyings vertex_main(uint vertex_index : SV_VulkanVertexID, uint instance_index : SV_VulkanInstanceID)
 {
-    MeshVertex vertex = constants.vertices[vertex_index];
     MeshInstance instance = constants.instances[constants.visible[instance_index]];
+    MeshVertex vertex = constants.vertices[vertex_index + instance.vertex_shift];
 
     Varyings result;
     result.world = world_position(vertex, instance);
@@ -141,7 +131,9 @@ float4 fragment_main(Varyings varyings) : SV_Target
     }
 
     Surface surface = make_surface(color, metallic, roughness);
-    float3 to_eye = normalize(constants.view.eye.xyz - varyings.world);
+    float3 to_eye = constants.view.eye.xyz - varyings.world;
+    float pixel = constants.view.lamps.pixel * length(to_eye);
+    to_eye = normalize(to_eye);
     float3 light = float3(0.0);
     float3 to_sun = constants.view.to_sun.xyz;
     float facing_sun = dot(normalize(varyings.normal), to_sun);
@@ -149,7 +141,8 @@ float4 fragment_main(Varyings varyings) : SV_Target
     {
         SunShadow sun = constants.view.sun_shadow;
         light = reflected(surface, normal, to_eye, to_sun) * constants.view.sun_color.rgb;
-        light *= sunlit(sun, textures[sun.atlas], shadow_sampler, varyings.world, normalize(varyings.normal), facing_sun);
+        light *= sunlit(sun, textures[sun.atlas], shadow_sampler, varyings.world, normalize(varyings.normal), facing_sun,
+                        pixel);
     }
 
     LightList lamps = constants.view.lamps;
@@ -169,7 +162,7 @@ float4 fragment_main(Varyings varyings) : SV_Target
         if (any(arrives > 0.0) && dot(normal, to_lamp) > 0.0)
         {
             arrives *= lit(lamps, textures[lamps.atlas], shadow_sampler, lamp, varyings.world,
-                           varyings.world - lamp.position, normalize(varyings.normal));
+                           varyings.world - lamp.position, normalize(varyings.normal), pixel);
             light += reflected(surface, normal, to_eye, to_lamp) * arrives;
         }
     }

@@ -60,7 +60,6 @@ struct Events {
     bool quit = false;          // a window was closed, Alt+F4, or Ctrl+C on the console
     bool resized = false;       // a window's pixel size changed: whatever is sized to it must follow
     uint32_t function_keys = 0; // bit 0 is F1, bit 11 is F12: pressed since the last poll
-    bool escape = false;        // Esc went down
     Mouse mouse;                // for tools; players use devices()
 };
 

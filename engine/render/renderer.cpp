@@ -5,14 +5,18 @@
 #include "core/time.h"
 #include "render/debug_ui.h"
 #include "render/lines.h"
+#include "render/particles.h"
 #include "render/passes.h"
 #include "render/scene.h"
+#include "render/skin.h"
 #include "render/tonemap.h"
+#include "render/ui_pass.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
 #include "rhi/frames.h"
 #include "rhi/swapchain.h"
 
+#include <array>
 #include <cstring>
 #include <format>
 #include <optional>
@@ -40,9 +44,12 @@ struct Renderer::Impl {
     std::unique_ptr<rhi::Swapchain> swapchain; // null without a window
     std::unique_ptr<rhi::Frames> frames;
     std::unique_ptr<Scene> scene;
+    std::unique_ptr<SkinPass> skin;
+    std::unique_ptr<Particles> particles;
     std::unique_ptr<Lines> lines;
     std::unique_ptr<Tonemap> tonemap;
-    std::unique_ptr<DebugUi> ui;
+    std::unique_ptr<DebugUi> debug_ui;
+    std::unique_ptr<UiPass> ui;
 
     // An image of the renderer, as big as the last frame.
     struct Owned {
@@ -180,13 +187,22 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
     if (Result<void> ready = scene->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
+    if (Result<void> ready = particles->prepare(frame, frames->slot(), size, scene->view_addresses());
+        !ready) {
+        return ready;
+    }
     if (Result<void> ready = lines->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
-    return ui->prepare(frames->slot(), size);
+    const std::array<const UiLayer*, 2> layers{&frame.ui, &debug_ui->finish()};
+    return ui->prepare(layers, frames->slot(), size);
 }
 
 void Renderer::Impl::record(Passes& passes, const Frame& frame) {
+    if (!scene->skin_jobs().empty()) {
+        passes.run({.name = "skin", .color = {}, .depth = {}, .uses = {}},
+                   [&](VkCommandBuffer commands) { skin->run(commands, scene->skin_jobs()); });
+    }
     if (scene->shadow_tiles_to_draw() > 0) {
         passes.run({.name = "shadows",
                     .extent = {.width = kShadowAtlasSize, .height = kShadowAtlasSize},
@@ -214,7 +230,7 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
     passes.run({.name = "scene",
                 .extent = extent,
                 .color = {.target = &light.target, .clear = VkClearValue{.color = scene->background()}},
-                .depth = {.target = &depth.target, .clear = {}, .keep = false},
+                .depth = {.target = &depth.target, .clear = {}, .keep = !particles->empty()},
                 .uses = {{.target = shadows.target, .use = rhi::use::kSampled},
                          {.target = sun.target, .use = rhi::use::kSampled}}},
                [&](VkCommandBuffer commands) {
@@ -223,6 +239,15 @@ void Renderer::Impl::record(Passes& passes, const Frame& frame) {
                        lines->draw(commands, samples);
                    }
                });
+    if (!particles->empty()) {
+        passes.run({.name = "particles",
+                    .extent = extent,
+                    .color = {.target = &light.target},
+                    .depth = {.target = &depth.target, .clear = {}, .keep = false},
+                    .uses = {{.target = shadows.target, .use = rhi::use::kSampledByVertices},
+                             {.target = sun.target, .use = rhi::use::kSampledByVertices}}},
+                   [&](VkCommandBuffer commands) { particles->draw(commands, samples); });
+    }
     passes.run({.name = "tonemap",
                 .extent = extent,
                 .color = {.target = &color.target, .clear = VkClearValue{}},
@@ -309,6 +334,17 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(atlas.error());
     }
     impl->scene->use_shadow_atlas(*atlas);
+    Result<std::unique_ptr<SkinPass>> skin = SkinPass::create(*impl->device);
+    if (!skin) {
+        return std::unexpected(std::move(skin).error());
+    }
+    impl->skin = std::move(*skin);
+    Result<std::unique_ptr<Particles>> particles =
+        Particles::create(*impl->device, kLightFormat, kDepthFormat);
+    if (!particles) {
+        return std::unexpected(std::move(particles).error());
+    }
+    impl->particles = std::move(*particles);
     Result<std::unique_ptr<Lines>> lines = Lines::create(*impl->device, kLightFormat, kDepthFormat);
     if (!lines) {
         return std::unexpected(std::move(lines).error());
@@ -319,7 +355,12 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(tonemap).error());
     }
     impl->tonemap = std::move(*tonemap);
-    Result<std::unique_ptr<DebugUi>> ui = DebugUi::create(*impl->device, *impl->scene, kColorFormat);
+    Result<std::unique_ptr<DebugUi>> debug_ui = DebugUi::create(*impl->scene);
+    if (!debug_ui) {
+        return std::unexpected(std::move(debug_ui).error());
+    }
+    impl->debug_ui = std::move(*debug_ui);
+    Result<std::unique_ptr<UiPass>> ui = UiPass::create(*impl->device, kColorFormat);
     if (!ui) {
         return std::unexpected(std::move(ui).error());
     }
@@ -356,6 +397,10 @@ Result<void> Renderer::replace_material(MaterialId id, const Material& material)
     return impl_->scene->replace_material(id, material);
 }
 
+void Renderer::remove_texture(TextureId id) {
+    impl_->scene->remove_texture(id);
+}
+
 void Renderer::remove_model(std::span<const Part> parts) {
     impl_->scene->remove(parts);
 }
@@ -368,6 +413,12 @@ Result<void> Renderer::replace_shader(std::string_view name, std::span<const uin
     const auto set = [&]() -> Result<void> {
         if (name == "scene") {
             return impl_->scene->set_shader(spirv);
+        }
+        if (name == "skin") {
+            return impl_->skin->set_shader(spirv);
+        }
+        if (name == "particles") {
+            return impl_->particles->set_shader(spirv);
         }
         if (name == "lines") {
             return impl_->lines->set_shader(spirv);
@@ -437,7 +488,7 @@ void Renderer::resize(platform::Extent size) {
 }
 
 void Renderer::begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds) {
-    impl_->ui->begin(mouse, size, seconds);
+    impl_->debug_ui->begin(mouse, size, seconds);
 }
 
 std::vector<GpuTime> Renderer::gpu_times() const {
@@ -449,7 +500,15 @@ std::vector<GpuTime> Renderer::gpu_times() const {
 }
 
 std::vector<ViewStats> Renderer::view_stats() const {
-    return impl_->scene->stats();
+    std::vector<ViewStats> stats = impl_->scene->stats();
+    for (size_t i = 0; i < stats.size(); ++i) {
+        stats[i].particles = impl_->particles->count(i);
+    }
+    return stats;
+}
+
+size_t Renderer::meshes_posed() const {
+    return impl_->scene->skin_jobs().size();
 }
 
 size_t Renderer::shadow_tiles_drawn() const {

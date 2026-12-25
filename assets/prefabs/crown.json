@@ -13,6 +13,9 @@
     },
     "visual": {
       "model": "models/crown.glb"
+    },
+    "emitter": {
+      "effect": "effects/glitter.json"
     }
   }
 }

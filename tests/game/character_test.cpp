@@ -257,7 +257,7 @@ TEST_CASE("character: a player appears when somebody starts to play in a slot") 
     CHECK(course.at("player_1").x == 3.f);
     CHECK(course.world.registry.get<game::PlayerControlled>(player).slot == 1);
     CHECK(course.world.registry.get<Visual>(player).color == Vec3(1.f, 0.f, 0.f));
-    CHECK(course.world.registry.get<Visual>(player).shape == VisualShape::Capsule); // from the prefab
+    CHECK(course.world.registry.get<Visual>(player).model.path == "models/player.glb"); // from the prefab
     for (int i = 0; i < 10; ++i) {
         game::tick(course.world, both);
     }

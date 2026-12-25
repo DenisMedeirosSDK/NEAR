@@ -39,6 +39,7 @@ constexpr std::array kKeys{
     Pair{SDL_SCANCODE_0, Key::Digit0},
     Pair{SDL_SCANCODE_SPACE, Key::Space},
     Pair{SDL_SCANCODE_RETURN, Key::Enter},
+    Pair{SDL_SCANCODE_ESCAPE, Key::Escape},
     Pair{SDL_SCANCODE_TAB, Key::Tab},
     Pair{SDL_SCANCODE_BACKSPACE, Key::Backspace},
     Pair{SDL_SCANCODE_LSHIFT, Key::LeftShift},
@@ -272,8 +273,6 @@ Events Platform::poll() {
             }
             if (event.key.scancode >= SDL_SCANCODE_F1 && event.key.scancode <= SDL_SCANCODE_F12) {
                 events.function_keys |= 1u << (event.key.scancode - SDL_SCANCODE_F1);
-            } else if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
-                events.escape = true;
             } else if (const std::optional<Key> key = key_of(event.key.scancode)) {
                 keyboard.pressed.set(bit(*key));
             }

@@ -2,7 +2,7 @@
 
 Engine 3D em C++23 feita para que IAs desenvolvam jogos alterando código e arquivos de texto. A engine (`engine/`) e o jogo (`game/`) ficam no mesmo repositório e compilam juntos. Stack: Vulkan 1.3, Jolt Physics, EnTT, SDL3, Slang. Multiplayer local é requisito: até 4 jogadores na mesma tela, e depois rede local.
 
-**Estado atual:** fases 0 a 4 concluídas; a próxima é a 5, de sistemas (veja `docs/PLANO.md`). O jogo de referência, o Coroa (`docs/JOGO.md`), é jogável na mesma tela por 2 a 4 pessoas, ou contra bots: `game/input` liga cada dispositivo a um slot, `game/sim/match.h` tem as regras, `game/present` tem a tela dividida e o placar. `near run --bots 3` joga sozinho; F1 mostra o painel e F8 grava um relato que `near replay last` refaz. `near bench` acusa perda de desempenho. `near cook` prepara os modelos, e o jogo só lê o resultado. A imagem tem materiais PBR, lâmpadas e sombras, e quase todo asset recarrega com o jogo aberto; `near mv` move um asset e corrige as referências. Ainda não há som, UI de jogo, animação, partículas nem rede. Atualize este parágrafo ao concluir cada fase.
+**Estado atual:** fases 0 a 5 concluídas; a próxima é a 6, de rede local (veja `docs/PLANO.md`). O jogo de referência, o Coroa (`docs/JOGO.md`), vai do menu à partida, ao resultado e de volta, na mesma tela, com 2 a 4 pessoas ou contra bots: `game/input` liga cada dispositivo a um slot, `game/sim/match.h` tem as regras, `game/flow` tem os menus e a pausa, e `game/present` tem a tela dividida, o placar, a animação, os efeitos e os sons. `near run` abre no menu, e `near run --play --bots 3` vai direto à partida; F1 mostra o painel e F8 grava um relato que `near replay last` refaz. `near bench` acusa perda de desempenho. `near cook` prepara modelos, texturas e sons, e o jogo só lê o resultado. A imagem tem materiais PBR, lâmpadas, sombras, personagens com esqueleto e partículas, e quase todo asset recarrega com o jogo aberto; `near mv` move um asset e corrige as referências. `near listen` mostra em texto e WAV o que se ouviria. `engine/ui` desenha documentos RML (`near shot ui/hud.rml`), e o placar e os menus são alguns deles. Os bots acham o caminho com `engine/nav` (`near shot --nav` mostra a malha). Ainda não há rede nem editor. Atualize este parágrafo ao concluir cada fase.
 
 ## Leitura obrigatória
 
@@ -25,7 +25,7 @@ Para implementar, abra também [docs/PLANO.md](docs/PLANO.md): seções 1 e 2, a
 
 ## Regras que não se quebram por acidente
 
-1. `sim`, `physics`, `net` e `game/sim` não dependem de janela, render, áudio ou UI.
+1. `sim`, `physics`, `nav`, `net` e `game/sim` não dependem de janela, render, áudio ou UI.
 2. Todo estado da simulação vive no `World`. Sem globais, `static` ou singletons.
 3. A simulação é determinística: passo fixo, RNG do `World`, nada de tempo real, contatos do Jolt ordenados antes do uso.
 4. Não existe "o jogador". Itere sobre `PlayerSlot`; a simulação só recebe `PlayerCommand`; o render recebe uma lista de `View`.

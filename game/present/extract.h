@@ -6,6 +6,8 @@
 #include "assets/model.h"
 #include "assets/quality.h"
 #include "assets/texture.h"
+#include "game/present/animation.h"
+#include "game/present/effects.h"
 #include "physics/components.h"
 #include "render/frame.h"
 #include "render/renderer.h"
@@ -46,11 +48,22 @@ struct Folders {
     std::filesystem::path cooked; // models and textures, where near cook puts them
 };
 
+struct NamedCamera {
+    std::string name;
+    nr::render::Camera camera;
+};
+
+// The viewpoints of the scene, by name. Replaces `out`.
+void scene_cameras(const nr::World& world, std::vector<NamedCamera>& out);
+// The first of them; when there is none, a camera that looks at the origin from above.
+nr::render::Camera default_camera(std::span<const NamedCamera> cameras);
+
 class Extractor {
 public:
     Extractor(Loader loader, Folders folders)
         : loader_(std::move(loader))
-        , folders_(std::move(folders)) {}
+        , folders_(std::move(folders))
+        , effects_(folders_.assets) {}
 
     // After loading and after every tick. The state before it becomes the start of the interpolation. Loads
     // models and materials seen for the first time, and fails when one cannot be loaded.
@@ -66,9 +79,11 @@ public:
     // The next capture() is of another World.
     void restart();
 
+    // What the body of a player does; none when its model does not move.
+    std::optional<Motion> motion(uint8_t slot) const;
+
     // The last two captures mixed: alpha 0 is the one before, 1 the last. What did not exist before appears
-    // where it is. Replaces frame.instances, lights, sun, sky
-    // and exposure.
+    // where it is. Replaces frame.instances, joints, lights, particles, sun, sky and exposure.
     void extract(float alpha, nr::render::Frame& frame) const;
 
     // A Viewpoint by entity name, or the scene's default when empty. When the scene has none, a camera that
@@ -82,6 +97,22 @@ private:
     nr::Result<void> load_quality();
 
     static constexpr uint32_t kNoModel = UINT32_MAX;
+    static constexpr uint32_t kNoBody = UINT32_MAX;
+
+    struct Loaded {
+        std::vector<nr::render::Part> parts;
+        // Of a model that moves, until a player uses it.
+        nr::assets::Skeleton skeleton;
+        std::vector<nr::assets::Clip> clips;
+        std::optional<Rig> rig;
+    };
+
+    // The movement of one player.
+    struct Body {
+        nr::Entity entity = nr::kNoEntity;
+        uint32_t model = kNoModel;
+        Animator animator;
+    };
 
     struct Drawn {
         nr::Entity entity = nr::kNoEntity;
@@ -91,6 +122,7 @@ private:
         uint32_t model = kNoModel;
         std::optional<nr::render::MaterialId> material; // instead of the model's
         bool lamp = false;                              // it does not hide its own light
+        uint32_t body = kNoBody;                        // in bodies_
     };
 
     struct Lamp {
@@ -118,11 +150,8 @@ private:
         uint32_t model = kNoModel;
     };
 
-    struct NamedCamera {
-        std::string name;
-        nr::render::Camera camera;
-    };
-
+    // Moves the body of a player one tick, starting it when it is new.
+    nr::Result<uint32_t> animate(const nr::World& world, nr::Entity player, uint32_t model);
     nr::Result<uint32_t> load(std::string_view name, const nr::assets::Model& model);
     nr::Result<uint32_t> load_shape(std::string_view name, nr::assets::Mesh mesh);
     nr::Result<uint32_t> box();
@@ -140,7 +169,9 @@ private:
     nr::assets::QualityProfile quality_;
     bool quality_loaded_ = false;
     Folders folders_;
-    std::vector<std::vector<nr::render::Part>> models_;
+    Effects effects_;
+    std::vector<Loaded> models_;
+    std::vector<Body> bodies_;
     // By the hash of the path, so no string is compared in a tick. Only looked up, never iterated.
     std::unordered_map<uint64_t, uint32_t> files_;
     std::unordered_map<uint64_t, nr::render::TextureId> textures_;

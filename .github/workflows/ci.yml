@@ -89,8 +89,10 @@ jobs:
           python tools/near.py replay .near/out/many.replay --verify --threads 3 --preset ${{ matrix.preset }}
       - name: Open the game without a display and replay its report
         run: |
-          python tools/near.py run arena --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
+          python tools/near.py run arena --play --bots 4 --frames 120 --video-driver offscreen --no-render --report --preset ${{ matrix.preset }}
           python tools/near.py replay last --verify --preset ${{ matrix.preset }}
+      - name: Hear a match without loudspeakers
+        run: python tools/near.py listen arena --bots 4 --ticks 1500 --preset ${{ matrix.preset }}
       - name: Render without a display
         if: env.NEAR_REQUIRE_GPU == '1'
         run: |
@@ -107,7 +109,8 @@ jobs:
     name: check
     if: ${{ !inputs.gpu_only }}
     runs-on: windows-2022
-    timeout-minutes: 45
+    # Longer than the others: without a cache, it compiles the dependencies and then reads every file.
+    timeout-minutes: 75
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.near/vcpkg-cache
     steps:

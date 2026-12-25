@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-24):** fases 0 a 4 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters e sombras. Áudio, UI de jogo, animação, partículas, rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 5 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas e navegação. Rede e editor ainda são projeto. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -42,17 +42,21 @@ NEAR/
     assets/                     formato cozido, carregamento, hot reload
     cook/                       importa as fontes e grava o cozido; o jogo não a inclui
     physics/                    Jolt
+    nav/                        malha de navegação e caminhos
     net/                        transporte, replicação
     render/                     cena de render, passes, shaders .slang
     audio/  ui/
   game/
     sim/                        regras do jogo (não conhece tela nem som)
     input/                      dispositivos → jogadores → PlayerCommand
+    config/                     arquivos de configuração do próprio jogo
+    flow/                       do título ao resultado: menus, pausa e quem joga
     present/                    câmera, HUD, efeitos, sons
   apps/
     near_game/                  executável com janela
     near_headless/              simulação sem GPU: testes e host dedicado
     near_cooker/                cozinha os assets que mudaram
+    near_listen/                grava o que se ouviria
     editor/                     ferramenta humana (fase 7)
   tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
@@ -67,15 +71,15 @@ Cada módulo é uma biblioteca estática do CMake. As dependências só descem, 
 
 ```
 apps                near_game · near_headless · editor
-game                game/present · game/input ─► game/sim
+game                game/present · game/flow ─► game/input ─► game/sim · game/config
 apresentação        render · audio · ui             │
-simulação           physics · net · sim ◄───────────┘
+simulação           nav · physics · net · sim ◄─────┘
 base                assets · data · input · platform · rhi
                     core
 só ferramentas      cook (importa as fontes; usa assets, data e core)
 ```
 
-**Regra central:** `sim`, `physics`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
+**Regra central:** `sim`, `physics`, `nav`, `net` e `game/sim` nunca dependem de `platform`, `rhi`, `render`, `audio` ou `ui`. O `near_headless` linka só o lado da simulação; se alguém quebrar a regra, ele deixa de compilar.
 
 ### 2.3 Um frame
 
@@ -215,7 +219,7 @@ Essa descrição alimenta JSON, snapshot, dump, inspetor do editor e replicaçã
 
 - **O id da entidade é um nome legível** e único na cena. `crate_01` diz algo à IA e ao revisor; um GUID, não.
 - **Prefab** é um arquivo `{"version": 1, "components": {...}}`. A entidade da cena o cita em `"prefab"` e sobrescreve campos; `"mover": null` remove um componente que o prefab tem. Prefab não contém prefab.
-- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e materiais próprios. `material` (`"materials/gold.json"`) troca o material de qualquer um deles, e `color` (sRGB) multiplica a cor. `viewpoint` faz da entidade uma câmera que olha para `target`. `light` faz dela uma lâmpada: `point` ou `spot`, com `range` obrigatório, porque o alcance é o que decide o custo. `environment`, um por cena, diz o sol, a luz do céu, a cor do fundo e a exposição; sem ele, vale um dia comum. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
+- **Aparência e câmera também são da cena.** `visual` diz como a entidade é desenhada: por padrão, a forma do `collider`; ou caixa, esfera ou cápsula com `size`; ou um arquivo em `model` (`"models/crate.glb"`), que traz forma, tamanho e materiais próprios. `material` (`"materials/gold.json"`) troca o material de qualquer um deles, e `color` (sRGB) multiplica a cor. `viewpoint` faz da entidade uma câmera que olha para `target`. `light` faz dela uma lâmpada: `point` ou `spot`, com `range` obrigatório, porque o alcance é o que decide o custo. `emitter` faz sair dela, o tempo todo, as partículas de um efeito (`"effects/fire.json"`). `environment`, um por cena, diz o sol, a luz do céu, a cor do fundo e a exposição; sem ele, vale um dia comum. São dados puros em `engine/sim`: a simulação só os carrega, e quem os lê é `game/present`, que interpola os dois últimos ticks.
 - **Jogador entra na cena por `player_start`.** Quando um slot começa a mandar comandos e ainda não tem entidade, o ponto de partida dele cria `player_<slot>` a partir do prefab citado, no fim do tick. Quem joga está em `World::players.active`, que também vai no snapshot.
 - **Caminho de asset em componente é `AssetRef`.** Carregar a cena falha, com linha e coluna, quando o arquivo não existe.
 - **Assets são referenciados por caminho lógico** (`models/crate.glb`). O arquivo cozido tem o mesmo nome, com `.cooked` no fim, e o jogo guarda o hash do caminho para não comparar texto a cada tick. `near mv` move o arquivo e corrige as referências; `near check` acusa as quebradas.
@@ -269,9 +273,11 @@ Controle desconectado não tira ninguém da partida: o slot fica parado, e o pr�
 
 As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `game/sim/match.h`. A cena que tem um componente `match` tem partida; sem ele, os jogadores só andam. Os valores (pontos, tempos, alcance do empurrão) são campos dos componentes `match`, `crown` e `player_controlled`, e a cena ou o prefab os muda.
 
+O caminho do título ao resultado e de volta é uma tabela de estados em `game/flow/flow.cpp`: `title`, `lobby`, `playing`, `paused`, `results` e as opções. Ela não conhece janela nem desenho: lê os dispositivos, diz o que a simulação recebe a cada tick e descreve a tela em dados, que `ui/menu.rml` mostra. Por isso um teste a percorre inteira só com input. Os menus ficam fora da simulação: pausado, nenhum tick roda, e cada partida começa de um `World` novo, para o replay ter só ela. Quem pede o início da partida à simulação é o fluxo, com `kStart`, que nenhum dispositivo envia. As opções ficam em `.near/settings.json`.
+
 A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
 
-O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o RmlUi chegar na fase 5.
+O placar é um documento por `View`: `assets/ui/hud.rml` e `hud.rcss` têm as palavras e a aparência, e `game/present/hud.h` diz a cada um os dados do seu jogador. O ImGui fica só no painel do F1.
 
 ---
 
@@ -286,16 +292,26 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - Os contatos viram `CollisionBegan` e `CollisionEnded` por par de corpos, em ordem fixa. O Jolt informa como removido o contato de corpo que adormece; para o jogo, ele continua encostado até acordar sem retomar o contato ou sumir.
 - **Snapshot:** a física é uma seção própria (`physics`). Os `BodyID` são escolhidos pela engine (lista livre e números de sequência salvos), não pelo Jolt. Na restauração, um `PhysicsSystem` novo recebe os corpos com os mesmos ids e as configurações da criação, e só então o `RestoreState` do Jolt devolve posições, velocidades, sono e cache de contatos. Assim, corpos criados ou removidos depois do snapshot não deixam resto.
 
+### Navegação
+
+- `engine/nav` diz por onde se anda e o caminho de um lugar a outro. O Recast faz a malha com os triângulos dos corpos estáticos, tirados do próprio Jolt em ordem de entidade, e o Detour procura o caminho. Os mesmos corpos dão a mesma malha.
+- **A malha não é estado.** Ela sai do que o `World` já tem, então não entra em snapshot: quem precisa guarda a sua e a refaz quando `Mesh::fits` diz que os corpos estáticos mudaram.
+- **Porta é uma passagem (`Gate`)**: um pedaço da malha que se fecha na hora da busca, sem refazer nada. São até 15.
+- Corpos dinâmicos, como as caixas, não estão nela.
+- `game::Bots` (`game/sim/bot.h`) vai assim até a coroa. Fugindo com ela, ainda se guia pelo que vê à frente.
+
 ## 8. Renderização
 
 - **Vulkan 1.3**, com dynamic rendering, synchronization2, timeline semaphores, descriptor indexing e buffer device address. São recursos de base: a engine se recusa a iniciar sem eles, dizendo qual falta.
 - `rhi` é uma camada fina e **assumidamente Vulkan**: reduz repetição, cuida de sincronização e destruição adiada, e não finge ser multi-API.
 - **Bindless**: um conjunto global com todas as texturas, e materiais são índices nele. Buffers não usam descritor: o shader recebe endereços (*buffer device address*) em push constants.
 - **GPU-driven em etapas**: começa com culling na CPU e draw indireto; o culling em compute entra quando a medição pedir.
+- **Skinning** em compute (`engine/render/shaders/skin.slang`), uma vez por quadro: a instância diz onde está a pose dela em `Frame::joints`, e o passe `skin` grava os vértices já movidos no fim do mesmo buffer das malhas. Views, sombras e níveis de detalhe os desenham como a qualquer malha, no mesmo draw. Só se move o que alguma view ou sombra mostra.
 - **Forward+ em clusters**: cada view é cortada em 16×9 colunas e linhas da tela e 24 fatias de profundidade, e a CPU monta a lista das luzes que alcançam cada pedaço (`engine/render/clusters.h`). O pixel soma só as do pedaço dele. Um teste compara com o quadro em que todo pixel soma todas as luzes: são iguais. Até 1023 luzes por quadro.
 - **Sombras de lâmpada** só com `"shadow": true`. A cena é vista da luz num atlas de 4096², em pedaços de 512²: um para spot de até 120°, seis para as outras (`engine/render/shadows.h`). Como não dependem da câmera, servem a todas as views, e um pedaço só é refeito quando muda o hash da luz e de tudo o que ela alcança. Cabem 64; passar disso é erro. O `visual` da própria lâmpada não faz sombra.
 - **Sombra do sol em cascatas**: o que cada câmera vê é cortado em trechos de distância, e o sol olha para cada um com uma imagem própria (`engine/render/sun.h`). O tamanho do trecho não depende da câmera, e a imagem anda só em pixels inteiros, presa ao mundo: a borda da sombra não treme. Um trecho passa ao seguinte aos poucos.
-- **`assets/config/quality.json`** diz, para 1, 2 e 4 views, quantas amostras, cascatas, pixels e metros de sombra cada uma tem. `near check` o valida, e ele recarrega com o jogo aberto.
+- **Partículas** (`engine/render/particles.h`) são quadrados virados para a câmera, desenhados depois da cena, sem gravar profundidade, do mais distante ao mais próximo em cada view. A mistura é pré-multiplicada: `glow` 0 cobre o que está atrás, 1 só soma luz, e fogo e fumaça saem no mesmo draw. As que não têm luz própria recebem a da cena, com sombra, calculada uma vez por partícula.
+- **`assets/config/quality.json`** diz, para 1, 2 e 4 views, quantas amostras, cascatas, pixels e metros de sombra cada uma tem, e que parte das partículas aparece. `near check` o valida, e ele recarrega com o jogo aberto.
 - Passes declaram o que leem e escrevem, em ordem escrita à mão; as barreiras saem dessa declaração. A ordem do quadro está em `Renderer::Impl::record` (`engine/render/renderer.cpp`), e a declaração, em `engine/render/passes.h`. Um render graph completo só se a lista de passes justificar.
 - O pré-passo grava só a profundidade, e o passe da cena desenha apenas o que é igual a ela: cada pixel é iluminado uma vez. Os dois usam o mesmo vertex shader, com posição `[[vk::invariant]]`.
 - **MSAA** de 4 amostras com 1 ou 2 views e de 2 com mais (`assets/config/quality.json`); se a GPU não tem, vale a mais próxima acima. As amostras viram um pixel dentro do `tonemap`, já em cor de tela: misturadas ainda em luz, uma lâmpada apagaria as vizinhas e a borda continuaria serrilhada.
@@ -312,15 +328,53 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - Cozinha incremental, como biblioteca (`cook::cook`) e como CLI (`near cook`). Cada arquivo cozido guarda o hash da fonte, dos arquivos que ela usa e da versão da cozinha (`kCookVersion`, `kCookedFormat`); não há um índice à parte. Um teste acusa mudança no resultado sem versão nova.
 - O arquivo cozido leva o hash do próprio conteúdo. Danificado ou de outra versão, o jogo diz qual é e manda rodar `near cook`, que o refaz.
 - Malha cozida tem vértices de 16 bytes (`assets::PackedVertex`): posição em 16 bits por eixo dentro de um cubo que as partes do modelo dividem, para que as bordas continuem se encontrando, e normal em octaedro. Vem com até 6 níveis de detalhe, cada um com o erro da superfície em unidades da malha. O render escolhe, por instância e por view, o mais simples cujo erro não passa de um pixel.
+- **Modelo que se move** traz esqueleto e clipes no arquivo cozido, e `engine/assets/skeleton.h` dá a pose num instante, mistura duas e calcula as matrizes, por funções puras. A esfera envolvente de cada parte vale para todas as poses dos clipes, para o culling não cortar um braço esticado.
 - **Material** é um JSON em `assets/materials/`, que o jogo lê direto, como cena e prefab (`engine/assets/material.h` lista os campos). `near check` acusa campo desconhecido, valor fora da faixa e textura que não existe.
 - **`tile_meters`** no material repete as texturas a cada tantos metros em cada face de uma caixa, seja qual for o tamanho dela: a mesma pedra serve ao degrau e ao muro. Sem ele, vale o que a malha traz.
 - **O fim do nome diz o que a textura guarda**: `_normal` são normais (verde para cima); `_surface` traz oclusão, rugosidade e metal em vermelho, verde e azul; qualquer outro nome é cor. Usar uma no lugar da outra é erro.
 - Textura cozida é BC7 (cor em sRGB, ou dados) ou BC5 (normais), com todos os mipmaps: um quarto da memória do original. A média dos mipmaps é feita em luz, e a das normais, em direção.
 - `near run`, `shot`, `bench`, `check` e os testes cozinham antes o que mudou. Executáveis chamados direto leem o que houver em `.near/cooked/`.
-- **Hot reload** de shader, textura, material, malha, cena, prefab e controles com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
+- **Hot reload** de shader, textura, material, malha, cena, prefab, controles, qualidade, sons, efeitos e documentos de UI com o jogo aberto pelo `near run`. Quem vigia os arquivos é a CLI (`tools/nearlib/watch.py`), porque o jogo não tem importador nem compilador: ela cozinha ou compila e avisa por um arquivo (`game/present/changes.h`). O jogo troca o recurso no lugar, com o mesmo id; se o novo é inválido, fica o anterior e o erro aparece na tela até ser corrigido.
+- **Som** é `.wav` na fonte, de qualquer taxa, e cozido em 48 kHz e 16 bits. Com um canal, o mixer o põe no lado certo.
 - Mudar a cena ou um prefab que ela usa começa outra partida: o replay precisa partir de uma cena só. Os jogadores continuam nos seus slots.
 - **C++ não tem hot reload.** O jogo reinicia rápido e retoma com `--load-state`. Ver ADR-08.
 - Malhas simples (caixas, rampas, terrenos) podem ser geradas por código ou por script Python do Blender em modo background, para a IA criar conteúdo sem interface.
+
+### Animação dos jogadores
+
+- `game/present/animation.h` decide a pose de cada jogador depois de cada tick, lendo o estado e os eventos, e nada volta para a simulação: um teste compara o hash com e sem ela. `Extractor` guarda um `Animator` por jogador e interpola a pose entre os dois últimos ticks.
+- O corpo tem quatro estados (`Motion`), em tabela: no chão, pulo, queda e vitória. Parado, andando e correndo são um só: a velocidade mistura os clipes, e a distância andada move os passos. As pernas viram para onde o corpo vai, e o peito segue o olhar. O empurrão entra por cima, só da cintura para cima.
+- De um estado a outro, a pose passa em 0,12 s; ao voltar a um ponto de partida, muda de uma vez.
+- O modelo do jogador precisa dos clipes `idle`, `walk`, `run`, `jump`, `fall`, `push` e `win` e das juntas `hips` e `spine`; se falta algum, o erro lista os que há. `python assets/_source/make_character.py` gera o do Coroa. Um modelo com esqueleto que não segue um jogador aparece parado, como foi feito.
+
+### Partículas do jogo
+
+- **`assets/effects/*.json`** descreve um efeito: até 4 emissores, com quantidade, velocidade, queda, tamanho, cor e luz (`engine/assets/effect.h` lista os campos). **`assets/config/effects.json`** liga cada acontecimento do jogo a um deles (`game/config/effects.h`), e o componente `emitter` põe um numa entidade. `near check` valida todos, e eles recarregam com o jogo aberto.
+- `game::Effects` (`game/present/effects.h`), dentro do `Extractor`, lê os eventos e os emissores depois de cada tick. De cada partícula guarda só onde e quando nasceu; onde ela está sai de uma fórmula, então qualquer instante entre dois ticks pode ser desenhado. O sorteio é dela, não o do `World`, e um teste compara o hash com e sem ela.
+- São até 20 mil ao mesmo tempo; passar disso vira aviso no log. Elas não colidem com nada.
+
+### Áudio
+
+- `engine/audio` tem um mixer próprio, sem thread, dispositivo nem relógio: as mesmas chamadas dão as mesmas amostras, e os testes o escutam assim. O miniaudio só abre a saída e lê arquivos.
+- São até 64 vozes. Cheio, sai a de menor prioridade e, entre iguais, a mais baixa.
+- O jogo manda ordens (`audio::Sounds`) por uma fila sem trava à thread de áudio. Nenhuma espera a outra, e um som trocado só é destruído quando a thread de áudio já não o usa.
+- **`assets/config/sounds.json`** liga cada acontecimento do jogo a um som, com volume, alcance em metros, variação de tom e prioridade (`game/config/sounds.h` lista os campos). `near check` o valida, e ele recarrega com o jogo aberto, assim como cada `.wav`.
+- `game::hear` (`game/present/sounds.h`) lê os eventos do tick e decide o que se ouve, em números. Cada som toca **uma vez**, pelo ouvido mais próximo: as caixas de som são as mesmas para todos. O ouvido fica no corpo do jogador e gira com a câmera dele. `near listen` grava e lista o resultado.
+- **Música** (`engine/audio/music.h`) é lida do disco enquanto toca, 0,4 s à frente, por uma thread própria; a de áudio só pega o que já está na memória, e disco lento vira silêncio, nunca espera. Repete sem emenda, e uma dá lugar à outra depois de sumir em meio segundo. `music_waiting` e `music_match`, no `sounds.json`, dizem qual toca fora e dentro da partida. O arquivo é aberto só a cada leitura, para que `near cook` possa trocá-lo.
+- **Volumes:** geral, efeitos e música (`audio::Volumes`), no menu de opções.
+- Sem placa de som, `Output::open` falha e o jogo segue em silêncio, com aviso.
+
+### UI de jogo
+
+- **Documentos** em `assets/ui/`, em RML e RCSS, parecidos com HTML e CSS. O RmlUi os lê e os dispõe, e os headers dele não saem de `engine/ui`. `ui/base.rcss` traz a fonte e o básico que o RmlUi não supõe; `ui/sample.rml` mostra o que dá para fazer.
+- **O documento só mostra dados.** Quem o abre dá um objeto JSON, e `{{ points }}` no texto é um membro dele; `data-for`, `data-if` e `data-class-x` fazem listas e condições. O documento não lê o `World` nem muda os dados. Todos usam `<body data-model="data">`.
+- **`sample.json` ao lado de `sample.rml`** é o exemplo do que ele mostra: com ele, `near shot ui/sample.rml` desenha o documento sem jogo, e `near check` o abre sem GPU.
+- **Problema em documento é erro**: tag trocada, propriedade que não existe, dado que falta, figura que não foi cozida ou efeito que a engine não desenha. `Ui::open` recusa o documento e lista tudo como `ui/menu.rml:12: motivo`. Quando o RmlUi não diz a linha, ela só aparece se o trecho citado estiver em uma única.
+- **Sai do módulo como dado puro**: `render::UiLayer`, uma lista de triângulos em pixels, com recorte e textura. O passe `ui` a desenha depois do tone mapping, e por cima dela o ImGui, com o mesmo código. Texto e figuras são texturas do renderer.
+- **Mudar um `.rml` ou `.rcss` muda a tela com o jogo aberto.** Se o novo tem problema, fica o anterior, e o motivo aparece na tela (`ui/notes.rml`). Trocar a fonte pede reiniciar.
+- **Sem mudança de dado, nada é refeito**: `Document::set_data` compara com o que já tinha, e um teste conta os layouts e os triângulos.
+- Cada documento ocupa um retângulo da tela (`Place`), e `1dp` é um pixel numa view de 1080 de altura (`ui::scale_for`).
+- Faltam sombra, filtro, máscara, gradiente livre e recorte em canto redondo. A transparência é misturada em luz, então o branco translúcido clareia mais do que num navegador.
 
 ## 10. Erros, memória e threads
 

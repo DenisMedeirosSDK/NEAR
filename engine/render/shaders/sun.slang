@@ -19,8 +19,9 @@ struct SunShadow
 };
 
 // How much of the sun gets to a point: 0 in the shadow of something, 1 in the open. `cosine` is between the normal and
-// the direction to the sun.
-float sunlit(SunShadow sun, Texture2D atlas, SamplerComparisonState shadows, float3 world, float3 normal, float cosine)
+// the direction to the sun, and `pixel` is how wide the pixel is there, in meters.
+float sunlit(SunShadow sun, Texture2D atlas, SamplerComparisonState shadows, float3 world, float3 normal, float cosine,
+             float pixel)
 {
     // The part that has no answer yet. Near the edge of a picture the next one takes over little by little, and past
     // the last one everything is in the open.
@@ -31,7 +32,7 @@ float sunlit(SunShadow sun, Texture2D atlas, SamplerComparisonState shadows, flo
     {
         SunCascade cascade = sun.cascades[i];
         // Out of the surface, for the reasons in lights.slang.
-        float4 clip = mul(cascade.world_to_clip, float4(world + normal * (cascade.texel * away), 1.0));
+        float4 clip = mul(cascade.world_to_clip, float4(world + normal * max(cascade.texel * away, pixel), 1.0));
         float inside = 0.98 - max(abs(clip.x), abs(clip.y));
         // Farther from the sun than this picture goes, there is no answer either.
         if (inside <= 0.0 || clip.z <= 0.0)

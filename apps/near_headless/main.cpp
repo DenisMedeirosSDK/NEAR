@@ -2,6 +2,7 @@
 // Contract (docs/FERRAMENTAL.md, section 4): summary on stdout, errors on stderr, exit code 0 only on
 // success.
 
+#include "assets/effect.h"
 #include "assets/material.h"
 #include "assets/quality.h"
 #include "core/assert.h"
@@ -11,6 +12,8 @@
 #include "core/log.h"
 #include "core/time.h"
 #include "data/json.h"
+#include "game/config/effects.h"
+#include "game/config/sounds.h"
 #include "game/input/controls.h"
 #include "game/sim/bot.h"
 #include "game/sim/components.h"
@@ -230,6 +233,7 @@ int run(const Options& options) {
     std::string event_lines;
     std::vector<nr::SlotCommand> commands;
     const uint64_t first_tick = world.tick;
+    game::Bots bots;
     const nr::Stopwatch watch;
     for (uint64_t i = 0; i < ticks; ++i) {
         commands.clear();
@@ -243,7 +247,7 @@ int run(const Options& options) {
         }
         for (uint64_t bot = 0; bot < options.bots; ++bot) {
             const auto slot = static_cast<uint8_t>(bot);
-            commands.push_back({slot, game::bot_command(world, slot, slot == 0)});
+            commands.push_back({slot, bots.command(world, slot, slot == 0)});
         }
         nr::log::set_tick(world.tick + 1);
         game::tick(world, commands);
@@ -333,8 +337,14 @@ int check_assets(const Options& options) {
             canonical = nr::format_prefab(schema, assets, *text, shown);
         } else if (logical.starts_with("materials/")) {
             canonical = nr::assets::format_material(root, *text, shown);
+        } else if (logical.starts_with("effects/")) {
+            canonical = nr::assets::format_effect(*text, shown);
+        } else if (logical == game::kEffectsPath) {
+            canonical = game::format_effect_book(root, *text, shown);
         } else if (logical == game::kControlsPath) {
             canonical = game::format_controls(*text, shown);
+        } else if (logical == game::kSoundsPath) {
+            canonical = game::format_sound_book(root, *text, shown);
         } else if (logical == nr::assets::kQualityPath) {
             canonical = nr::assets::format_quality(*text, shown);
         } else {

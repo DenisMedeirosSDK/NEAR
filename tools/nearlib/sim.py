@@ -28,6 +28,15 @@ def resolve_scene(name: str) -> Path:
     raise NearError(f"scene '{name}' not found; scenes in assets/: {', '.join(scenes) or 'none'}")
 
 
+def resolve_document(name: str) -> Path:
+    """Accepts a path, or a name under assets/ or assets/ui/."""
+    for candidate in (ASSETS / name, ASSETS / "ui" / name, Path(name)):
+        if candidate.is_file() and candidate.resolve().is_relative_to(ASSETS):
+            return candidate.resolve()
+    documents = sorted(p.relative_to(ASSETS).as_posix() for p in (ASSETS / "ui").rglob("*.rml"))
+    raise NearError(f"document '{name}' not found; documents in assets/: {', '.join(documents) or 'none'}")
+
+
 def report_or_path(name: str) -> Path:
     """`last` is the newest report made with F8 or by a crash."""
     if name != "last":
@@ -105,8 +114,9 @@ def _cook_failure(problems: list[str], log: Path) -> Result:
 
 
 def shot(args) -> Result:
-    """near shot: one picture of a scene, without a window."""
-    scene = resolve_scene(args.scene)
+    """near shot: one picture of a scene, or of a document of the interface, without a window."""
+    document = args.scene.endswith(".rml")
+    scene = resolve_document(args.scene) if document else resolve_scene(args.scene)
     env = build.environment()
     built = build.build_preset(args.preset, env)
     if not built.ok:
@@ -116,13 +126,16 @@ def shot(args) -> Result:
     problems, _ = cook_assets(args.preset, env, log)
     if problems:
         return _cook_failure(problems, log)
-    result = run([str(app_exe("near_shot", args.preset)), "--scene", rel(scene), "--output", str(output),
+    result = run([str(app_exe("near_shot", args.preset)), "--output", str(output),
+                  *(["--document", scene.relative_to(ASSETS).as_posix()] if document else ["--scene", rel(scene)]),
+                  *(["--data", args.data] if args.data else []),
                   "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
                   *(["--camera", args.camera] if args.camera else []),
                   *(["--players", str(args.players)] if args.players else []),
                   *(["--load-state", str(resolve_state(args.load_state)[0])] if args.load_state else []),
                   *(["--bots"] if args.bots else []),
-                  *(["--physics"] if args.physics else [])],
+                  *(["--physics"] if args.physics else []),
+                  *(["--nav"] if args.nav else [])],
                  env=env, log=log, timeout=args.timeout, cwd=ROOT)
     if result.timed_out:
         return Result(False, f"near_shot timed out after {result.seconds:.0f} s", log=log)
@@ -131,6 +144,40 @@ def shot(args) -> Result:
         return Result(False, f"near_shot failed with code {result.code}", lines[-30:], log=log)
     return Result(True, f"{rel(scene)}: {_last_line(result.output)}", [f"picture: {rel(output)}"],
                   {"scene": rel(scene), "picture": rel(output), "tick": args.tick})
+
+
+def listen(args) -> Result:
+    """near listen: for sound what near shot is for pictures."""
+    played = args.scene == "last" or Path(args.scene).is_dir() or args.scene.endswith(".replay")
+    source = resolve_replay(args.scene) if played else resolve_scene(args.scene)
+    name = source.parent.name if source.name == "input.replay" else source.stem
+    env = build.environment()
+    built = build.build_preset(args.preset, env)
+    if not built.ok:
+        return built
+    output = Path(args.output).resolve() if args.output else OUT_DIR / "listen" / f"{name}.wav"
+    log = new_log("listen")
+    problems, _ = cook_assets(args.preset, env, log)
+    if problems:
+        return _cook_failure(problems, log)
+    result = run([str(app_exe("near_listen", args.preset)), "--replay" if played else "--scene", rel(source),
+                  "--output", str(output),
+                  *(["--ticks", str(args.ticks)] if args.ticks is not None else []),
+                  *(["--bots", str(args.bots)] if args.bots else []),
+                  *(["--load-state", str(resolve_state(args.load_state)[0])] if args.load_state else [])],
+                 env=env, log=log, timeout=args.timeout, cwd=ROOT)
+    if result.timed_out:
+        return Result(False, f"near_listen timed out after {result.seconds:.0f} s", log=log)
+    lines = [line for line in result.output.strip().splitlines() if line.strip()]
+    if not result.ok:
+        return Result(False, f"near_listen failed with code {result.code}", lines[-30:], log=log)
+    sounds = [line for line in lines if line.startswith("tick ") and "volume" in line]
+    text = output.with_suffix(".txt")
+    text.write_text("".join(f"{line}\n" for line in sounds), encoding="utf-8", newline="\n")
+    shown = sounds[:30] + ([f"... and {len(sounds) - 30} more"] if len(sounds) > 30 else [])
+    return Result(True, f"{rel(source)}: {_last_line(result.output)}",
+                  [*shown, f"sound: {rel(output)}", f"list: {rel(text)}"],
+                  {"source": rel(source), "sound": rel(output), "list": rel(text), "count": len(sounds)})
 
 
 def _last_line(output: str) -> str:
@@ -167,12 +214,18 @@ def sim(args) -> Result:
                   {"scene": rel(scene), "dump": rel(dump), "ticks": args.ticks})
 
 
-def replay(args) -> Result:
-    path = report_or_path(args.file).resolve()
-    if path.is_dir():  # a report
+def resolve_replay(name: str) -> Path:
+    """A replay file, or a report folder."""
+    path = report_or_path(name).resolve()
+    if path.is_dir():
         path = path / "input.replay"
     if not path.is_file():
-        raise NearError(f"replay '{args.file}' not found")
+        raise NearError(f"replay '{name}' not found")
+    return path
+
+
+def replay(args) -> Result:
+    path = resolve_replay(args.file)
     name = path.parent.name if path.name == "input.replay" else path.stem
     dump = Path(args.dump).resolve() if args.dump else OUT_DIR / "replay" / f"{name}.json"
     arguments = ["--replay", str(path), "--dump", str(dump)]
@@ -203,7 +256,10 @@ def run_game(args) -> Result:
     if not built.ok:
         return built
     arguments = ["--scene", rel(scene), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
-                 "--reports", rel(NEAR_DIR / "reports"), "--bots", str(args.bots)]
+                 "--reports", rel(NEAR_DIR / "reports"), "--settings", rel(NEAR_DIR / "settings.json"),
+                 "--bots", str(args.bots)]
+    if args.play:
+        arguments.append("--play")
     if state:
         arguments += ["--load-state", str(state)]
     if args.report:
@@ -214,6 +270,8 @@ def run_game(args) -> Result:
         arguments += ["--video-driver", args.video_driver]
     if args.no_render:
         arguments.append("--no-render")
+    if args.mute:
+        arguments.append("--mute")
     if args.debug:
         arguments.append("--debug")
     if args.profile:

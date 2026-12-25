@@ -14,6 +14,13 @@ namespace nr::rhi {
 // Bytes of push constants in the shared layout: the minimum every Vulkan driver offers.
 constexpr uint32_t kPushConstantBytes = 128;
 
+// How what is drawn mixes with what is there.
+enum class Blend : uint8_t {
+    None,          // replaces it
+    Straight,      // the color still has to be multiplied by its alpha
+    Premultiplied, // it already was, so alpha 0 only adds light
+};
+
 struct PipelineDesc {
     std::string_view name;
     std::span<const uint32_t> code; // one SPIR-V module with every entry point
@@ -29,8 +36,7 @@ struct PipelineDesc {
     bool depth_write = true;
     // Reverse-Z: nearer is greater.
     VkCompareOp depth_compare = VK_COMPARE_OP_GREATER_OR_EQUAL;
-    // Straight alpha over what is there.
-    bool blend = false;
+    Blend blend = Blend::None;
 };
 
 } // namespace nr::rhi

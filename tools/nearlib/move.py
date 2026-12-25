@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import build, check
 from .common import ROOT, NearError, Result, new_log
@@ -17,6 +18,8 @@ CREDITS = "CREDITS.md"
 # What the engine or the tools find by a fixed name.
 FIXED = ("config", "_source", CREDITS)
 _QUOTED = re.compile(r'"([^"\n\\]+)"')
+# In a document or a style: href="base.rcss", src="../textures/a.png", and `src: ui/fonts/a.ttf;`.
+_LINKED = re.compile(r'(\b(?:href|src)=")([^"\n]+)(")|(\bsrc:\s*)([^;\s]+)(\s*;)')
 _BACKTICKED = re.compile(r"`([^`\n]+)`")
 
 
@@ -65,7 +68,28 @@ def moved_files(assets: Path, source: str, target: str) -> dict[str, str]:
                 for p in sorted(origin.rglob("*")) if p.is_file()}
     if Path(source).suffix != Path(target).suffix:
         raise NearError(f"moving does not convert: '{source}' and '{target}' end differently")
-    return {source: target}
+    files = {source: target}
+    if source.endswith(".rml") and origin.with_suffix(".json").is_file():
+        # The example of what the document shows goes with it.
+        files[str(PurePosixPath(source).with_suffix(".json"))] = str(PurePosixPath(target).with_suffix(".json"))
+    return files
+
+
+def corrected_links(text: str, old: str, move: Move) -> str:
+    """The links of the document or style that was at `old`: relative to its folder, but for the ones of fonts."""
+    here, there = posixpath.dirname(old), posixpath.dirname(move.files.get(old, old))
+
+    def swap(match: re.Match) -> str:
+        if match[1]:
+            start, link, end = match[1], match[2], match[3]
+            named = link[1:] if link.startswith("/") else posixpath.normpath(posixpath.join(here, link))
+            if link.startswith("/"):
+                return f"{start}/{move.files.get(named, named)}{end}"
+            if named not in move.files and here == there:
+                return match[0]
+            return f"{start}{posixpath.relpath(move.files.get(named, named), there)}{end}"
+        return f"{match[4]}{move.files.get(match[5], match[5])}{match[6]}"
+    return _LINKED.sub(swap, text)
 
 
 def plan(root: Path, source: str, target: str) -> Move:
@@ -87,6 +111,12 @@ def plan(root: Path, source: str, target: str) -> Move:
             continue
         text = path.read_bytes().decode("utf-8")
         new = corrected(pattern, text)
+        if new != text:
+            move.edits[path] = new
+
+    for path in sorted(p for p in assets.rglob("*") if p.suffix in (".rml", ".rcss")):
+        text = path.read_bytes().decode("utf-8")
+        new = corrected_links(text, path.relative_to(assets).as_posix(), move)
         if new != text:
             move.edits[path] = new
 

@@ -7,14 +7,17 @@ near_module(render
         frame.cpp
         frame_data.cpp
         lines.cpp
+        particles.cpp
         passes.cpp
         pipelines.cpp
         ranges.cpp
         renderer.cpp
         scene.cpp
         shadows.cpp
+        skin.cpp
         sun.cpp
         tonemap.cpp
+        ui_pass.cpp
     PUBLIC
         near::assets
         near::core
@@ -25,7 +28,9 @@ near_module(render
 )
 near_shaders(near_render
     shaders/lines.slang
+    shaders/particles.slang
     shaders/scene.slang
+    shaders/skin.slang
     shaders/tonemap.slang
     shaders/ui.slang
 )

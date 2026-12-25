@@ -11,6 +11,7 @@
 #include "render/pipelines.h"
 #include "render/ranges.h"
 #include "render/shadows.h"
+#include "render/skin.h"
 #include "render/sun.h"
 #include "rhi/device.h"
 
@@ -42,10 +43,14 @@ public:
     // The meshes, their materials and the textures of those. Nothing else may use them, and no frame may name
     // them again.
     void remove(std::span<const Part> parts);
+    void remove_texture(TextureId id);
 
     // Writes the frame's data to the copy that belongs to `slot` (Frames::slot), and decides what each view
     // draws.
     Result<void> prepare(const Frame& frame, uint32_t slot, VkExtent2D extent);
+
+    // What the last prepare() needs moved before anything is drawn.
+    std::span<const SkinJob> skin_jobs() const { return skin_jobs_; }
 
     // The index of the image where draw_shadows() draws, for the shader.
     void use_shadow_atlas(uint32_t texture) { atlas_ = texture; }
@@ -71,6 +76,10 @@ public:
     void draw_depth(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
     void draw(VkCommandBuffer commands, VkSampleCountFlagBits samples) const;
 
+    // Where the last prepare() wrote what each view knows about the light (shaders/view.slang), for other
+    // passes. Only of the views that have pixels.
+    std::vector<VkDeviceAddress> view_addresses() const;
+
     // Of the last prepare().
     std::vector<ViewStats> stats() const;
 
@@ -82,6 +91,9 @@ private:
         uint32_t index_count = 0;
         uint32_t vertex_count = 0;
         int32_t first_vertex = 0;
+        uint32_t first_skin = 0;
+        uint32_t skin_count = 0; // 0 when it does not move
+        assets::Cube cube;
         assets::Sphere bounds;
         Mat4 from_cube{1.f}; // undoes the packing of positions
         Vec4 uv_range{0.f};  // lowest, then size
@@ -108,6 +120,7 @@ private:
     };
 
     // Writes one view at `offset` of the frame's buffer, after its constants: what it shows and the commands.
+    // Also marks in seen_ what it shows.
     ViewDraw write_view(const Frame& frame, const Eye& eye, const VkRect2D& rect, const rhi::Buffer& buffer,
                         VkDeviceSize offset);
     // Writes cascades_, of the view number `row`: the table for the shader at `table`, whose address it
@@ -129,6 +142,8 @@ private:
     rhi::BufferHandle vertices_;
     rhi::BufferHandle indices_;
     rhi::BufferHandle materials_;
+    rhi::BufferHandle skins_;
+    Ranges skin_ranges_;
     Ranges vertex_ranges_;
     Ranges index_ranges_;
     Ranges material_ranges_;
@@ -157,6 +172,9 @@ private:
     std::vector<assets::Sphere> bounds_;
     std::vector<uint32_t> lod_of_instance_; // in lods_, or none when the view does not show it
     std::vector<uint32_t> visible_per_lod_;
+    std::vector<SkinJob> skin_jobs_;
+    std::vector<uint32_t> posed_;         // the instance of each job
+    std::vector<bool> seen_;              // by instance: whether anyone draws it
     std::vector<LightClusters> clusters_; // by view
 };
 

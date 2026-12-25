@@ -2,7 +2,7 @@
 
 Orçamentos, regras e técnicas de desempenho. Estrutura em [ARQUITETURA.md](ARQUITETURA.md); ferramentas de medição em [FERRAMENTAL.md](FERRAMENTAL.md), seção 6.
 
-**Estado (2026-12-24):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; ainda sem partículas e som, tudo cabe com folga.
+**Estado (2026-12-25):** os orçamentos abaixo são **tetos**, não medições. O que o `near bench` mede hoje está logo depois deles e em `tests/bench/`; tudo cabe com folga.
 
 ---
 
@@ -74,25 +74,28 @@ Consulte `VK_EXT_memory_budget` em execução e reduza a qualidade das texturas 
 
 ### Proteção contra regressão
 
-`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. O `near_bench` desenha com dois quadros em voo, como o jogo: se a GPU espera entre um quadro e outro, o driver baixa o clock e tudo parece até 24% mais lento. Se até o `tonemap` piorou, que não depende da cena, outro programa está usando a GPU: meça de novo. Existem `many_bodies`, `many_meshes` (400 modelos de 16 mil triângulos), `many_lights` (300 lâmpadas com 1 câmera; `many_lights_4`, com 4 jogadores) e `split_4`; `fx_heavy` chega com o que ela mede.
+`near bench` roda cenas fixas, em que os jogadores são bots determinísticos, e compara com a referência da mesma máquina. Piora acima de **10% no p50 ou no p99** falha, fora diferenças menores que o ruído (0,01 ms no p50, 0,05 ms no p99). Cada cena roda 5 vezes e vale a mais rápida: o resto do sistema só deixa mais lento. Repetido sem mudanças, o p50 varia até 2,5% e o p99 até 8%. O `near_bench` desenha com dois quadros em voo, como o jogo: se a GPU espera entre um quadro e outro, o driver baixa o clock e tudo parece até 24% mais lento. Se até o `tonemap` piorou, que não depende da cena, outro programa está usando a GPU: meça de novo. Existem `many_bodies`, `many_meshes` (400 modelos de 16 mil triângulos), `many_lights` (300 lâmpadas com 1 câmera; `many_lights_4`, com 4 jogadores), `split_4` e `fx_heavy` (64 fogueiras com fumaça e faíscas, cerca de 7 mil partículas; `fx_heavy_4`, com 4 jogadores).
 
 Se as regras do jogo mudam, os bots fazem outra coisa. O `near bench` avisa quando o estado final não é o da referência.
 
-Medido na fase 4, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99). A arena é o `split_4` com 4 bots, vista por 1, 2 e 4 jogadores; as outras cenas estão em `tests/bench/`.
+Medido na fase 5, máquina de referência, preset `ship`, 1920×1080, em ms (p50 / p99). A arena é o `split_4` com 4 bots; as outras cenas estão em `tests/bench/`.
 
-| | Arena, 4 jogadores | `many_lights`, 4 jogadores | `many_bodies`, 1 câmera |
-| --- | --- | --- | --- |
-| Tick | 0,08 / 0,14 | 0,08 / 0,13 | 0,84 / 0,99 |
-| Extração | 0,02 / 0,02 | 0,06 / 0,07 | 0,08 / 0,09 |
-| Culling e gravação de comandos | 0,43 / 0,62 | 1,61 / 2,06 | 0,10 / 0,13 |
-| **CPU** | **0,59 / 0,82** | **1,76 / 2,21** | **1,03 / 1,20** |
-| Sombras (sol e lâmpadas) | 0,08 / 0,09 | 0,05 / 0,05 | 0,09 / 0,10 |
-| Pré-passo | 0,04 / 0,05 | 0,03 / 0,04 | 0,07 / 0,07 |
-| Iluminação e opacos | 0,98 / 1,13 | 0,90 / 1,08 | 0,43 / 0,43 |
-| Tone mapping e UI | 0,13 / 0,13 | 0,11 / 0,12 | 0,18 / 0,19 |
-| **GPU** | **1,24 / 1,39** | **1,10 / 1,29** | **0,78 / 0,80** |
+| | Arena, 4 jogadores | `many_lights`, 4 jogadores | `many_bodies`, 1 câmera | `fx_heavy`, 1 câmera |
+| --- | --- | --- | --- | --- |
+| Tick | 0,09 / 0,15 | 0,08 / 0,13 | 0,82 / 0,98 | 0,02 / 0,03 |
+| Extração, com animação e partículas | 0,05 / 0,07 | 0,08 / 0,10 | 0,12 / 0,14 | 0,20 / 0,28 |
+| Placar | 0,10 / 0,29 | – | – | – |
+| Culling e gravação de comandos | 0,46 / 0,68 | 1,66 / 2,11 | 0,13 / 0,18 | 0,46 / 0,63 |
+| **CPU** | **0,72 / 1,00** | **1,82 / 2,28** | **1,07 / 1,27** | **0,69 / 0,88** |
+| Skinning | 0,01 / 0,02 | 0,01 / 0,01 | 0,01 / 0,01 | – |
+| Sombras (sol e lâmpadas) | 0,08 / 0,10 | 0,05 / 0,06 | 0,09 / 0,10 | 0,09 / 0,10 |
+| Pré-passo | 0,05 / 0,06 | 0,04 / 0,04 | 0,07 / 0,08 | 0,05 / 0,06 |
+| Iluminação e opacos | 1,00 / 1,16 | 0,88 / 1,06 | 0,41 / 0,42 | 0,81 / 0,83 |
+| Partículas | 0,01 / 0,02 | 0,01 / 0,02 | 0,01 / 0,01 | 0,60 / 0,64 |
+| Tone mapping e UI | 0,12 / 0,13 | 0,11 / 0,12 | 0,18 / 0,18 | 0,18 / 0,19 |
+| **GPU** | **1,28 / 1,44** | **1,10 / 1,28** | **0,78 / 0,80** | **1,74 / 1,80** |
 
-Na arena, com outro programa usando a GPU, 1 jogador custou 1,31 ms de GPU no p50 e 2 jogadores, 1,40. Cinco minutos de partida com 4: pior quadro de 2,7 ms de CPU e 6,8 de GPU. Abrir o processo, carregar a cena e desenhar um quadro leva 0,53 s. A memória de vídeo fica em 193 MiB com 4 jogadores e 270 com 1. No meio da partida o tick não aloca, e um teste garante.
+Com outro programa usando a GPU, 1 jogador custa 1,43 ms de GPU no p50, e 2 jogadores, 1,57. Cinco minutos de partida com 4: pior quadro de 2,9 ms de CPU e 2,6 de GPU. Antes de o placar preparar as letras ao aparecer, uma troca de texto no meio do jogo travava a tela por 17 a 109 ms; agora tudo se paga no primeiro quadro da partida: 0,39 s com 1 jogador e 0,13 com 4. Abrir o jogo e desenhar um quadro leva 1,4 s. A memória de vídeo fica em 217 MiB com 4 jogadores e 312 com 1. No meio da partida o tick não aloca, e um teste garante.
 
 ---
 
@@ -119,6 +122,7 @@ Na arena, com outro programa usando a GPU, 1 jogador custou 1,31 ms de GPU no p5
 
 - **[BASE]** Não percorra tudo para achar um. Use consultas espaciais do Jolt ou índice mantido.
 - **[BASE]** Distribua trabalho caro em ticks: com 100 inimigos, cada um decide a cada 6 ticks, escalonado por índice (nunca por tempo real, para manter o determinismo).
+- **[BASE]** Malha de navegação se faz uma vez e se guarda. A da arena leva 19 ms, na contagem da partida; por isso porta é uma passagem que se fecha na busca, e não motivo para refazê-la.
 - **[BASE]** Entidade parada não custa: marque como inativa e tire da consulta.
 - **[BASE]** Nome e caminho viram hash no carregamento. Nenhuma comparação de string por tick.
 
@@ -205,12 +209,13 @@ O número de pixels é quase o mesmo; o que multiplica é o trabalho por view: c
 
 ## 7. Animação, áudio e UI
 
-- **[BASE]** Skinning uma vez por frame, em compute, reaproveitado por todas as views e sombras.
+- **[BASE]** Skinning uma vez por frame, em compute, reaproveitado por todas as views e sombras. Medido na fase 5, com modelos de 3,3 mil vértices: 4 deles custam 0,01 ms de GPU, e 32, 0,04, tanto com 1 view como com 4.
 - **[MEDIR]** Reduzir a taxa de animação de personagens pequenos na tela.
 - **[BASE]** Limite de vozes com prioridade, por exemplo 64. Som distante ou mascarado é descartado.
 - **[BASE]** Com vários ouvintes, cada som toca **uma vez**, pelo ouvinte mais próximo. Tocar por jogador soma volume e custo.
 - **[BASE]** Música por streaming; efeitos curtos decodificados no carregamento.
 - **[BASE]** A UI só recalcula layout quando o dado muda.
+- **[BASE]** Letras são desenhadas antes de fazerem falta: o RmlUi rasteriza o alfabeto de cada tamanho na primeira vez que o usa, e o contorno custa 80% disso. Ver `Hud::prepare_letters`; um teste acusa letra nova no meio da partida.
 
 ---
 

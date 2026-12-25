@@ -16,7 +16,8 @@ struct MeshInstance
     float4 tint;
     float4 uv_range; // lowest, then size
     uint material;
-    uint3 unused;
+    uint vertex_shift; // from the vertex of the mesh to the one in this instance's pose; 0 without a skin
+    uint2 unused;
 };
 
 float2 fractions(uint pair)

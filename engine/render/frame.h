@@ -3,9 +3,11 @@
 // What to draw in one frame, as plain data: the renderer never sees the World (docs/ARQUITETURA.md, section
 // 8).
 
+#include "assets/effect.h"
 #include "assets/mesh.h"
 #include "assets/quality.h"
 #include "core/math.h"
+#include "render/ui.h"
 
 #include <array>
 #include <cstddef>
@@ -18,12 +20,6 @@ namespace nr::render {
 // Things loaded into the renderer. The default material is plain white.
 struct MeshId {
     uint32_t index = UINT32_MAX;
-};
-
-struct TextureId {
-    uint32_t index = 0; // none
-
-    bool operator==(const TextureId&) const = default;
 };
 
 struct MaterialId {
@@ -58,6 +54,10 @@ struct Instance {
     MeshId mesh;
     MaterialId material;
     bool shadow = true; // whether it stops the light
+    // The pose of a mesh with a skin, in Frame::joints: as many as its skeleton has. Without them, it stays
+    // as it was made. The parts of a model may share a pose.
+    uint32_t first_joint = 0;
+    uint32_t joint_count = 0;
 };
 
 struct Camera {
@@ -108,6 +108,20 @@ struct Light {
     bool shadow = false;
 };
 
+// A square that always faces the camera. Transparent, hidden by what is in front, and without a shadow.
+struct Particle {
+    Vec3 position{0.f};
+    float size = 0.1f; // meters across
+    Vec3 color{1.f};   // linear
+    float opacity = 1.f;
+    Vec3 stretch{0.f};    // meters longer, in this direction
+    float glow = 0.f;     // 0 covers what is behind, 1 only adds light to it
+    float angle = 0.f;    // radians, when it is not stretched
+    float strength = 0.f; // of its own light; 0 is lit by the scene
+    assets::ParticleShape shape = assets::ParticleShape::Soft;
+    float rank = 0.f; // 0..1: appears only when Quality::particles is more than this
+};
+
 // For debugging: one pixel wide, darker where something is in front of it.
 struct Line {
     Vec3 from{0.f};
@@ -117,7 +131,9 @@ struct Line {
 
 struct Frame {
     std::vector<Instance> instances;
+    std::vector<Mat4> joints; // from where the vertices were made to the pose (assets::to_skin)
     std::vector<Light> lights;
+    std::vector<Particle> particles; // in any order
     std::vector<Line> lines;
     std::vector<View> views;
     Sun sun;
@@ -125,6 +141,7 @@ struct Frame {
     // Multiplies the light before it is fit into what a screen shows.
     float exposure = 1.f;
     assets::Quality quality; // by the number of views: assets::QualityProfile
+    UiLayer ui;              // over every view, and under the debug interface
 };
 
 // What one view of the last frame drew.
@@ -132,6 +149,7 @@ struct ViewStats {
     uint32_t instances = 0;
     uint32_t draws = 0;
     uint64_t triangles = 0;
+    uint32_t particles = 0;
 };
 
 // The planes of a view, normals inward. There is no far plane.

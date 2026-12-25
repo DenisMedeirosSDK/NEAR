@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "player_jumped": "effects/dust.json",
+  "player_pushed": "effects/impact.json",
+  "player_fell": "effects/fall.json",
+  "crown_taken": "effects/crown_taken.json",
+  "crown_dropped": "effects/crown_dropped.json",
+  "point_scored": "effects/point.json",
+  "match_won": "effects/confetti.json",
+  "button_pressed": "effects/button.json"
+}

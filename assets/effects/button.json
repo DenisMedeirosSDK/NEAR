@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "emitters": [
+    {
+      "count": 12,
+      "offset": [0, 0.05, 0],
+      "area": [0.6, 0.02, 0.6],
+      "angle_deg": 90,
+      "speed": 0.9,
+      "speed_spread": 0.5,
+      "drag": 2,
+      "life": 0.6,
+      "life_spread": 0.3,
+      "size_spread": 0.4,
+      "entity_color": true,
+      "fade_out": 0.7,
+      "glow": 0.8,
+      "strength": 1.5
+    }
+  ]
+}

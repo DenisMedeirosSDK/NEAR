@@ -1,0 +1,24 @@
+{
+  "waiting": false,
+  "countdown": 0,
+  "clock": "1:34",
+  "starting": false,
+  "respawn": 2,
+  "won": false,
+  "winner": 0,
+  "winner_color": "#ffffff",
+  "players": [
+    {
+      "color": "#4d8ce6",
+      "points": 7,
+      "own": true,
+      "crown": false
+    },
+    {
+      "color": "#e68c4d",
+      "points": 42,
+      "own": false,
+      "crown": true
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+#include "data/binary.h"
 #include "data/serialize.h"
 
 #include <doctest/doctest.h>
@@ -128,4 +129,17 @@ TEST_CASE("serialize: equal compares floats by bits") {
     CHECK(nr::data::equal(a, b));
     b.max = 99.f;
     CHECK_FALSE(nr::data::equal(a, b));
+}
+
+// The undefined behavior sanitizer stops at a memcpy with a null pointer, even of nothing.
+TEST_CASE("binary: nothing is read into an empty vector, also at the end of the bytes") {
+    std::vector<uint32_t> none;
+    nr::data::BinaryReader empty({});
+    CHECK(empty.raw(none.data(), 0));
+    CHECK_FALSE(empty.failed());
+    uint32_t one = 7;
+    CHECK_FALSE(empty.raw(&one, sizeof(one)));
+    CHECK(one == 0);
+    CHECK_FALSE(empty.raw(none.data(), 0)); // once failed, always failed
+    CHECK(empty.failed());
 }

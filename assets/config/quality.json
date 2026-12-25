@@ -4,18 +4,21 @@
     "samples": 4,
     "sun_cascades": 4,
     "sun_shadow_size": 2048,
-    "sun_shadow_distance": 60
+    "sun_shadow_distance": 60,
+    "particles": 1
   },
   "two_views": {
     "samples": 4,
     "sun_cascades": 3,
     "sun_shadow_size": 1536,
-    "sun_shadow_distance": 50
+    "sun_shadow_distance": 50,
+    "particles": 0.75
   },
   "four_views": {
     "samples": 2,
     "sun_cascades": 2,
     "sun_shadow_size": 1024,
-    "sun_shadow_distance": 40
+    "sun_shadow_distance": 40,
+    "particles": 0.5
   }
 }

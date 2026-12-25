@@ -4,9 +4,11 @@
 #include "assets/material.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "game/present/color.h"
 #include "game/sim/components.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 
@@ -17,10 +19,7 @@ namespace {
 constexpr uint32_t kNowhere = UINT32_MAX;
 
 nr::Vec4 linear(const nr::Vec3& srgb) {
-    const auto channel = [](float c) {
-        return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
-    };
-    return {channel(srgb.x), channel(srgb.y), channel(srgb.z), 1.f};
+    return {to_linear(srgb), 1.f};
 }
 
 nr::Mat4 matrix(const nr::Transform& transform, const nr::Vec3& size) {
@@ -84,7 +83,8 @@ nr::Result<uint32_t> Extractor::load(std::string_view name, const nr::assets::Mo
     if (!parts) {
         return std::unexpected(std::move(parts).error());
     }
-    models_.push_back(std::move(*parts));
+    models_.push_back(
+        {.parts = std::move(*parts), .skeleton = model.skeleton, .clips = model.clips, .rig = {}});
     return static_cast<uint32_t>(models_.size() - 1);
 }
 
@@ -215,6 +215,9 @@ nr::Result<bool> Extractor::reload(const std::string& path) {
     if (path == nr::assets::kQualityPath) {
         return load_quality().transform([] { return true; });
     }
+    if (nr::Result<bool> effect = effects_.reload(path); !effect || *effect) {
+        return effect;
+    }
     const uint64_t key = nr::hash_string(path);
     if (const auto known = textures_.find(key); known != textures_.end()) {
         const nr::Result<nr::assets::Texture> texture = nr::assets::load_texture(folders_.cooked, path);
@@ -235,14 +238,36 @@ nr::Result<bool> Extractor::reload(const std::string& path) {
         if (!model) {
             return std::unexpected(model.error());
         }
+        std::optional<Rig> rig;
+        if (models_[known->second].rig) {
+            nr::Result<Rig> made = make_rig(model->skeleton, model->clips);
+            if (!made) {
+                return forward_error(std::move(made), "in model '{}'", path);
+            }
+            rig = std::move(*made);
+        }
         // The new one may have other parts, so it has other ids.
         nr::Result<std::vector<nr::render::Part>> parts = loader_.model(path, *model);
         if (!parts) {
             return std::unexpected(std::move(parts).error());
         }
-        std::vector<nr::render::Part>& drawn = models_[known->second];
-        loader_.remove_model(drawn);
-        drawn = std::move(*parts);
+        Loaded& drawn = models_[known->second];
+        loader_.remove_model(drawn.parts);
+        drawn = {.parts = std::move(*parts),
+                 .skeleton = model->skeleton,
+                 .clips = model->clips,
+                 .rig = std::move(rig)};
+        // They start again in the next tick; until then, the model is drawn as it was made.
+        for (Drawn& other : current_.drawn) {
+            if (other.model == known->second) {
+                other.body = kNoBody;
+            }
+        }
+        std::erase_if(bodies_, [&](const Body& body) { return body.model == known->second; });
+        for (Drawn& other : current_.drawn) {
+            const auto body = std::ranges::find(bodies_, other.entity, &Body::entity);
+            other.body = body != bodies_.end() ? static_cast<uint32_t>(body - bodies_.begin()) : kNoBody;
+        }
         return true;
     }
     return false;
@@ -251,6 +276,43 @@ nr::Result<bool> Extractor::reload(const std::string& path) {
 void Extractor::restart() {
     previous_ = {};
     current_ = {};
+    bodies_.clear();
+    effects_.restart();
+}
+
+std::optional<Motion> Extractor::motion(uint8_t slot) const {
+    for (const Player& player : current_.players) {
+        const auto body = std::ranges::find(bodies_, player.entity, &Body::entity);
+        if (player.slot == slot && body != bodies_.end()) {
+            return body->animator.motion();
+        }
+    }
+    return std::nullopt;
+}
+
+nr::Result<uint32_t> Extractor::animate(const nr::World& world, nr::Entity player, uint32_t model) {
+    Loaded& loaded = models_[model];
+    if (!loaded.rig) {
+        if (loaded.skeleton.joints.empty()) {
+            return kNoBody;
+        }
+        nr::Result<Rig> rig = make_rig(loaded.skeleton, loaded.clips);
+        if (!rig) {
+            return std::unexpected(std::move(rig).error());
+        }
+        loaded.rig = std::move(*rig);
+    }
+    auto body = std::ranges::find(bodies_, player, &Body::entity);
+    if (body != bodies_.end() && body->model != model) {
+        bodies_.erase(body);
+        body = bodies_.end();
+    }
+    if (body == bodies_.end()) {
+        body = bodies_.insert(bodies_.end(),
+                              {.entity = player, .model = model, .animator = Animator(*loaded.rig)});
+    }
+    body->animator.update(*loaded.rig, situation_of(world, player));
+    return static_cast<uint32_t>(body - bodies_.begin());
 }
 
 nr::Result<void> Extractor::choose_capsule(Drawn& drawn, float radius, float half_height) {
@@ -322,6 +384,10 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
     current_.drawn.clear();
     current_.lamps.clear();
     current_.players.clear();
+    // Whoever left. Before the others get their places in the list.
+    std::erase_if(bodies_, [&](const Body& body) {
+        return !world.registry.valid(body.entity) || !world.registry.all_of<PlayerControlled>(body.entity);
+    });
     for (const auto [entity, visual, transform] : world.registry.view<nr::Visual, nr::Transform>().each()) {
         Drawn drawn{.entity = entity,
                     .transform = transform,
@@ -340,6 +406,15 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
             }
             drawn.material = *chosen;
         }
+        if (world.registry.all_of<PlayerControlled>(entity)) {
+            const nr::Result<uint32_t> body = animate(world, entity, drawn.model);
+            if (!body) {
+                return std::unexpected(
+                    nr::Error(body.error())
+                        .with(std::format("animating entity '{}'", world.name_of(entity))));
+            }
+            drawn.body = *body;
+        }
         current_.drawn.push_back(drawn);
     }
     for (const auto [entity, light, transform] : world.registry.view<nr::Light, nr::Transform>().each()) {
@@ -357,14 +432,10 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
         current_.players.push_back({.entity = entity, .transform = transform, .slot = player.slot});
     }
 
-    cameras_.clear();
-    for (const auto [entity, viewpoint, transform] :
-         world.registry.view<nr::Viewpoint, nr::Transform>().each()) {
-        nr::render::Camera camera = nr::render::look_from(transform.position, viewpoint.target);
-        camera.fov_y = nr::deg_to_rad(viewpoint.fov_y_deg);
-        cameras_.push_back({.name = std::string(world.name_of(entity)), .camera = camera});
+    scene_cameras(world, cameras_);
+    if (nr::Result<void> updated = effects_.update(world); !updated) {
+        return updated;
     }
-    std::ranges::sort(cameras_, {}, &NamedCamera::name);
 
     before_.assign(before_.size(), kNowhere);
     for (size_t i = 0; i < previous_.drawn.size(); ++i) {
@@ -379,6 +450,7 @@ nr::Result<void> Extractor::capture(const nr::World& world) {
 
 void Extractor::extract(float alpha, nr::render::Frame& frame) const {
     frame.instances.clear();
+    frame.joints.clear();
     for (const Drawn& now : current_.drawn) {
         const size_t index = entt::to_entity(now.entity);
         const uint32_t at = index < before_.size() ? before_[index] : kNowhere;
@@ -387,14 +459,31 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
         const nr::Transform transform =
             existed ? interpolate(previous_.drawn[at].transform, now.transform, alpha) : now.transform;
         const nr::Mat4 to_world = matrix(transform, now.size);
-        for (const nr::render::Part& part : models_[now.model]) {
+        const auto first_joint = static_cast<uint32_t>(frame.joints.size());
+        uint32_t joint_count = 0;
+        if (const std::optional<Rig>& rig = models_[now.model].rig; now.body != kNoBody && rig) {
+            const nr::assets::Skeleton& skeleton = rig->skeleton;
+            joint_count = static_cast<uint32_t>(skeleton.joints.size());
+            std::array<nr::assets::JointPose, nr::assets::kMaxJoints> pose;
+            std::array<nr::Mat4, nr::assets::kMaxJoints> places;
+            bodies_[now.body].animator.pose(alpha, std::span(pose).first(joint_count));
+            nr::assets::to_model(skeleton, std::span(pose).first(joint_count),
+                                 std::span(places).first(joint_count));
+            frame.joints.resize(first_joint + joint_count);
+            nr::assets::to_skin(skeleton, std::span(places).first(joint_count),
+                                std::span(frame.joints).subspan(first_joint));
+        }
+        for (const nr::render::Part& part : models_[now.model].parts) {
             frame.instances.push_back({.transform = to_world,
                                        .tint = now.tint,
                                        .mesh = part.mesh,
                                        .material = now.material.value_or(part.material),
-                                       .shadow = !now.lamp});
+                                       .shadow = !now.lamp,
+                                       .first_joint = first_joint,
+                                       .joint_count = joint_count});
         }
     }
+    effects_.extract(alpha, frame.particles);
     const nr::render::Frame defaults;
     frame.sun = defaults.sun;
     frame.sky = defaults.sky;
@@ -424,10 +513,24 @@ void Extractor::extract(float alpha, nr::render::Frame& frame) const {
     }
 }
 
+void scene_cameras(const nr::World& world, std::vector<NamedCamera>& out) {
+    out.clear();
+    for (const auto [entity, viewpoint, transform] :
+         world.registry.view<nr::Viewpoint, nr::Transform>().each()) {
+        nr::render::Camera camera = nr::render::look_from(transform.position, viewpoint.target);
+        camera.fov_y = nr::deg_to_rad(viewpoint.fov_y_deg);
+        out.push_back({.name = std::string(world.name_of(entity)), .camera = camera});
+    }
+    std::ranges::sort(out, {}, &NamedCamera::name);
+}
+
+nr::render::Camera default_camera(std::span<const NamedCamera> cameras) {
+    return cameras.empty() ? nr::render::look_from({0.f, 8.f, 16.f}, nr::Vec3(0.f)) : cameras.front().camera;
+}
+
 nr::Result<nr::render::Camera> Extractor::camera(std::string_view name) const {
     if (name.empty()) {
-        return cameras_.empty() ? nr::render::look_from({0.f, 8.f, 16.f}, nr::Vec3(0.f))
-                                : cameras_.front().camera;
+        return default_camera(cameras_);
     }
     std::string known;
     for (const NamedCamera& camera : cameras_) {

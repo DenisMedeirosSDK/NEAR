@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "emitters": [
+    {
+      "count": 26,
+      "area": [0.4, 0.4, 0.4],
+      "angle_deg": 70,
+      "speed": 7,
+      "speed_spread": 0.5,
+      "gravity": 6,
+      "drag": 1.2,
+      "life_spread": 0.3,
+      "size": 0.16,
+      "size_spread": 0.4,
+      "grow": 0.4,
+      "entity_color": true,
+      "fade_out": 0.6,
+      "glow": 0.7,
+      "strength": 1.6
+    }
+  ]
+}

@@ -11,18 +11,21 @@ ENGINE = {
     "assets": {"core", "data"},
     "cook": {"core", "data", "assets"},
     "physics": {"core", "data", "sim"},
+    "nav": {"core", "data", "sim", "physics"},
     "net": {"core", "data", "sim"},
     "render": {"core", "data", "assets", "rhi", "platform"},
-    "audio": {"core", "data", "assets", "platform"},
+    "audio": {"core", "assets"},
     "ui": {"core", "data", "assets", "render", "platform"},
 }
 
-SIMULATION_SIDE = {"core", "data", "sim", "physics", "net", "assets"}
+SIMULATION_SIDE = {"core", "data", "sim", "physics", "nav", "net", "assets"}
 
 # Folder (relative to the repository) -> engine modules it may include.
 OTHER = {
     "game/sim": SIMULATION_SIDE,
     "game/input": {"core", "data", "sim", "input"},
+    "game/config": {"core", "data"},
+    "game/flow": {"core", "data", "sim", "input"},
     "game/present": set(ENGINE) - {"cook"},  # the game reads what is already cooked
     "apps": set(ENGINE),
     "tests": set(ENGINE),
@@ -33,14 +36,18 @@ OTHER = {
 GAME = {
     "game/sim": {"game/sim"},
     "game/input": {"game/sim", "game/input"},
-    "game/present": {"game/sim", "game/present"},
-    "apps": {"game/sim", "game/input", "game/present"},
-    "tests": {"game/sim", "game/input", "game/present"},
+    "game/config": {"game/config"},
+    "game/flow": {"game/sim", "game/input", "game/config", "game/flow"},
+    "game/present": {"game/sim", "game/config", "game/present"},
+    "apps": {"game/sim", "game/input", "game/config", "game/flow", "game/present"},
+    "tests": {"game/sim", "game/input", "game/config", "game/flow", "game/present"},
 }
 
 # Third-party include prefix -> folders allowed to include it directly.
 THIRD_PARTY = {
     "Jolt/": {"engine/physics"},
+    "Recast": {"engine/nav"},
+    "Detour": {"engine/nav"},
     "vulkan/": {"engine/rhi", "engine/render"},
     "volk.h": {"engine/rhi"},
     "vk_mem_alloc.h": {"engine/rhi"},
@@ -48,6 +55,8 @@ THIRD_PARTY = {
     "basisu/": {"engine/cook"},
     "fastgltf/": {"engine/cook"},
     "meshoptimizer": {"engine/cook"},
+    "miniaudio.h": {"engine/audio", "engine/cook"},
+    "RmlUi/": {"engine/ui"},
     "imgui": {"engine/render", "game/present", "tests"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},

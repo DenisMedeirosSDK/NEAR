@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "emitters": [
+    {
+      "shape": "disc",
+      "count": 16,
+      "offset": [0, 0.2, 0],
+      "speed": 5,
+      "speed_spread": 0.4,
+      "gravity": 9.8,
+      "drag": 2,
+      "life": 0.4,
+      "life_spread": 0.3,
+      "size": 0.06,
+      "size_spread": 0.4,
+      "grow": 0.3,
+      "stretch": 0.04,
+      "entity_color": true,
+      "fade_out": 0.3,
+      "glow": 0.3,
+      "strength": 2.2
+    },
+    {
+      "count": 1,
+      "offset": [0, 0.2, 0],
+      "life": 0.16,
+      "size": 0.7,
+      "grow": 2.2,
+      "colors": [
+        [1, 0.95, 0.8]
+      ],
+      "opacity": 0.5,
+      "fade_out": 1,
+      "glow": 1,
+      "strength": 1.6
+    },
+    {
+      "count": 6,
+      "speed": 1.6,
+      "speed_spread": 0.5,
+      "drag": 4,
+      "life": 0.5,
+      "life_spread": 0.3,
+      "size": 0.3,
+      "grow": 2,
+      "colors": [
+        [0.85, 0.82, 0.78]
+      ],
+      "opacity": 0.25,
+      "fade_out": 0.8
+    }
+  ]
+}

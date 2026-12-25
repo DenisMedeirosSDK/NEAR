@@ -35,6 +35,9 @@ BENCHES = {
     # 300 lamps that reach from 3 to 7 meters, seen by one player and by four.
     "many_lights": Bench("many_lights", ("--warmup", "10")),
     "many_lights_4": Bench("many_lights", ("--bots", "4", "--players", "4", "--warmup", "10")),
+    # 64 fires with smoke and embers, seen by one player and by four.
+    "fx_heavy": Bench("fx_heavy", ("--warmup", "180")),
+    "fx_heavy_4": Bench("fx_heavy", ("--bots", "4", "--players", "4", "--warmup", "180")),
     # A match of four on a divided screen, from the end of the countdown.
     "split_4": Bench("arena", ("--bots", "4", "--players", "4", "--warmup", "240")),
 }

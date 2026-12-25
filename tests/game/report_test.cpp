@@ -47,10 +47,12 @@ struct Arena {
         REQUIRE(load_scene_text(world, *scene, "arena.json"));
     }
 
+    game::Bots bots;
+
     void play(Recorder& recorder, int ticks) {
         for (int i = 0; i < ticks; ++i) {
-            const std::vector<SlotCommand> commands{{0, game::bot_command(world, 0, true)},
-                                                    {1, game::bot_command(world, 1, false)}};
+            const std::vector<SlotCommand> commands{{0, bots.command(world, 0, true)},
+                                                    {1, bots.command(world, 1, false)}};
             recorder.before_tick(world, commands);
             game::tick(world, commands);
             recorder.after_tick(world);
@@ -185,6 +187,14 @@ TEST_CASE("crash: an invalid access and an uncaught exception say what happened 
 #endif
     CHECK(access.output.contains("call stack:"));
     CHECK(access.output.contains("handler ran"));
+#ifdef _WIN32
+    // The stack is of who failed, also when there is no code where it went. ship has no names of functions.
+    CHECK(access.output.contains(NR_ASSERTS ? "invalid_access" : "near_tests+"));
+    const death::Outcome jump = death::run("jump_to_nowhere");
+    CHECK(jump.exit_code == kCrashExitCode);
+    CHECK(jump.output.contains("access violation executing address"));
+    CHECK(jump.output.contains(NR_ASSERTS ? "jump_to_nowhere" : "near_tests+"));
+#endif
 
     const death::Outcome exception = death::run("uncaught_exception");
     CHECK(exception.exit_code == kCrashExitCode);

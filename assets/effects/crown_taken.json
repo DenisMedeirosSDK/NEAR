@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "emitters": [
+    {
+      "count": 26,
+      "offset": [0, 1.2, 0],
+      "area": [0.2, 0.1, 0.2],
+      "speed": 2.6,
+      "speed_spread": 0.5,
+      "gravity": 3,
+      "drag": 1.5,
+      "life": 0.8,
+      "life_spread": 0.4,
+      "size": 0.07,
+      "size_spread": 0.5,
+      "grow": 0.2,
+      "colors": [
+        [1, 0.85, 0.35],
+        [1, 0.7, 0.2],
+        [1, 0.95, 0.7]
+      ],
+      "fade_out": 0.4,
+      "glow": 0.8,
+      "strength": 3
+    },
+    {
+      "count": 1,
+      "offset": [0, 1.2, 0],
+      "life": 0.3,
+      "size": 1,
+      "grow": 2,
+      "colors": [
+        [1, 0.85, 0.45]
+      ],
+      "opacity": 0.45,
+      "fade_out": 1,
+      "glow": 1,
+      "strength": 1.5
+    }
+  ]
+}

@@ -60,6 +60,8 @@ public:
     Result<void> replace_material(MaterialId id, const Material& material);
     // `name` is the one of a file in engine/render/shaders/, and `spirv` what slangc made of it.
     Result<void> replace_shader(std::string_view name, std::span<const uint32_t> spirv);
+    // No frame may use it from here on, nor a material.
+    void remove_texture(TextureId id);
     // What add_model gave. No frame may use it from here on.
     void remove_model(std::span<const Part> parts);
 
@@ -74,6 +76,9 @@ public:
     // What each pass took on the GPU in the last frame it finished, "frame" being the whole. Empty before
     // that.
     std::vector<GpuTime> gpu_times() const;
+
+    // How many meshes the last frame moved to a pose: only those that some view or shadow shows.
+    size_t meshes_posed() const;
 
     // What each view of the last frame drew.
     std::vector<ViewStats> view_stats() const;

@@ -176,7 +176,13 @@ json::Value write(const T& value, const std::type_identity_t<T>* base, const Wri
     } else if constexpr (detail::VectorTraits<T>::value) {
         json::Value array = json::Value::array();
         for (const auto& item : value) {
-            array.push(data::write(item, nullptr, context));
+            // Each item is read on top of a new one, so what is as in a new one may be left out too.
+            if constexpr (reflect::Reflected<typename T::value_type>) {
+                const typename T::value_type fresh{};
+                array.push(data::write(item, base != nullptr ? &fresh : nullptr, context));
+            } else {
+                array.push(data::write(item, nullptr, context));
+            }
         }
         return array;
     } else if constexpr (reflect::Reflected<T>) {

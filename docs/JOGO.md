@@ -21,7 +21,7 @@ O jogo pequeno que a fase 3 constrói para provar a engine: uma arena, de 2 a 4 
 
 ## 2. Personagem
 
-Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com a tela dividida.
+Um boneco com a cor do jogador (`models/player.glb`), que anda, corre, pula, empurra, cai e comemora; para a física, é uma cápsula. A câmera é em terceira pessoa, atrás dele, com a tela dividida.
 
 | Ação | Controle | Teclado e mouse |
 | --- | --- | --- |
@@ -30,6 +30,7 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 | Pular | A | Espaço |
 | Empurrar | X | Botão esquerdo |
 | Correr | B | Shift |
+| Pausar | Start | Esc |
 
 ◇ O empurrão alcança quem está logo à frente e tem 1 segundo de espera. Quem está com a coroa não corre, para os outros o alcançarem.
 
@@ -42,15 +43,16 @@ Cápsula com a cor do jogador. A câmera é em terceira pessoa, atrás dele, com
 
 ## 4. Uma partida
 
-1. **Entrada:** cada jogador aperta um botão para entrar.
-2. **Início:** com dois ou mais, qualquer um aperta Start (Enter no teclado). Contagem de 3 segundos, com todos nos pontos de partida.
-3. **Jogo:** as regras da seção 1.
-4. **Fim:** mostra o vencedor e o placar.
-5. **Reinício:** qualquer jogador aperta um botão, e a partida recomeça.
+1. **Menu:** Jogar, Opções (volumes) ou Sair. Quem escolhe Jogar já está dentro.
+2. **Entrada:** cada um aperta um botão para entrar. Robôs podem ocupar os lugares livres, e saem quando chega uma pessoa.
+3. **Início:** qualquer um que entrou escolhe Começar (ou aperta Start). Com dois ou mais, contagem de 3 segundos, com todos nos pontos de partida; sozinho, treino livre.
+4. **Jogo:** as regras da seção 1. A pausa é de quem a pediu, e só essa pessoa a encerra. O controle que se desconecta pausa em nome do seu jogador.
+5. **Fim:** mostra o vencedor e o placar.
+6. **Depois:** jogar de novo ou voltar ao menu.
 
 ## 5. Fora do escopo da fase 3
 
-Som, menus, animação e rede local ficam para as fases 5 e 6. As sombras chegaram na fase 4. Sem itens, armas nem outros modos.
+Som, menus, animação e rede local ficaram para as fases 5 e 6. Os menus e a animação chegaram na 5. As sombras chegaram na fase 4, e os sons, na 5: pular, empurrar, cair, coroa, ponto, botão, porta, contagem, início e fim, mais uma música de espera e outra de partida (`assets/config/sounds.json`). Sem itens, armas nem outros modos.
 
 ## 6. Pronto quando
 

@@ -69,6 +69,10 @@ Result<void> ShadowCache::plan(const Frame& frame, std::span<const assets::Spher
             const float touching = bounds[j].radius + reach.radius;
             if (instance.shadow && glm::dot(apart, apart) < touching * touching) {
                 hash = mixed(instance.mesh.index, mixed(instance.transform, hash));
+                hash = hash_bytes(
+                    std::as_bytes(
+                        std::span(frame.joints).subspan(instance.first_joint, instance.joint_count)),
+                    hash);
             }
         }
         hashes_[i] = hash;

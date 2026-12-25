@@ -9,6 +9,10 @@
     "enkits",
     "entt",
     "fastgltf",
+    {
+      "name": "freetype",
+      "default-features": false
+    },
     "glm",
     "imgui",
     {
@@ -18,6 +22,15 @@
       ]
     },
     "meshoptimizer",
+    "miniaudio",
+    "recastnavigation",
+    {
+      "name": "rmlui",
+      "default-features": false,
+      "features": [
+        "freetype"
+      ]
+    },
     {
       "name": "sdl3",
       "default-features": false,

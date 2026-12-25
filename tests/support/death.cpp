@@ -131,6 +131,14 @@ void invalid_access() {
     *nowhere = 1; // NOLINT(clang-analyzer-core.NullDereference)
 }
 
+// As a call through an object that is gone does.
+void jump_to_nowhere() {
+    static int data = 0;
+    void (*volatile nowhere)() = reinterpret_cast<void (*)()>(&data);
+    nowhere();
+    std::fprintf(stderr, "still running\n"); // so that the call is not the last thing, and stays a call
+}
+
 void uncaught_exception() {
     std::thread([] { throw std::runtime_error("planted"); }).join();
 }
@@ -144,6 +152,7 @@ const std::map<std::string_view, void (*)()> kCases = {
     {"vulkan_validation_error", vulkan_validation_error},
     {"crash_report", crash_report},
     {"invalid_access", invalid_access},
+    {"jump_to_nowhere", jump_to_nowhere},
     {"uncaught_exception", uncaught_exception},
 };
 

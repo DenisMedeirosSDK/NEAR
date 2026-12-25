@@ -3,6 +3,7 @@
 // A model as the renderer needs it: triangles already in place, with their materials and textures.
 
 #include "assets/mesh.h"
+#include "assets/skeleton.h"
 #include "assets/texture.h"
 #include "core/math.h"
 
@@ -37,6 +38,9 @@ struct Model {
     std::vector<ModelPart> parts; // one per material
     std::vector<ModelMaterial> materials;
     std::vector<Texture> textures;
+    // Of a model that moves. Then every part has a skin.
+    Skeleton skeleton;
+    std::vector<Clip> clips;
 };
 
 } // namespace nr::assets

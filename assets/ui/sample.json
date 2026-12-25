@@ -1,0 +1,24 @@
+{
+  "title": "Fim da partida",
+  "seconds": 92.53,
+  "players": [
+    {
+      "name": "Vermelho",
+      "color": "#e5484d",
+      "points": 60,
+      "leader": true
+    },
+    {
+      "name": "Azul",
+      "color": "#3e8ef7",
+      "points": 41,
+      "leader": false
+    },
+    {
+      "name": "Amarelo",
+      "color": "#f5d90a",
+      "points": 8,
+      "leader": false
+    }
+  ]
+}

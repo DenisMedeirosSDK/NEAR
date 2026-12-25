@@ -90,6 +90,7 @@ Mesh pack(const MeshData& mesh, const Cube& cube, std::vector<Lod> lods) {
     Mesh packed{.vertices = {},
                 .indices = mesh.indices,
                 .lods = std::move(lods),
+                .skin = mesh.skin,
                 .cube = cube,
                 .bounds = bounding_sphere(mesh)};
     if (packed.lods.empty()) {

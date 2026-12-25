@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,6 +29,20 @@ struct LocalPlayer {
     float pitch = kStartPitch;
 };
 
+// Which devices without a slot take one when a button is pressed.
+enum class Joining : uint8_t {
+    Nobody,
+    Returning, // only in the place of a gamepad that is gone
+    Anybody
+};
+
+// What the devices do in a frame.
+struct Reading {
+    bool playing = true;     // their buttons are the game's; otherwise a menu's, and the players stand still
+    bool mouse_busy = false; // the pointer belongs to a tool window: it neither turns nor clicks
+    Joining joining = Joining::Anybody;
+};
+
 class LocalPlayers {
 public:
     // Slots 0..max_players-1; the others are for whoever does not play on a device here.
@@ -37,15 +50,24 @@ public:
         : controls_(std::move(controls))
         , max_players_(max_players) {}
 
-    // Once per frame. `mouse_busy` is when the pointer belongs to a tool window: then it neither turns nor
-    // clicks.
-    void update(const nr::input::Devices& devices, float seconds, bool mouse_busy = false);
+    // Once per frame.
+    void update(const nr::input::Devices& devices, float seconds, const Reading& reading = {});
+
+    // As if a button had been pressed. Nothing when it has a slot or there is none left.
+    void join(uint32_t device);
+    // Everybody leaves, and the next to join is the first.
+    void clear();
+
+    // Who already has a slot stays.
+    void set_max_players(uint8_t count) { max_players_ = count; }
 
     // Once per tick, ordered by slot. A button pressed and released between two ticks still counts, once.
     std::span<const nr::SlotCommand> commands();
 
     // Another map of keys and buttons, from the next update() on.
     void use(Controls controls) { controls_ = std::move(controls); }
+
+    const Controls& controls() const { return controls_; }
 
     // Turns the camera of a slot, such as when its player was put somewhere else.
     void look(uint8_t slot, float yaw);
@@ -75,7 +97,8 @@ private:
     Intent read(const nr::input::Gamepad& gamepad, float seconds) const;
     std::optional<Intent> read(uint32_t device, const nr::input::Devices& devices, float seconds,
                                bool mouse_busy) const;
-    void try_join(uint32_t device, const Intent& intent, std::string_view name);
+    // Null when it has one already, or none is free. `returning`: only that of a gamepad that is gone.
+    const LocalPlayer* take_slot(uint32_t device, bool returning);
 
     Controls controls_;
     uint8_t max_players_;

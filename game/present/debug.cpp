@@ -1,5 +1,7 @@
 #include "game/present/debug.h"
 
+#include "game/sim/bot.h"
+#include "nav/nav.h"
 #include "physics/physics.h"
 
 #include <imgui.h>
@@ -29,6 +31,18 @@ nr::Vec3 color_of(nr::physics::DebugKind kind) {
     return {1.f, 1.f, 1.f};
 }
 
+nr::Vec3 color_of(nr::nav::EdgeKind kind) {
+    switch (kind) {
+    case nr::nav::EdgeKind::Border:
+        return {1.f, 0.75f, 0.05f};
+    case nr::nav::EdgeKind::Inside:
+        return {0.05f, 0.5f, 1.f};
+    case nr::nav::EdgeKind::Gate:
+        return {1.f, 0.1f, 0.8f};
+    }
+    return {1.f, 1.f, 1.f};
+}
+
 void text(const std::string& line) {
     ImGui::TextUnformatted(line.data(), line.data() + line.size());
 }
@@ -43,6 +57,26 @@ void add_colliders(const nr::World& world, nr::render::Frame& frame) {
     for (const nr::physics::DebugLine& line : lines) {
         frame.lines.push_back({.from = line.from, .to = line.to, .color = color_of(line.kind)});
     }
+}
+
+nr::Result<void> add_walking_mesh(const nr::World& world, nr::render::Frame& frame) {
+    const nr::Result<nr::nav::Mesh> mesh = walking_mesh(world);
+    if (!mesh) {
+        return std::unexpected(mesh.error());
+    }
+    std::vector<nr::nav::Edge> edges;
+    mesh->edges(edges);
+    if (edges.empty()) {
+        return nr::fail(
+            "there is nowhere to walk at tick {}{}", world.tick,
+            world.tick == 0 ? "; static bodies are created by the first tick, so use --tick 1 or more" : "");
+    }
+    const nr::Vec3 above = nr::kUp * 0.04f; // not inside the ground
+    for (const nr::nav::Edge& edge : edges) {
+        frame.lines.push_back(
+            {.from = edge.from + above, .to = edge.to + above, .color = color_of(edge.kind)});
+    }
+    return {};
 }
 
 void draw_debug_panel(DebugPanel& panel, const nr::World& world, const nr::render::Renderer& renderer) {
@@ -60,8 +94,8 @@ void draw_debug_panel(DebugPanel& panel, const nr::World& world, const nr::rende
             text(std::format("{:<8} {:6.3f} ms", time.pass, time.milliseconds));
         }
         for (const nr::render::ViewStats& view : renderer.view_stats()) {
-            text(std::format("view: {} instances, {} draws, {} triangles", view.instances, view.draws,
-                             view.triangles));
+            text(std::format("view: {} instances, {} draws, {} triangles, {} particles", view.instances,
+                             view.draws, view.triangles, view.particles));
         }
         text(std::format("memory {:.1f} MiB", static_cast<double>(renderer.gpu_memory_bytes()) / (1 << 20)));
         ImGui::Separator();

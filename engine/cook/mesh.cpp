@@ -3,6 +3,7 @@
 #include <meshoptimizer.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -19,14 +20,21 @@ constexpr float kLargestError = 0.05f;       // of the size of the mesh
 
 MeshData without_repeats(const MeshData& mesh) {
     std::vector<unsigned int> remap(mesh.vertices.size());
+    const std::array streams{meshopt_Stream{mesh.vertices.data(), sizeof(Vertex), sizeof(Vertex)},
+                             meshopt_Stream{mesh.skin.data(), sizeof(VertexSkin), sizeof(VertexSkin)}};
     const size_t count =
-        meshopt_generateVertexRemap(remap.data(), mesh.indices.data(), mesh.indices.size(),
-                                    mesh.vertices.data(), mesh.vertices.size(), sizeof(Vertex));
+        meshopt_generateVertexRemapMulti(remap.data(), mesh.indices.data(), mesh.indices.size(),
+                                         mesh.vertices.size(), streams.data(), mesh.skin.empty() ? 1 : 2);
     MeshData result;
     result.vertices.resize(count);
     result.indices.resize(mesh.indices.size());
     meshopt_remapVertexBuffer(result.vertices.data(), mesh.vertices.data(), mesh.vertices.size(),
                               sizeof(Vertex), remap.data());
+    if (!mesh.skin.empty()) {
+        result.skin.resize(count);
+        meshopt_remapVertexBuffer(result.skin.data(), mesh.skin.data(), mesh.skin.size(), sizeof(VertexSkin),
+                                  remap.data());
+    }
     meshopt_remapIndexBuffer(result.indices.data(), mesh.indices.data(), mesh.indices.size(), remap.data());
     return result;
 }
@@ -72,10 +80,17 @@ Mesh make_mesh(const MeshData& source, const Cube& cube) {
         indices = std::move(simpler);
     }
     // Vertices in the order in which they are used. None is left out: the first detail uses all.
-    std::vector<Vertex> ordered(all.vertices.size());
-    ordered.resize(meshopt_optimizeVertexFetch(ordered.data(), all.indices.data(), all.indices.size(),
-                                               all.vertices.data(), all.vertices.size(), sizeof(Vertex)));
-    all.vertices = std::move(ordered);
+    std::vector<unsigned int> order(mesh.vertices.size());
+    all.vertices.resize(meshopt_optimizeVertexFetchRemap(order.data(), all.indices.data(), all.indices.size(),
+                                                         mesh.vertices.size()));
+    meshopt_remapIndexBuffer(all.indices.data(), all.indices.data(), all.indices.size(), order.data());
+    meshopt_remapVertexBuffer(all.vertices.data(), mesh.vertices.data(), mesh.vertices.size(), sizeof(Vertex),
+                              order.data());
+    if (!mesh.skin.empty()) {
+        all.skin.resize(all.vertices.size());
+        meshopt_remapVertexBuffer(all.skin.data(), mesh.skin.data(), mesh.skin.size(), sizeof(VertexSkin),
+                                  order.data());
+    }
     return pack(all, cube, std::move(lods));
 }
 

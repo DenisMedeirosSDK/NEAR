@@ -1,0 +1,30 @@
+/* What every document starts from: RmlUi has no style of its own, so a div is not even a block.
+   The path of a font is relative to assets/, unlike every other one. */
+
+@font-face {
+    font-family: "Lato";
+    src: ui/fonts/LatoLatin-Regular.ttf;
+}
+
+@font-face {
+    font-family: "Lato";
+    src: ui/fonts/LatoLatin-Bold.ttf;
+    font-weight: bold;
+}
+
+/* 1dp is one pixel of a view 1080 pixels high, and less in a smaller one. */
+body {
+    width: 100%;
+    height: 100%;
+    font-family: "Lato";
+    font-size: 24dp;
+    color: #f2f2ee;
+}
+
+div, p, h1, h2 {
+    display: block;
+}
+
+h1, h2, strong {
+    font-weight: bold;
+}
