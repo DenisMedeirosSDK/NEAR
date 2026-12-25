@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 6. **Próxima etapa:** 6.12.
+**Fase atual:** 6. **Próxima etapa:** 6.14.
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. As fases 0 a 6 estão detalhadas. A 7 está em linhas gerais e é detalhada ao começar, com o que se aprendeu até lá.
 
@@ -240,8 +240,9 @@ Resultado: até 4 pessoas jogam o Coroa, cada uma no seu PC ou dividindo a tela 
 | [x] | **6.9** O jogo aberto como host ou cliente: `near run --host` e `near run --join <endereço>` | Dois processos do `near run`, sem tela, um host e um cliente, jogam uma partida até o fim, no CI | `feat(game): joga em rede` |
 | [x] | **6.10** Descoberta por broadcast UDP | Um host aparece em menos de 2 s e some quando fecha; pacote estranho é ignorado | `feat(net): descobre partidas na rede` |
 | [x] | **6.11** Menus: criar partida, entrar numa da lista ou por endereço, sala de espera, e os avisos de recusa e de queda. Em rede, o menu de pausa não para o jogo | Teste vai do título ao resultado e de volta com dois `Flow` ligados por `Loopback`; imagens de cada tela | `feat(game): adiciona partida em rede` |
-| [ ] | **6.12** Ajuste ao orçamento, só do que a medição apontar | OTIMIZACOES, seções 2 e 8, com número antes e depois | `perf(...)`, um por otimização |
-| [ ] | **6.13** **[VOCÊ]** Jogar com dois PCs; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 6` |
+| [x] | **6.12** Ajuste ao orçamento, só do que a medição apontar | OTIMIZACOES, seções 2 e 8, com número antes e depois | `feat(net): mede o custo da rede`: tudo coube, e nada foi otimizado |
+| [x] | **6.13** `near pack`: o jogo num `.zip`, para quem não tem o repositório | A cópia roda da própria pasta, sem nada desta máquina no `PATH` | `feat(tools): empacota o jogo para outros PCs` |
+| [ ] | **6.14** **[VOCÊ]** Jogar com dois PCs; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 6` |
 
 **Ordem:** o ENet vem logo depois do `Loopback` para que a interface nasça servindo aos dois, e para o CI do Linux ver cedo o código de soquetes. Todo o resto é desenvolvido e testado em memória, com atraso e perda à vontade.
 

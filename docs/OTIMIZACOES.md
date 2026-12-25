@@ -97,6 +97,17 @@ Medido na fase 5, máquina de referência, preset `ship`, 1920×1080, em ms (p50
 
 Com outro programa usando a GPU, 1 jogador custa 1,43 ms de GPU no p50, e 2 jogadores, 1,57. Cinco minutos de partida com 4: pior quadro de 2,9 ms de CPU e 2,6 de GPU. Antes de o placar preparar as letras ao aparecer, uma troca de texto no meio do jogo travava a tela por 17 a 109 ms; agora tudo se paga no primeiro quadro da partida: 0,39 s com 1 jogador e 0,13 com 4. Abrir o jogo e desenhar um quadro leva 1,4 s. A memória de vídeo fica em 217 MiB com 4 jogadores e 312 com 1. No meio da partida o tick não aloca, e um teste garante.
 
+Rede, medida na fase 6 com `near net --preset ship --clients 3 --ticks 3600`, um jogador por máquina:
+
+| | Arena, rede perfeita | Arena, 100 ms (+20) e 5% de perda | `many_bodies`, rede perfeita |
+| --- | --- | --- | --- |
+| KB/s por cliente | 12,8 | 15,1 | **169,6** |
+| Atraso da exibição | 17 ms | 181 a 188 ms | 17 ms |
+| Host: rede por tick, p50 / p99 | 0,03 / 0,14 ms | igual | 0,66 / 0,92 ms |
+| Cliente: tick inteiro, p50 / p99 | 0,04 / 0,10 ms | 0,04 / 0,23 ms | – |
+
+O jogo usa 15% do teto de banda, e nada foi otimizado. Só `many_bodies`, com centenas de caixas caindo ao mesmo tempo, passa dele, e por ser de estresse isso fica assim. Se um jogo tiver tantos corpos acordados, comece pela prioridade por distância (seção 8).
+
 ---
 
 ## 3. CPU

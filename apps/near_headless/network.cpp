@@ -157,9 +157,13 @@ int run_network(const NetworkOptions& options) {
     std::deque<Truth> truths;
     std::vector<nr::SlotCommand> commands;
     std::vector<nr::PlayerCommand> wanted;
+    std::vector<double> host_times;
+    host_times.reserve(options.ticks);
     for (uint64_t i = 1; i <= options.ticks; ++i) {
         const double now = static_cast<double>(i) / nr::kTickRate;
+        const nr::Stopwatch receiving;
         host.update(now, world, open);
+        double hosting = receiving.milliseconds();
         commands.clear();
         for (uint8_t slot = 0; slot < here; ++slot) {
             commands.push_back({slot, bots.command(world, slot, slot == 0)});
@@ -167,7 +171,10 @@ int run_network(const NetworkOptions& options) {
         host.commands(commands);
         nr::log::set_tick(world.tick + 1);
         game::tick(world, commands);
+        const nr::Stopwatch sending;
         host.after_tick(world);
+        hosting += sending.milliseconds();
+        host_times.push_back(hosting);
         truths.push_back(truth_of(world));
         for (const std::unique_ptr<Guest>& guest : guests) {
             nr::net::Client& client = *guest->client;
@@ -238,6 +245,10 @@ int run_network(const NetworkOptions& options) {
             guest.times.back());
         good = good && guest.wrong == 0;
     }
+    std::ranges::sort(host_times);
+    std::println("host: the network took {:.2f} ms per tick, 99% up to {:.2f} and the slowest {:.2f}",
+                 host_times[host_times.size() / 2], host_times[host_times.size() * 99 / 100],
+                 host_times.back());
     std::println("{} client(s), {} ticks, {:.0f} ms each way (+{:.0f}), {:.0f}% lost", guests.size(),
                  world.tick, options.delay_ms, options.jitter_ms, options.loss_percent);
     return good ? 0 : 1;
