@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nearlib import bench, build, check, cli, common, diff, doctor, move, sim, tidy_cache, toolchain, watch  # noqa: E402
+from nearlib import bench, build, check, cli, common, diff, doctor, move, pack, sim, tidy_cache, toolchain, watch  # noqa: E402
 
 
 def call(*argv):
@@ -400,6 +400,14 @@ class LayerTest(unittest.TestCase):
         self.assertTrue(check.layer_problems("engine/sim/ai.cpp", "int x = rand();\n"))
         self.assertTrue(check.layer_problems("game/sim/loot.cpp", "std::mt19937 gen;\n"))
         self.assertEqual(check.layer_problems("engine/sim/ai.cpp", "int x = brand();\n"), [])
+
+
+class PackTest(unittest.TestCase):
+    def test_the_licence_of_the_engine_goes_along(self):
+        # By name: a library may have the very same licence.
+        name, text = pack._licenses().strip("=\n").split("=" * 80, 1)
+        self.assertEqual(name.strip(), "NEAR")
+        self.assertTrue(text.strip().startswith((common.ROOT / "LICENSE").read_text(encoding="utf-8").strip()))
 
 
 if __name__ == "__main__":

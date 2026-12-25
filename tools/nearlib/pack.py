@@ -68,12 +68,14 @@ def _runtime(program: Path, env: dict, log: Path) -> list[Path]:
 
 
 def _licenses() -> str:
-    text = []
+    """Of the engine, which asks to go with every copy, and of the libraries inside the game."""
     share = ROOT / ".near" / "deps" / "x64-windows-near" / "x64-windows-near" / "share"
-    for file in sorted(share.glob("*/copyright")):
-        if not file.parent.name.startswith(NOT_INSIDE):
-            text.append(f"{'=' * 80}\n{file.parent.name}\n{'=' * 80}\n\n{file.read_text(encoding='utf-8', errors='replace').strip()}\n")
-    return "\n".join(text)
+    files = [("NEAR", ROOT / "LICENSE")]
+    files += [(file.parent.name, file) for file in sorted(share.glob("*/copyright"))
+              if not file.parent.name.startswith(NOT_INSIDE)]
+    line = "=" * 80
+    return "\n".join(f"{line}\n{name}\n{line}\n\n{file.read_text(encoding='utf-8', errors='replace').strip()}\n"
+                     for name, file in files)
 
 
 def pack(args) -> Result:
