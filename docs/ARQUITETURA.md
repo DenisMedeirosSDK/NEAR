@@ -2,7 +2,7 @@
 
 Engine 3D em C++ moderno, feita para que uma IA desenvolva jogos lendo e alterando código e arquivos de texto. Este documento registra **o que foi decidido e por quê**. Bibliotecas, versões e comandos ficam em [FERRAMENTAL.md](FERRAMENTAL.md); orçamentos e técnicas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Estado (2026-12-25):** fases 0 a 6 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação e rede local. O editor ainda é projeto. A seção 12 traz a ordem de construção.
+**Estado (2026-12-25):** fases 0 a 7 concluídas: build, CI, simulação headless determinística com física, snapshot e replay, imagem em janela ou PNG, input por slot, tela dividida, a partida do Coroa, relatos reproduzíveis, assets cozidos com hot reload, materiais PBR, luzes em clusters, sombras, áudio, UI de jogo com menus, animação, partículas, navegação, rede local e o editor. A seção 12 traz a ordem de construção.
 
 ---
 
@@ -58,8 +58,8 @@ NEAR/
     near_headless/              simulação sem GPU, para testes
     near_cooker/                cozinha os assets que mudaram
     near_listen/                grava o que se ouviria
-    near_editor/                a janela do editor (fase 7)
-  editor/                       a lógica do editor, sem janela: documento, histórico
+    near_editor/                a janela do editor
+  editor/                       a lógica do editor, sem janela: documento, inspetor, gizmos
   tools/                        near.py (CLI)
   assets/                       fontes: .json, .glb, .png, .wav, .rml
   tests/                        unitários, cenários, replays, imagens de referência

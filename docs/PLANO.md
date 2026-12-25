@@ -2,7 +2,7 @@
 
 O que fazer, em que ordem, como provar que funcionou e **quando fazer commit**. O porquê de cada escolha está em [ARQUITETURA.md](ARQUITETURA.md); bibliotecas e comandos, em [FERRAMENTAL.md](FERRAMENTAL.md); metas de desempenho, em [OTIMIZACOES.md](OTIMIZACOES.md).
 
-**Fase atual:** 7. **Próxima etapa:** 7.10, usar o editor e fechar a fase.
+**Fase atual:** nenhuma; as fases 0 a 7 estão concluídas. **Próxima etapa:** a que o usuário decidir (seção 4).
 
 Como ler: leia as seções 1 e 2 e a fase atual; as outras podem esperar. Todas as fases estão detalhadas.
 
@@ -278,7 +278,7 @@ Resultado: `near edit arena` abre uma janela em que uma pessoa vê a cena, escol
 | [x] | **7.7** Criar, duplicar, renomear e apagar entidades; pôr e tirar componentes | Renomear corrige quem cita a entidade; apagar uma que é citada diz por quem | `feat(editor): cria e apaga entidades` |
 | [x] | **7.8** Gizmos de mover, girar e escalar, com encaixe em passos; um arrasto é um só desfazer | Teste arrasta um eixo e confere posição e histórico | `feat(editor): adiciona gizmos` |
 | [x] | **7.9** Jogar a partir do editor, com o que está na tela, mesmo sem salvar | O jogo abre a cena mudada, em outro processo; fechá-lo ou uma queda dele não afeta o editor | `feat(editor): joga a cena aberta` |
-| [ ] | **7.10** **[VOCÊ]** Usar o editor; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 7` |
+| [x] | **7.10** **[VOCÊ]** Usar o editor; fechamento | Critérios da fase em ARQUITETURA, seção 12 | `docs: conclui a fase 7` |
 
 **Ordem:** o documento vem antes da janela porque é nele que um erro estraga arquivo, e ali tudo se testa sem tela. A recarga vem antes do inspetor para que nenhuma edição exista sem a proteção contra sobrescrever o trabalho da IA.
 
@@ -325,4 +325,5 @@ Trabalho interrompido, desvios do plano e decisões em aberto. Remova ao resolve
 
 - **Dois controles ao mesmo tempo:** em 2026-12-24 o usuário jogou contra bots e com 2 jogadores em tela dividida, e funcionou. Não ficou registrado quais dispositivos usou. Falta confirmar dois controles juntos, e a troca quando um deles é desconectado.
 - **Quedas raras nos testes, no driver de vídeo:** só ocorreram com os quatro presets testando ao mesmo tempo. Em 2026-12-24, uma no `dev`, no teste da janela, e uma no `clang`, num teste de `ui`, sem pilha útil. Em 2026-12-25, no `dev`, num teste de imagem, o relato mostrou onde: uma thread do próprio driver da NVIDIA (`nvoglv64`, 582.78) chamou o endereço 0 durante a criação de pipelines, sem código nosso na pilha. No mesmo momento, o `ship` travou num teste de imagem até o tempo limite; dele não há pilha, então a causa não está provada. Os dois passaram em seguida. Rode no máximo dois presets ao mesmo tempo; se voltar assim, ou com código nosso na pilha, investigue.
+- **Pior quadro da GPU no `near bench`:** no fechamento das fases 6 e 7, em 2026-12-25, o p50 era igual ao da referência, e o p99 de alguns passes ficou de 10% a 72% acima, inclusive no `tonemap`, que não depende da cena. Na fase 6, o código da fase 5 dava o mesmo, medido no mesmo dia; na 7 isso não foi repetido. A referência não mudou. Meça de novo com outros programas fechados.
 - **Som, personagem e efeitos:** o usuário aprovou o fechamento da fase 5 em 2026-12-25, sem comentar sons, música, personagem, partículas nem bots. Se algo não agradar, troca-se o arquivo em `assets/` ou o script em `assets/_source/`.
