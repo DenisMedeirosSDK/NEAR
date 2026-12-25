@@ -124,7 +124,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - Use a feature `rtti` do `joltphysics`. A `debugrenderer` fica de fora: o renderizador de debug do Jolt é um singleton, e os dois `World` de um teste o disputariam. O `near shot --physics` lê os triângulos das próprias formas (`physics::debug_lines`), que é o que a simulação usa. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
 - Nos triplets de sanitizer, as validation layers e as bibliotecas ligadas só a elas são compiladas sem sanitizer: são uma biblioteca que o loader do Vulkan abre à parte, e sob ASan o alocador delas (mimalloc) quebra.
-- Precisa alterar uma biblioteca? Overlay port com patch. Nunca edite `.near/`.
+- Precisa alterar uma biblioteca? Overlay port com patch, em `cmake/ports/`. Nunca edite `.near/`. Hoje há um: `rmlui`, porque uma lista que encolhe lia os itens que já tinham saído (`list-before-its-items.patch`). Ao atualizar o baseline do vcpkg, copie de novo o port e reaplique o patch, se ainda for preciso.
 
 ### Tempo de compilação
 

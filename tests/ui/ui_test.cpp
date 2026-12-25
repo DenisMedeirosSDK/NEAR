@@ -1,6 +1,7 @@
 // Documents without a GPU, except for the reference picture.
 
 #include "core/file.h"
+#include "core/log.h"
 #include "render/renderer.h"
 #include "support/cooked.h"
 #include "support/gpu.h"
@@ -17,6 +18,7 @@
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using namespace nr;
 
@@ -140,6 +142,33 @@ TEST_CASE("ui: nothing is laid out again while the data stays the same") {
     CHECK(document->work().layouts > opened.layouts);
     CHECK(document->work().geometries > opened.geometries);
     CHECK(layer.indices.size() == first.indices.size() + 2 * size_t{6}); // two letters more
+}
+
+TEST_CASE("ui: a list gets shorter without asking for what left it") {
+    const Folder folder;
+    const std::unique_ptr<ui::Document> document = must(folder.open(
+        "<p data-for=\"x : list\" data-class-big=\"x.big\" data-style-color=\"x.color\">{{ x.name }}</p>",
+        R"({"list": []})"));
+    const auto list = [](int count) {
+        json::Value data = json::Value::object();
+        json::Value& items = data.add("list", json::Value::array());
+        for (int i = 0; i < count; ++i) {
+            items.push(parsed(R"({"big": true, "color": "#ff0000", "name": "Ana"})"));
+        }
+        return data;
+    };
+    const std::vector<std::string> before = log::recent();
+    render::UiLayer layer;
+    // More than once, because what went wrong depended on addresses.
+    for (int i = 0; i < 20; ++i) {
+        for (const int count : {8, 1}) {
+            document->set_data(list(count));
+            document->draw(layer);
+        }
+    }
+    const std::vector<std::string> after = log::recent();
+    CHECK(after.size() == before.size());
+    CHECK_MESSAGE(after == before, (after.empty() ? "" : after.back()));
 }
 
 TEST_CASE("ui: a document stays in its place") {

@@ -1,0 +1,14 @@
+diff --git a/Source/Core/DataViewDefault.cpp b/Source/Core/DataViewDefault.cpp
+index e54fb41..b105b43 100644
+--- a/Source/Core/DataViewDefault.cpp
++++ b/Source/Core/DataViewDefault.cpp
+@@ -424,7 +424,8 @@ String DataViewText::BuildText() const
+ 	return result;
+ }
+ 
+-DataViewFor::DataViewFor(Element* element) : DataView(element, 0) {}
++// Before the other views of the same element: it may remove the element, and then their items no longer exist.
++DataViewFor::DataViewFor(Element* element) : DataView(element, -1) {}
+ 
+ bool DataViewFor::Initialize(DataModel& model, Element* element, const String& in_expression, const String& /*modifier*/)
+ {

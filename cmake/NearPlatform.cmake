@@ -32,6 +32,8 @@ elseif(NEAR_SANITIZER STREQUAL "thread")
     string(APPEND _near_triplet "-tsan")
 endif()
 set(VCPKG_TARGET_TRIPLET ${_near_triplet} CACHE STRING "")
+# Forced, because vcpkg leaves an empty one in the cache of build folders older than the first port.
+set(VCPKG_OVERLAY_PORTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ports" CACHE STRING "" FORCE)
 set(VCPKG_OVERLAY_TRIPLETS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/triplets" CACHE STRING "")
 # One folder per triplet: in manifest mode vcpkg removes whatever does not belong to the current one.
 set(VCPKG_INSTALLED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.near/deps/${_near_triplet}" CACHE PATH "")
