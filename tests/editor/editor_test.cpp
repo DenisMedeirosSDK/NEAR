@@ -173,18 +173,18 @@ TEST_CASE("editor: the list selects without clicking through to the scene, and t
         return;
     }
     Desk desk(*renderer, "scenes/sandbox.json");
-    desk.click({60.f, 88.f}); // the first of the list
+    desk.click({60.f, 111.f}); // the first of the list
     CHECK(desk.editor->selected() == "camera");
     // Typing in the filter is not a shortcut.
     const Vec3 before = desk.editor->camera().position;
-    desk.click({60.f, 66.f});
-    Input typing = Desk::at({60.f, 66.f});
+    desk.click({60.f, 89.f});
+    Input typing = Desk::at({60.f, 89.f});
     typing.typing.text = "DOOR_B";
     typing.keyboard.pressed.set(static_cast<size_t>(Key::F));
     desk.frame(typing);
-    desk.rest(2, {60.f, 66.f});
+    desk.rest(2, {60.f, 89.f});
     CHECK(desk.editor->camera().position == before);
-    desk.click({60.f, 88.f});
+    desk.click({60.f, 111.f});
     CHECK(desk.editor->selected() == "door_button");
 }
 
@@ -300,9 +300,9 @@ TEST_CASE("editor: every field of every component can be edited without knowing 
 namespace {
 
 // Where the inspector has them for a crate, in kSize.
-constexpr Vec2 kPositionX{997.f, 135.f};
-constexpr Vec2 kPositionReset{1163.f, 135.f};
-constexpr Vec2 kMass{1063.f, 277.f};
+constexpr Vec2 kPositionX{997.f, 141.f};
+constexpr Vec2 kPositionReset{1163.f, 141.f};
+constexpr Vec2 kMass{1063.f, 283.f};
 
 const json::Value* said(const Editor& editor, std::string_view entity, std::string_view component,
                         std::string_view field) {
@@ -361,6 +361,48 @@ TEST_CASE("editor: the inspector changes a field, one drag is one undo, and a re
     desk.type({Key::LeftCtrl, Key::S});
     CHECK(!desk.editor->document().changed());
     CHECK(must(read_text(copy.folders.assets / kSandbox)) == good);
+}
+
+TEST_CASE("editor: the keyboard duplicates, erases and undoes what is selected") {
+    std::optional<render::Renderer> renderer = gpu::renderer_or_skip();
+    if (!renderer) {
+        return;
+    }
+    Desk desk(*renderer, kSandbox);
+    REQUIRE(desk.editor->select("crate_01"));
+    desk.rest(3);
+    const auto exists = [&](std::string_view name) {
+        return desk.editor->document().world().find(name) != kNoEntity;
+    };
+    desk.type({Key::LeftCtrl, Key::D});
+    CHECK(desk.editor->selected() == "crate_05");
+    CHECK(exists("crate_05"));
+    // What is selected goes away under the inspector, by both ways.
+    desk.type({Key::LeftCtrl, Key::Z});
+    CHECK(!exists("crate_05"));
+    CHECK(desk.editor->selected().empty());
+    REQUIRE(desk.editor->select("crate_01"));
+    desk.type({Key::Delete});
+    CHECK(!exists("crate_01"));
+    CHECK(desk.editor->selected().empty());
+
+    // A new name, in the field at the top. The selection goes with it.
+    constexpr Vec2 kName{1000.f, 71.f};
+    REQUIRE(desk.editor->select("crate_02"));
+    desk.rest(3);
+    desk.click(kName);
+    desk.type({Key::LeftCtrl, Key::A}, "", kName);
+    desk.type({}, "box", kName);
+    desk.type({Key::Enter}, "", kName);
+    CHECK(exists("box"));
+    CHECK(!exists("crate_02"));
+    CHECK(desk.editor->selected() == "box");
+
+    // The button opens it, so the door stays.
+    REQUIRE(desk.editor->select("door"));
+    desk.type({Key::Delete});
+    CHECK(exists("door"));
+    CHECK(desk.editor->selected() == "door");
 }
 
 TEST_CASE("editor: leaving asks first when there is something to save") {

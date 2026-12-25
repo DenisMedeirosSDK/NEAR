@@ -92,6 +92,11 @@ struct Light {
 NR_REFLECT(Light, shape, color, intensity, range, direction, angle_deg, inner_angle_deg, shadow)
 Result<void> nr_validate(const Light& light);
 
+// A new one: the default reaches nowhere, which is not accepted.
+inline void nr_start(Light& light) {
+    light.range = 8.f;
+}
+
 // Particles that come out of the entity all the time. Like Visual, only carried by the simulation: what they
 // do is in the file (engine/assets/effect.h), and they are drawn by game/present/effects.h.
 struct Emitter {

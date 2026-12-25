@@ -57,6 +57,7 @@ void load_pool(entt::registry& registry, data::BinaryReader& in) {
 struct ComponentType {
     std::string name;                    // key in files: Transform -> "transform", RigidBody -> "rigid_body"
     std::vector<data::FieldType> fields; // in declaration order
+    json::Value start;                   // for a new one: {}, or what nr_start(T&) says when {} is not valid
     bool (*has)(const entt::registry& registry, Entity entity) = nullptr;
     json::Value (*write)(const entt::registry& registry, Entity entity,
                          const data::WriteContext& context) = nullptr;
@@ -88,6 +89,12 @@ public:
         ComponentType type;
         type.name = reflect::snake_case(reflect::info<T>().name);
         type.fields = data::describe<T>();
+        const T plain{};
+        T start{};
+        if constexpr (requires { nr_start(start); }) {
+            nr_start(start);
+        }
+        type.start = data::write(start, &plain);
         type.has = [](const entt::registry& registry, Entity entity) { return registry.all_of<T>(entity); };
         type.write = [](const entt::registry& registry, Entity entity, const data::WriteContext& context) {
             return data::write(registry.get<T>(entity), nullptr, context);

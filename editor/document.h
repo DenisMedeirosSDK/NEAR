@@ -65,6 +65,26 @@ public:
     // Back to what the prefab says or, without one, to the default. Nothing happens when it is there already.
     Result<void> reset(std::string_view entity, std::string_view component, std::string_view field);
 
+    // All of the changes below are refused when what is left would not be a scene, and the error says why.
+
+    // `components` as in the file, with "prefab" if it has one.
+    Result<void> create(std::string_view entity, json::Value components);
+    // The answer is the name of the new one.
+    Result<std::string> duplicate(std::string_view entity);
+    // Whoever cites it cites the new name.
+    Result<void> rename(std::string_view from, std::string_view to);
+    // Refused while another entity cites it; the error says which.
+    Result<void> erase(std::string_view entity);
+    Result<void> add_component(std::string_view entity, std::string_view component);
+    // Also one of the prefab: the scene then says that this entity goes without it.
+    Result<void> remove_component(std::string_view entity, std::string_view component);
+
+    // `base` or, when there is one already, the next number: "crate_01" gives "crate_02".
+    std::string free_name(std::string_view base) const;
+
+    // Files that fit a field: for "material", those in materials/; all of them when there is no such folder.
+    std::vector<std::string> files_for(std::string_view field) const;
+
     // What the next undo() or redo() is about, such as "crown: transform.position"; empty when there is none.
     std::string_view undo_label() const;
     std::string_view redo_label() const;
@@ -101,6 +121,16 @@ private:
     std::filesystem::path file() const;
     // The member of the scene, after checking that the World has the component.
     Result<json::Value*> component(json::Value& scene, std::string_view entity, std::string_view name) const;
+
+    // The fields of others that hold the entity.
+    struct Citation {
+        std::string entity;
+        std::string component;
+        std::string field;
+    };
+
+    std::vector<Citation> citations(std::string_view entity) const;
+
     // Everything that changes the document ends here. On error it stays as it was.
     Result<void> load(const json::Value& scene);
     Result<void> change(const json::Value& scene, std::string label, Gesture gesture);

@@ -1,5 +1,6 @@
 #include "editor/editor.h"
 
+#include "core/file.h"
 #include "game/present/color.h"
 #include "game/sim/components.h"
 #include "sim/components.h"
@@ -69,7 +70,6 @@ Vec3 mark_color(const World& world, Entity entity) {
 Editor::Editor(Document document, render::Renderer& renderer, const game::Folders& folders)
     : document_(std::move(document))
     , renderer_(renderer)
-    , assets_(folders.assets)
     , extractor_(game::loader_for(renderer), folders) {}
 
 Result<std::unique_ptr<Editor>> Editor::create(Document document, render::Renderer& renderer,
@@ -223,10 +223,80 @@ void Editor::fly(const Input& input) {
     camera_.move({axis(Key::D, Key::A), axis(Key::E, Key::Q), axis(Key::W, Key::S)});
 }
 
+void Editor::create(const std::string& prefab) {
+    // In front of the eye, on the grid.
+    constexpr float kAway = 6.f;
+    const Vec3 place = glm::round(camera_.position + camera_.camera().rotation * Vec3{0.f, 0.f, -kAway});
+    json::Value position = json::Value::array();
+    for (int i = 0; i < 3; ++i) {
+        position.push(json::Value::from_float(place[i] + 0.f)); // without -0
+    }
+    json::Value transform = json::Value::object();
+    transform.add("position", std::move(position));
+    json::Value components = json::Value::object();
+    if (!prefab.empty()) {
+        components.add("prefab", json::Value::from_string(prefab));
+    }
+    components.add("transform", std::move(transform));
+    const std::string name =
+        document_.free_name(prefab.empty() ? "entity" : path_to_utf8(path_from_utf8(prefab).stem()));
+    const Result<void> done = document_.create(name, std::move(components));
+    step(done, "Criada: " + name);
+    if (done) {
+        selected_ = name;
+        reveal_ = true;
+    }
+}
+
+void Editor::duplicate() {
+    if (const Result<std::string> name = document_.duplicate(selected_)) {
+        selected_ = *name;
+        reveal_ = true;
+        notice_ = "Criada no mesmo lugar: " + *name;
+    } else {
+        notice_ = name.error().to_string();
+    }
+}
+
+void Editor::erase() {
+    step(document_.erase(selected_), "Apagada: " + selected_);
+}
+
+void Editor::draw_new_entity() {
+    if (ImGui::Button("Nova")) {
+        prefabs_ = document_.files_for("prefab");
+        ImGui::OpenPopup("new");
+    }
+    if (ImGui::BeginPopup("new")) {
+        if (ImGui::Selectable("vazia")) {
+            create({});
+        }
+        for (const std::string& prefab : prefabs_) {
+            if (ImGui::Selectable(prefab.c_str())) {
+                create(prefab);
+            }
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::BeginDisabled(selected_.empty());
+    ImGui::SameLine();
+    if (ImGui::Button("Duplicar")) {
+        duplicate();
+    }
+    ImGui::SetItemTooltip("Ctrl+D");
+    ImGui::SameLine();
+    if (ImGui::Button("Apagar")) {
+        erase();
+    }
+    ImGui::SetItemTooltip("Delete");
+    ImGui::EndDisabled();
+}
+
 void Editor::draw_entities(float height) {
     ImGui::SetNextWindowPos({0.f, kToolbarHeight});
     ImGui::SetNextWindowSize({kListWidth, height});
     if (ImGui::Begin("Entidades", nullptr, kFixed)) {
+        draw_new_entity();
         ImGui::SetNextItemWidth(-1.f);
         ImGui::InputTextWithHint("##filter", "filtrar por nome", filter_.data(), filter_.size());
         ImGui::BeginChild("list");
@@ -316,6 +386,11 @@ void Editor::shortcuts() {
     // In a field, they are about what is typed.
     if (ImGui::GetIO().WantTextInput) {
         return;
+    }
+    if (!selected_.empty() && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_D)) {
+        duplicate();
+    } else if (!selected_.empty() && ImGui::IsKeyPressed(ImGuiKey_Delete, false)) {
+        erase();
     }
     if (const std::string undo(document_.undo_label());
         !undo.empty() && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) {
@@ -459,11 +534,14 @@ void Editor::update(const Input& input) {
     draw_entities(down);
     ImGui::SetNextWindowPos({width - kInspectorWidth, kToolbarHeight});
     ImGui::SetNextWindowSize({kInspectorWidth, down});
+    if (document_.world().find(selected_) == kNoEntity) {
+        selected_.clear(); // it has just been erased or undone
+    }
     if (ImGui::Begin("Componentes", nullptr, kFixed)) {
         if (selected_.empty()) {
             text("Escolha uma entidade na cena ou na lista.");
         } else {
-            inspector_.draw(document_, selected_, assets_);
+            selected_ = inspector_.draw(document_, selected_);
         }
     }
     ImGui::End();

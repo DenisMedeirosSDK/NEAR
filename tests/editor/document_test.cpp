@@ -4,6 +4,7 @@
 #include "game/sim/components.h"
 #include "game/sim/schema.h"
 #include "sim/components.h"
+#include "support/cooked.h"
 #include "support/temp_dir.h"
 
 #include <doctest/doctest.h>
@@ -358,4 +359,106 @@ TEST_CASE("editor: a prefab that changes changes the scene, without making it so
     CHECK(!document.reload_prefab("prefabs/crate.json"));
     CHECK(size() == nr::Vec3(2.f));
     REQUIRE(document.set("gate", "transform", "position", vec(1.f, 0.f, 0.f)));
+}
+
+TEST_CASE("editor: an entity is created, duplicated and erased, each in one step") {
+    Fixture fixture;
+    Document document = fixture.open();
+    REQUIRE(document.create("lamp", nr::json::Value::object()));
+    CHECK(document.world().find("lamp") != nr::kNoEntity);
+    CHECK(!document.create("lamp", nr::json::Value::object()));
+    CHECK(!document.create("", nr::json::Value::object()));
+    CHECK(document.duplicate("crate") == std::string("crate_02"));
+    CHECK(document.duplicate("crate_02") == std::string("crate_03"));
+    CHECK(position(document, "crate_03") == nr::Vec3{1.f, 2.f, 3.f});
+    CHECK(document.free_name("crate_99") == "crate_99");
+    CHECK(document.free_name("nobody") == "nobody");
+    CHECK(!document.duplicate("nobody"));
+    REQUIRE(document.erase("crate_02"));
+    CHECK(document.world().find("crate_02") == nr::kNoEntity);
+    CHECK(document.undo_label() == "apagar crate_02");
+    for (int i = 0; i < 4; ++i) {
+        REQUIRE(document.undo());
+    }
+    CHECK(document.text() == kScene);
+}
+
+namespace {
+
+constexpr std::string_view kCited = R"({
+  "version": 1,
+  "entities": {
+    "button": {
+      "transform": {},
+      "floor_button": {
+        "door": "gate"
+      }
+    },
+    "gate": {
+      "transform": {},
+      "door": {}
+    }
+  }
+}
+)";
+
+} // namespace
+
+TEST_CASE("editor: who is cited is not erased, and a new name reaches those who cite it") {
+    Fixture fixture;
+    REQUIRE(nr::write_text_atomic(fixture.file, kCited));
+    Document document = fixture.open();
+    const nr::Result<void> erased = document.erase("gate");
+    REQUIRE(!erased);
+    CHECK(erased.error().message.find("button: floor_button.door") != std::string::npos);
+    CHECK(document.text() == kCited);
+
+    CHECK(!document.rename("gate", "button"));
+    CHECK(!document.rename("gate", ""));
+    CHECK(!document.rename("nobody", "other"));
+    REQUIRE(document.rename("gate", "gate"));
+    CHECK(!document.changed());
+    REQUIRE(document.rename("gate", "portal"));
+    CHECK(document.text().find("\"door\": \"portal\"") != std::string::npos);
+    CHECK(document.text().find("gate") == std::string::npos);
+    REQUIRE(document.undo());
+    CHECK(document.text() == kCited);
+
+    REQUIRE(document.erase("button"));
+    REQUIRE(document.erase("gate"));
+}
+
+TEST_CASE("editor: components come and go, also those of the prefab") {
+    Fixture fixture;
+    Document document = fixture.open();
+    CHECK(!document.add_component("crate", "transform"));
+    CHECK(!document.add_component("crate", "wings"));
+    CHECK(!document.remove_component("gate", "visual"));
+
+    // Of the prefab: the scene says it is out, and then nothing again.
+    const std::string before = document.text();
+    REQUIRE(document.remove_component("crate", "visual"));
+    CHECK(document.text().find("\"visual\": null") != std::string::npos);
+    CHECK(!document.world().registry.all_of<nr::Visual>(document.world().find("crate")));
+    REQUIRE(document.add_component("crate", "visual"));
+    CHECK(document.text() == before);
+
+    REQUIRE(document.add_component("crate", "light"));
+    CHECK(document.world().registry.get<nr::Light>(document.world().find("crate")).range > 0.f);
+    REQUIRE(document.remove_component("crate", "light"));
+    CHECK(document.text() == before);
+}
+
+TEST_CASE("editor: every component of the game can be put in a new entity") {
+    nr::Result<Document> document =
+        Document::open(game::make_schema(), asset_folders().assets, "scenes/sandbox.json");
+    REQUIRE(document);
+    for (const nr::ComponentType& type : document->components().types()) {
+        CAPTURE(type.name);
+        // Those that not every scene accepts say why; none is refused for lacking a value.
+        const std::string name = "with_" + type.name;
+        REQUIRE(document->create(name, nr::json::Value::object()));
+        const nr::Result<void> added = document->add_component(name, type.name);
+        CHECK_MESSAGE(added, (added ? "" : added.error().to_string()));
+    }
 }

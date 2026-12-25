@@ -16,7 +16,6 @@
 
 #include <array>
 #include <cstdint>
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
@@ -99,6 +98,10 @@ private:
     void draw_leaving(platform::Extent size);
     void draw_conflict(platform::Extent size);
     void draw_problems(platform::Extent size);
+    void draw_new_entity();
+    void create(const std::string& prefab);
+    void duplicate();
+    void erase();
     void draw_entities(float height);
     void shortcuts();
     void draw_status(const platform::Extent& size);
@@ -108,7 +111,6 @@ private:
 
     Document document_;
     render::Renderer& renderer_;
-    std::filesystem::path assets_;
     game::Extractor extractor_;
     render::Frame frame_;
     FlyCamera camera_;
@@ -117,6 +119,7 @@ private:
     std::string selected_;
     std::map<std::string, std::string> problems_; // by the file, or empty for what cannot be drawn
     std::vector<std::string> told_;               // by near edit
+    std::vector<std::string> prefabs_;            // of the open list
     std::string notice_;                          // the last thing that happened, in the status line
     Inspector inspector_;
     bool conflict_ = false;

@@ -9,7 +9,6 @@
 #include "editor/document.h"
 
 #include <array>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -21,7 +20,8 @@ class Inspector {
 public:
     // Inside a window of ImGui. Changes go straight to the document, which may refuse them; the reason stays
     // under the field.
-    void draw(Document& document, const std::string& entity, const std::filesystem::path& assets);
+    // The answer is the name of the entity, which may be a new one.
+    std::string draw(Document& document, const std::string& entity);
 
     // Why the last value was not accepted, or empty.
     std::string_view refusal() const { return refused_ == Place{} ? std::string_view() : reason_; }
@@ -37,13 +37,16 @@ private:
 
     // The new value, when the person changed it.
     std::optional<json::Value> edit(const data::FieldType& field, const json::Value& value,
-                                    const Document& document, const std::filesystem::path& assets);
+                                    const Document& document);
     std::optional<json::Value> edit_rotation(const json::Value& value);
     std::optional<json::Value> choose_asset(const data::FieldType& field, const json::Value& value,
-                                            const std::filesystem::path& assets);
+                                            const Document& document);
     std::optional<json::Value> choose_entity(const json::Value& value, const Document& document);
-    void draw_component(Document& document, const std::string& entity, const ComponentType& type,
-                        const std::filesystem::path& assets);
+    void draw_component(Document& document, const std::string& entity, const ComponentType& type);
+    std::string draw_name(Document& document, const std::string& entity);
+    void draw_new_component(Document& document, const std::string& entity);
+    void draw_refusal(const Place& place) const;
+    void keep(const Place& place, const Result<void>& done);
     void apply(Document& document, const Place& place, json::Value value);
 
     Place last_;          // what was changed last
@@ -57,6 +60,8 @@ private:
     std::array<float, 4> degrees_of_{};
     std::vector<std::string> files_; // of the open list
     std::array<char, 64> filter_{};
+    std::string named_; // whose name is in the field
+    std::array<char, 128> name_{};
 };
 
 } // namespace nr::editor
