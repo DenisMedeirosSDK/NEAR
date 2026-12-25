@@ -60,6 +60,8 @@ public:
     Result<void> replace_material(MaterialId id, const Material& material);
     // `name` is the one of a file in engine/render/shaders/, and `spirv` what slangc made of it.
     Result<void> replace_shader(std::string_view name, std::span<const uint32_t> spirv);
+    // No frame may use it from here on, nor a material.
+    void remove_texture(TextureId id);
     // What add_model gave. No frame may use it from here on.
     void remove_model(std::span<const Part> parts);
 

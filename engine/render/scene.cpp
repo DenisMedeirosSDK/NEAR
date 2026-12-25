@@ -427,10 +427,16 @@ void Scene::remove(std::span<const Part> parts) {
         material_ranges_.give_back(index, 1);
     }
     for (const uint32_t index : textures) {
-        device_.unbind_texture(index);
-        device_.destroy(images_[index]);
-        images_[index] = {};
+        remove_texture({index});
     }
+}
+
+void Scene::remove_texture(TextureId id) {
+    NR_ASSERT(id.index != 0 && id.index < images_.size() && images_[id.index].valid(),
+              "there is no texture {}", id.index);
+    device_.unbind_texture(id.index);
+    device_.destroy(images_[id.index]);
+    images_[id.index] = {};
 }
 
 Result<void> Scene::prepare(const Frame& frame, uint32_t slot, VkExtent2D extent) {

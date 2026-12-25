@@ -35,7 +35,7 @@ Versões lidas no registro do vcpkg em 2026-12-20. Depois da fase 0, quem manda 
 | Texturas (só na cozinha) | Basis Universal (`basisu`) | 2.50 | 4 |
 | Compressão | zstd | 1.6.0 | 4 |
 | Áudio | miniaudio | 0.11.26 | 5 |
-| UI de jogo | RmlUi | 6.3 | 5 |
+| UI de jogo | RmlUi, com FreeType para as letras | 6.3 / 2.15.0 | 5 |
 | Navegação | Recast/Detour | 1.6.0 | 5 |
 | Rede | ENet | 1.3.18 | 6 |
 
@@ -120,6 +120,7 @@ Warnings em `/W4` ou `-Wall -Wextra`, sempre como erro em código próprio. Head
 - `near setup` clona o vcpkg em `.near/vcpkg`, no commit fixado. Não dependa da cópia que vem com o Visual Studio.
 - Triplets próprios em `cmake/triplets/`: bibliotecas estáticas, CRT dinâmica e toolset 14.44. O port do Slang não aceita biblioteca e CRT estáticas ao mesmo tempo.
 - SDL3 sem as features padrão: só `vulkan` e, no Linux, `x11`. As padrão trazem áudio (o áudio é do miniaudio, na fase 5), D-Bus e io_uring, que custam compilação e não são usados. `wayland` entra quando for necessário. Sem `udev`, o SDL percebe controles conectados com o jogo aberto por `inotify`. No Linux, os ports do X11 no vcpkg usam os pacotes de desenvolvimento do sistema, e o resto é compilado com autotools: `sudo apt install autoconf autoconf-archive automake libtool libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxrender-dev libfribidi-dev libwayland-dev` (o último é exigido pelas validation layers; o `doctor` confere os autotools, e o CI instala tudo).
+- O `freetype` está no `vcpkg.json` só para desligar as features padrão (brotli, bzip2, png), que o RmlUi não usa. Ele é baixado de `gitlab.freedesktop.org`, que às vezes recusa com o código 429: espere um minuto e repita.
 - Use a feature `rtti` do `joltphysics`. A `debugrenderer` fica de fora: o renderizador de debug do Jolt é um singleton, e os dois `World` de um teste o disputariam. O `near shot --physics` lê os triângulos das próprias formas (`physics::debug_lines`), que é o que a simulação usa. Sem `rtti`, herdar de classes do Jolt pode falhar no link em GCC e Clang.
 - O port do Jolt fixa `CROSS_PLATFORM_DETERMINISTIC=OFF`. Se o determinismo entre sistemas virar requisito, copie o port para `cmake/ports/joltphysics` e ligue a opção.
 - Nos triplets de sanitizer, as validation layers e as bibliotecas ligadas só a elas são compiladas sem sanitizer: são uma biblioteca que o loader do Vulkan abre à parte, e sob ASan o alocador delas (mimalloc) quebra.
@@ -148,16 +149,16 @@ Ponto de entrada único, em Python e sem dependências externas: `python tools/n
 | `setup` | Baixa o vcpkg fixado e configura os presets. **Existe** |
 | `build [--preset P]` | Compila e mostra só os erros, agrupados. **Existe** |
 | `test [filtro] [--preset P]` | Compila e roda os testes de C++ e da CLI. **Existe** |
-| `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, cada modelo pode ser cozido, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
+| `check [--fix] [--no-tidy] [--no-assets]` | Formatação, clang-tidy, camadas e `assets/`: cada cena e prefab carrega pelo próprio motor, cada modelo pode ser cozido, cada documento de `ui/` abre com o seu exemplo, e todo JSON tem de estar na forma canônica; `--fix` reescreve. **Existe** |
 | `cook [--force]` | Cozinha em `.near/cooked/` os assets que mudaram, e apaga o que ficou sem fonte. `run`, `shot`, `listen`, `bench` e `check` já fazem isso antes. `--force` refaz todos. **Existe** |
 | `run [cena] [--bots K] [--load-state S] [--report] [--frames N] [--size WxH] [--fps N] [--debug] [--profile] [--video-driver D] [--mute] [--no-render]` | Abre o jogo (padrão: a cena `arena`), com no máximo N quadros por segundo (padrão: a taxa do monitor). `--debug` abre o painel que **F1** abre e fecha: tempo de quadro, tempo de GPU por passe, contagens e colisores. `--profile` deixa o Tracy se conectar. Teclado ou controle entra no jogo ao apertar um botão de ação; **Esc** solta o mouse, e um clique o prende de novo. **F8** grava um relato (adiante). Alterar shader, textura, material, modelo, cena, prefab, controles ou qualidade com o jogo aberto muda a tela em menos de um segundo, e o terminal diz o que foi recarregado ou o que está errado. `--bots K` põe jogadores que jogam sozinhos nos últimos K dos 4 slots, para treinar sem companhia. Sem `--frames`, roda até a janela fechar, sem tempo limite; com `--frames N`, `--video-driver offscreen` e `--no-render`, roda sem tela nem GPU, para testes. **Existe** |
 | `sim <cena> --ticks N [--bots K] [--threads T] [--record R] [--dump F] [--dump-events F] [--load-state S] [--save-state S]` | Simula sem janela e escreve estado e eventos. `--bots K` põe nos slots 0..K-1 jogadores que jogam sozinhos (`game/sim/bot.h`) e começam a partida; `--record` grava o replay; `--dump-events` grava os eventos em JSONL; `--threads` muda o número de threads, sem mudar o resultado. **Existe** |
-| `shot <cena> [--load-state S] [--tick N] [--camera C] [--players K] [--bots] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1, com jogadores parados, que aparecem a partir de `--tick 1`, com o placar por cima; com `--bots`, eles jogam; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). **Existe** |
+| `shot <cena ou documento> [--data F.json] [--load-state S] [--tick N] [--camera C] [--players K] [--bots] [--physics] [--size WxH] [-o F.png]` | Renderiza uma imagem sem janela, depois de N ticks (padrão 0). `--camera` aceita uma entidade com `viewpoint` ou `X,Y,Z:X,Y,Z` (posição e alvo); `--players K` mostra a tela dividida dos slots 0..K-1, com jogadores parados, que aparecem a partir de `--tick 1`, com o placar por cima; com `--bots`, eles jogam; `--physics` desenha os colisores em linhas, mais escuras onde algo as cobre (verde: acordado; azul: dormindo; cinza-azulado: estático; violeta: cinemático; laranja: sensor). Com `ui/sample.rml`, desenha o documento, com os dados do `.json` ao lado ou de `--data`. **Existe** |
 | `listen <cena, replay ou relato> [--ticks N] [--bots K] [--load-state S] [-o F.wav]` | Faz pelo som o que o `shot` faz pela imagem: grava em WAV o que os jogadores ouviriam e lista cada som em texto, com tick, evento, de quem é o ouvido, volume, lado e tom, e a música que toca. O mesmo replay dá o mesmo WAV. Sem jogadores, quem ouve é a primeira câmera da cena. **Existe** |
 | `replay <arquivo ou relato> [--verify] [--threads T]` | Reexecuta e confere os hashes; na divergência, diz o tick e os componentes. **Existe** |
 | `diff-state A B` | Compara dois dumps e lista entidades, componentes e campos diferentes. **Existe** |
 | `bench [nome...] [--runs N] [--update] [--slow-us N]` | Mede cenas fixas (OTIMIZACOES, seção 2) em 1080p, com bots onde há jogadores, no preset `ship`, 5 vezes cada, e compara com `tests/bench/<cpu>_<gpu>.json`; falha se piorar mais de 10%. `--update` grava a referência; `--slow-us` planta uma lentidão, para provar que ela é acusada. Leva 2 minutos. Feche outros programas pesados antes. **Existe** |
-| `mv A B` | Move um asset, ou uma pasta deles, e corrige quem o cita em `assets/`, em `CREDITS.md` e no código. Depois carrega e cozinha tudo; se algo quebrou, desfaz a mudança inteira. Lista o que só um leitor corrige: documentos e caminhos montados em partes. **Existe** |
+| `mv A B` | Move um asset, ou uma pasta deles, e corrige quem o cita em `assets/`, em `CREDITS.md` e no código, inclusive os links relativos de `.rml` e `.rcss`; o exemplo de um documento vai com ele. Depois carrega e cozinha tudo; se algo quebrou, desfaz a mudança inteira. Lista o que só um leitor corrige: documentos e caminhos montados em partes. **Existe** |
 
 **Contrato para todos os comandos:**
 
@@ -237,7 +238,7 @@ As últimas mensagens do log ficam na memória em JSONL, com tick, módulo e ní
 | Cozinha de malha | fastgltf e meshoptimizer: índices, LODs, quantização |
 | Cozinha de textura | `basisu`: BC7 em cor, BC5 em normais |
 | Áudio | WAV na fonte, em `sounds/` e `music/`. A música cozida também não é comprimida: 5,5 MB por minuto, em mono. Comprimir quando isso pesar |
-| UI | `.rml` e `.rcss`, texto que a IA edita direto |
+| UI | `.rml` e `.rcss`, texto que a IA edita direto. Fonte em `ui/fonts/`, declarada em `ui/base.rcss`; o caminho dela parte de `assets/`, e o dos outros links, da pasta do arquivo |
 
 O glTF já usa metro, +Y para cima e triângulos anti-horários, e nada é convertido. As entidades olham para **-Z**: modele com a frente nesse sentido. Para conferir, ponha `models/axes.glb` na cena: 1 m em +X (vermelho), 2 m em +Y (verde), 3 m em +Z (azul) e um bloco branco na frente. Entram malha, normais, cor base, metal, rugosidade, oclusão, relevo e emissão, com texturas PNG ou JPEG; o cabeçalho de `engine/cook/gltf.h` diz o que ainda é ignorado.
 

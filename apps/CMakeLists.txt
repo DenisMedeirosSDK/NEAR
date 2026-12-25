@@ -8,7 +8,7 @@ add_executable(near_game near_game/main.cpp)
 target_link_libraries(near_game PRIVATE near_options near::game_input near::game_present near::platform)
 
 add_executable(near_shot near_shot/main.cpp)
-target_link_libraries(near_shot PRIVATE near_options near::game_present)
+target_link_libraries(near_shot PRIVATE near_options near::game_present near::ui)
 
 add_executable(near_listen near_listen/main.cpp)
 target_link_libraries(near_listen PRIVATE near_options near::game_present)

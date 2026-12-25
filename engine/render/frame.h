@@ -6,6 +6,7 @@
 #include "assets/mesh.h"
 #include "assets/quality.h"
 #include "core/math.h"
+#include "render/ui.h"
 
 #include <array>
 #include <cstddef>
@@ -18,12 +19,6 @@ namespace nr::render {
 // Things loaded into the renderer. The default material is plain white.
 struct MeshId {
     uint32_t index = UINT32_MAX;
-};
-
-struct TextureId {
-    uint32_t index = 0; // none
-
-    bool operator==(const TextureId&) const = default;
 };
 
 struct MaterialId {
@@ -125,6 +120,7 @@ struct Frame {
     // Multiplies the light before it is fit into what a screen shows.
     float exposure = 1.f;
     assets::Quality quality; // by the number of views: assets::QualityProfile
+    UiLayer ui;              // over every view, and under the debug interface
 };
 
 // What one view of the last frame drew.

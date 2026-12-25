@@ -1,5 +1,5 @@
-// One picture of a scene, without a window: what `near shot` runs. Contract (docs/FERRAMENTAL.md, section 4):
-// summary on stdout, errors on stderr, exit code 0 only on success.
+// One picture of a scene or of a document of the interface, without a window: what `near shot` runs. Contract
+// (docs/FERRAMENTAL.md, section 4): summary on stdout, errors on stderr, exit code 0 only on success.
 
 #include "assets/picture.h"
 #include "core/assert.h"
@@ -20,12 +20,14 @@
 #include "sim/assets.h"
 #include "sim/scene.h"
 #include "sim/world.h"
+#include "ui/ui.h"
 
 #include <array>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <print>
 #include <span>
@@ -41,6 +43,9 @@ constexpr int kUsageError = 2;
 
 struct Options {
     std::string scene;
+    std::string document;
+    std::string data;
+    bool check_documents = false;
     std::string output;
     std::string assets = "assets";
     std::string cooked = ".near/cooked";
@@ -54,8 +59,13 @@ struct Options {
     nr::platform::Extent size{.width = 1280, .height = 720};
 };
 
-constexpr std::string_view kUsage = R"(usage: near_shot --scene FILE --output FILE.png [options]
+constexpr std::string_view kUsage =
+    R"(usage: near_shot (--scene FILE | --document PATH) --output FILE.png [options]
+       near_shot --check-documents [options]
   --scene FILE    scene to load
+  --document PATH a document of the interface, relative to the assets, such as ui/sample.rml
+  --data FILE     JSON with what the document shows (default: the .json next to it with the same name)
+  --check-documents  open every document in ui/ with its example, without a GPU, and list what is wrong
   --output FILE   picture to write, PNG
   --tick N        ticks to simulate before the picture, 60 per second (default 0: the scene as loaded)
   --camera C      an entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at (default: the
@@ -88,8 +98,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
     Options options;
     for (size_t i = 0; i < args.size(); i += 2) {
         const std::string_view arg = args[i];
-        if (arg == "--physics" || arg == "--bots") {
-            (arg == "--bots" ? options.bots : options.physics) = true;
+        if (arg == "--physics" || arg == "--bots" || arg == "--check-documents") {
+            (arg == "--bots"      ? options.bots
+             : arg == "--physics" ? options.physics
+                                  : options.check_documents) = true;
             --i; // it has no value
             continue;
         }
@@ -100,6 +112,10 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         const std::string_view value = args[i + 1];
         if (arg == "--scene") {
             options.scene = value;
+        } else if (arg == "--document") {
+            options.document = value;
+        } else if (arg == "--data") {
+            options.data = value;
         } else if (arg == "--output") {
             options.output = value;
         } else if (arg == "--assets") {
@@ -140,8 +156,11 @@ std::optional<Options> parse_options(const std::vector<std::string_view>& args) 
         std::println(stderr, "error: --bots needs --players");
         return std::nullopt;
     }
-    if (options.scene.empty() || options.output.empty()) {
-        std::println(stderr, "error: --scene and --output are required\n{}", kUsage);
+    if (options.check_documents) {
+        return options;
+    }
+    if (options.scene.empty() == options.document.empty() || options.output.empty()) {
+        std::println(stderr, "error: --output and either --scene or --document are required\n{}", kUsage);
         return std::nullopt;
     }
     return options;
@@ -206,6 +225,65 @@ nr::Result<std::vector<nr::render::View>> choose_views(const Options& options, c
     return views;
 }
 
+nr::Result<nr::render::Renderer> make_renderer(const Options& options) {
+    return nr::render::Renderer::create(
+        {.pipeline_cache = options.cache.empty() ? std::filesystem::path()
+                                                 : nr::path_from_utf8(options.cache) / "pipelines.bin"});
+}
+
+int check_documents(const Options& options) {
+    const std::vector<std::string> problems =
+        nr::ui::check_documents(nr::path_from_utf8(options.assets), nr::path_from_utf8(options.cooked));
+    for (const std::string& problem : problems) {
+        std::println("{}", problem);
+    }
+    return problems.empty() ? 0 : 1;
+}
+
+nr::Result<nr::json::Value> document_data(const Options& options, const std::filesystem::path& assets) {
+    if (options.data.empty()) {
+        return nr::ui::example_data(assets, options.document);
+    }
+    const nr::Result<std::string> text = nr::read_text(nr::path_from_utf8(options.data));
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    return nr::json::parse(*text, options.data);
+}
+
+int run_document(const Options& options) {
+    const std::filesystem::path assets = nr::path_from_utf8(options.assets);
+    const nr::Result<nr::json::Value> data = document_data(options, assets);
+    if (!report(data)) {
+        return 1;
+    }
+    nr::Result<nr::render::Renderer> renderer = make_renderer(options);
+    if (!report(renderer)) {
+        return 1;
+    }
+    const nr::Result<std::unique_ptr<nr::ui::Ui>> ui = nr::ui::Ui::create(
+        {.assets = assets, .cooked = nr::path_from_utf8(options.cooked), .renderer = &*renderer});
+    if (!report(ui)) {
+        return 1;
+    }
+    const nr::Result<std::unique_ptr<nr::ui::Document>> document =
+        (*ui)->open(options.document, *data,
+                    {.width = static_cast<int32_t>(options.size.width),
+                     .height = static_cast<int32_t>(options.size.height),
+                     .scale = nr::ui::scale_for(options.size.height)});
+    if (!report(document)) {
+        return 1;
+    }
+    nr::render::Frame frame;
+    (*document)->draw(frame.ui);
+    const nr::Result<nr::assets::Picture> picture = renderer->capture(frame, options.size);
+    if (!report(picture) || !report(nr::assets::write_png(nr::path_from_utf8(options.output), *picture))) {
+        return 1;
+    }
+    std::println("{}x{}, {}", picture->width, picture->height, renderer->gpu());
+    return 0;
+}
+
 int run(const Options& options) {
     const nr::Result<std::string> scene = nr::read_text(nr::path_from_utf8(options.scene));
     if (!report(scene)) {
@@ -244,9 +322,7 @@ int run(const Options& options) {
         }
     }
 
-    nr::Result<nr::render::Renderer> renderer = nr::render::Renderer::create(
-        {.pipeline_cache = options.cache.empty() ? std::filesystem::path()
-                                                 : nr::path_from_utf8(options.cache) / "pipelines.bin"});
+    nr::Result<nr::render::Renderer> renderer = make_renderer(options);
     if (!report(renderer)) {
         return 1;
     }
@@ -291,7 +367,10 @@ int main(int argc, char** argv) {
     nr::log::init({.console_level = nr::log::Level::Warn, .jsonl_path = {}});
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const std::optional<Options> options = parse_options(args);
-    const int code = options ? run(*options) : kUsageError;
+    const int code = !options                     ? kUsageError
+                     : options->check_documents   ? check_documents(*options)
+                     : !options->document.empty() ? run_document(*options)
+                                                  : run(*options);
     nr::log::shutdown();
     return code;
 }

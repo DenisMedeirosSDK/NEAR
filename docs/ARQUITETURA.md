@@ -273,7 +273,7 @@ As regras do jogo de referência estão em [JOGO.md](JOGO.md), e o código em `g
 
 A simulação não vira a câmera de ninguém: ela emite `PlayerPlaced` com a direção do ponto de partida, e quem envia os comandos daquele slot (dispositivo, bot, teste) passa a olhar para lá.
 
-O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o RmlUi chegar na fase 5.
+O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até a etapa 5.6 passá-lo para o RmlUi.
 
 ---
 
@@ -335,6 +335,17 @@ O placar é desenhado por `game/present/hud.h` com ImGui, um por `View`, até o 
 - **Música** (`engine/audio/music.h`) é lida do disco enquanto toca, 0,4 s à frente, por uma thread própria; a de áudio só pega o que já está na memória, e disco lento vira silêncio, nunca espera. Repete sem emenda, e uma dá lugar à outra depois de sumir em meio segundo. `music_waiting` e `music_match`, no `sounds.json`, dizem qual toca fora e dentro da partida. O arquivo é aberto só a cada leitura, para que `near cook` possa trocá-lo.
 - **Volumes:** geral, efeitos e música (`audio::Volumes`), por enquanto no painel do F1; o menu de opções chega na 5.7.
 - Sem placa de som, `Output::open` falha e o jogo segue em silêncio, com aviso.
+
+### UI de jogo
+
+- **Documentos** em `assets/ui/`, em RML e RCSS, parecidos com HTML e CSS. O RmlUi os lê e os dispõe, e os headers dele não saem de `engine/ui`. `ui/base.rcss` traz a fonte e o básico que o RmlUi não supõe; `ui/sample.rml` mostra o que dá para fazer.
+- **O documento só mostra dados.** Quem o abre dá um objeto JSON, e `{{ points }}` no texto é um membro dele; `data-for`, `data-if` e `data-class-x` fazem listas e condições. O documento não lê o `World` nem muda os dados. Todos usam `<body data-model="data">`.
+- **`sample.json` ao lado de `sample.rml`** é o exemplo do que ele mostra: com ele, `near shot ui/sample.rml` desenha o documento sem jogo, e `near check` o abre sem GPU.
+- **Problema em documento é erro**: tag trocada, propriedade que não existe, dado que falta, figura que não foi cozida ou efeito que a engine não desenha. `Ui::open` recusa o documento e lista tudo como `ui/menu.rml:12: motivo`. Quando o RmlUi não diz a linha, ela só aparece se o trecho citado estiver em uma única.
+- **Sai do módulo como dado puro**: `render::UiLayer`, uma lista de triângulos em pixels, com recorte e textura. O passe `ui` a desenha depois do tone mapping, e por cima dela o ImGui, com o mesmo código. Texto e figuras são texturas do renderer.
+- **Sem mudança de dado, nada é refeito**: `Document::set_data` compara com o que já tinha, e um teste conta os layouts e os triângulos.
+- Cada documento ocupa um retângulo da tela (`Place`), e `1dp` é um pixel numa view de 1080 de altura (`ui::scale_for`).
+- Faltam sombra, filtro, máscara, gradiente livre e recorte em canto redondo. A transparência é misturada em luz, então o branco translúcido clareia mais do que num navegador.
 
 ## 10. Erros, memória e threads
 

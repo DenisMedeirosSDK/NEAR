@@ -1,6 +1,6 @@
-// Dear ImGui's triangles: positions in pixels, sRGB colors, one texture. Mirrors engine/render/debug_ui.cpp.
+// Flat triangles: positions in pixels, sRGB colors, one texture. Mirrors engine/render/ui_pass.cpp.
 
-static const uint kVertexWords = 5; // ImDrawVert: position, uv and packed color, without padding
+static const uint kVertexWords = 5; // UiVertex: position, uv and packed color, without padding
 
 struct Constants
 {

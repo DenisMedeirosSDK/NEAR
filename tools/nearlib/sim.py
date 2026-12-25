@@ -28,6 +28,15 @@ def resolve_scene(name: str) -> Path:
     raise NearError(f"scene '{name}' not found; scenes in assets/: {', '.join(scenes) or 'none'}")
 
 
+def resolve_document(name: str) -> Path:
+    """Accepts a path, or a name under assets/ or assets/ui/."""
+    for candidate in (ASSETS / name, ASSETS / "ui" / name, Path(name)):
+        if candidate.is_file() and candidate.resolve().is_relative_to(ASSETS):
+            return candidate.resolve()
+    documents = sorted(p.relative_to(ASSETS).as_posix() for p in (ASSETS / "ui").rglob("*.rml"))
+    raise NearError(f"document '{name}' not found; documents in assets/: {', '.join(documents) or 'none'}")
+
+
 def report_or_path(name: str) -> Path:
     """`last` is the newest report made with F8 or by a crash."""
     if name != "last":
@@ -105,8 +114,9 @@ def _cook_failure(problems: list[str], log: Path) -> Result:
 
 
 def shot(args) -> Result:
-    """near shot: one picture of a scene, without a window."""
-    scene = resolve_scene(args.scene)
+    """near shot: one picture of a scene, or of a document of the interface, without a window."""
+    document = args.scene.endswith(".rml")
+    scene = resolve_document(args.scene) if document else resolve_scene(args.scene)
     env = build.environment()
     built = build.build_preset(args.preset, env)
     if not built.ok:
@@ -116,7 +126,9 @@ def shot(args) -> Result:
     problems, _ = cook_assets(args.preset, env, log)
     if problems:
         return _cook_failure(problems, log)
-    result = run([str(app_exe("near_shot", args.preset)), "--scene", rel(scene), "--output", str(output),
+    result = run([str(app_exe("near_shot", args.preset)), "--output", str(output),
+                  *(["--document", scene.relative_to(ASSETS).as_posix()] if document else ["--scene", rel(scene)]),
+                  *(["--data", args.data] if args.data else []),
                   "--tick", str(args.tick), "--size", args.size, "--cache", rel(NEAR_DIR / "cache"),
                   *(["--camera", args.camera] if args.camera else []),
                   *(["--players", str(args.players)] if args.players else []),

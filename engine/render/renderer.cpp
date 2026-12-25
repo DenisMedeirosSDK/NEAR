@@ -8,11 +8,13 @@
 #include "render/passes.h"
 #include "render/scene.h"
 #include "render/tonemap.h"
+#include "render/ui_pass.h"
 #include "rhi/commands.h"
 #include "rhi/device.h"
 #include "rhi/frames.h"
 #include "rhi/swapchain.h"
 
+#include <array>
 #include <cstring>
 #include <format>
 #include <optional>
@@ -42,7 +44,8 @@ struct Renderer::Impl {
     std::unique_ptr<Scene> scene;
     std::unique_ptr<Lines> lines;
     std::unique_ptr<Tonemap> tonemap;
-    std::unique_ptr<DebugUi> ui;
+    std::unique_ptr<DebugUi> debug_ui;
+    std::unique_ptr<UiPass> ui;
 
     // An image of the renderer, as big as the last frame.
     struct Owned {
@@ -183,7 +186,8 @@ Result<void> Renderer::Impl::prepare(const Frame& frame, VkExtent2D size) {
     if (Result<void> ready = lines->prepare(frame, frames->slot(), size); !ready) {
         return ready;
     }
-    return ui->prepare(frames->slot(), size);
+    const std::array<const UiLayer*, 2> layers{&frame.ui, &debug_ui->finish()};
+    return ui->prepare(layers, frames->slot(), size);
 }
 
 void Renderer::Impl::record(Passes& passes, const Frame& frame) {
@@ -319,7 +323,12 @@ Result<Renderer> Renderer::create(const RendererDesc& desc) {
         return std::unexpected(std::move(tonemap).error());
     }
     impl->tonemap = std::move(*tonemap);
-    Result<std::unique_ptr<DebugUi>> ui = DebugUi::create(*impl->device, *impl->scene, kColorFormat);
+    Result<std::unique_ptr<DebugUi>> debug_ui = DebugUi::create(*impl->scene);
+    if (!debug_ui) {
+        return std::unexpected(std::move(debug_ui).error());
+    }
+    impl->debug_ui = std::move(*debug_ui);
+    Result<std::unique_ptr<UiPass>> ui = UiPass::create(*impl->device, kColorFormat);
     if (!ui) {
         return std::unexpected(std::move(ui).error());
     }
@@ -354,6 +363,10 @@ Result<void> Renderer::replace_texture(TextureId id, std::string_view name, cons
 
 Result<void> Renderer::replace_material(MaterialId id, const Material& material) {
     return impl_->scene->replace_material(id, material);
+}
+
+void Renderer::remove_texture(TextureId id) {
+    impl_->scene->remove_texture(id);
 }
 
 void Renderer::remove_model(std::span<const Part> parts) {
@@ -437,7 +450,7 @@ void Renderer::resize(platform::Extent size) {
 }
 
 void Renderer::begin_ui(const platform::Mouse& mouse, platform::Extent size, float seconds) {
-    impl_->ui->begin(mouse, size, seconds);
+    impl_->debug_ui->begin(mouse, size, seconds);
 }
 
 std::vector<GpuTime> Renderer::gpu_times() const {

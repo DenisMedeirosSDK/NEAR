@@ -42,6 +42,7 @@ public:
     // The meshes, their materials and the textures of those. Nothing else may use them, and no frame may name
     // them again.
     void remove(std::span<const Part> parts);
+    void remove_texture(TextureId id);
 
     // Writes the frame's data to the copy that belongs to `slot` (Frames::slot), and decides what each view
     // draws.

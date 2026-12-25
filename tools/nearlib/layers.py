@@ -51,6 +51,7 @@ THIRD_PARTY = {
     "fastgltf/": {"engine/cook"},
     "meshoptimizer": {"engine/cook"},
     "miniaudio.h": {"engine/audio", "engine/cook"},
+    "RmlUi/": {"engine/ui"},
     "imgui": {"engine/render", "game/present", "tests"},
     "SDL3/": {"engine/platform", "apps"},
     "spdlog/": {"engine/core"},

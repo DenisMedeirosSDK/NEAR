@@ -1,37 +1,25 @@
 #include "render/debug_ui.h"
 
 #include "core/assert.h"
-#include "render/shaders.h"
-#include "rhi/commands.h"
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 
 namespace nr::render {
 
 namespace {
 
-// Mirrors the structure in shaders/ui.slang.
-struct Constants {
-    VkDeviceAddress vertices;
-    VkDeviceAddress indices;
-    Vec2 to_clip;
-    uint32_t texture;
-};
-
-static_assert(sizeof(ImDrawVert) == 20, "shaders/ui.slang reads vertices of 5 words");
+// So that its vertices are copied as they are.
+static_assert(sizeof(ImDrawVert) == sizeof(UiVertex) && offsetof(ImDrawVert, uv) == offsetof(UiVertex, uv) &&
+              offsetof(ImDrawVert, col) == offsetof(UiVertex, color));
 
 } // namespace
 
-Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& scene, VkFormat color) {
-    std::unique_ptr<DebugUi> ui(new DebugUi(device));
-    ui->color_ = color;
-    if (Result<void> set = ui->set_shader(shaders::ui()); !set) {
-        return std::unexpected(std::move(set).error());
-    }
-
+Result<std::unique_ptr<DebugUi>> DebugUi::create(Scene& scene) {
+    std::unique_ptr<DebugUi> ui(new DebugUi());
     ui->context_ = ImGui::CreateContext();
     ImGui::SetCurrentContext(ui->context_);
     ImGuiIO& io = ImGui::GetIO();
@@ -60,23 +48,7 @@ Result<std::unique_ptr<DebugUi>> DebugUi::create(rhi::Device& device, Scene& sce
     return ui;
 }
 
-Result<void> DebugUi::set_shader(std::span<const uint32_t> code) {
-    const Result<VkPipeline> pipeline = device_.create_pipeline(
-        {.name = "ui", .code = code, .color = color_, .cull = VK_CULL_MODE_NONE, .blend = true});
-    if (!pipeline) {
-        return std::unexpected(pipeline.error());
-    }
-    if (pipeline_ != VK_NULL_HANDLE) {
-        device_.destroy(pipeline_);
-    }
-    pipeline_ = *pipeline;
-    return {};
-}
-
 DebugUi::~DebugUi() {
-    if (pipeline_ != VK_NULL_HANDLE) {
-        device_.destroy(pipeline_);
-    }
     if (context_ != nullptr) {
         ImGui::DestroyContext(context_);
     }
@@ -101,79 +73,42 @@ void DebugUi::begin(const platform::Mouse& mouse, platform::Extent size, float s
     ImGui::NewFrame();
 }
 
-Result<void> DebugUi::prepare(uint32_t slot, VkExtent2D extent) {
-    draws_.clear();
+const UiLayer& DebugUi::finish() {
+    layer_.clear();
     if (!open_) {
-        return {};
+        return layer_;
     }
     open_ = false;
     ImGui::SetCurrentContext(context_);
     ImGui::Render();
     const ImDrawData& data = *ImGui::GetDrawData();
-    if (data.TotalIdxCount == 0) {
-        return {};
-    }
-    const VkDeviceSize vertex_bytes =
-        aligned(static_cast<VkDeviceSize>(data.TotalVtxCount) * sizeof(ImDrawVert));
-    const Result<rhi::Buffer> buffer = memory_.reserve(
-        slot, vertex_bytes + static_cast<VkDeviceSize>(data.TotalIdxCount) * sizeof(uint32_t));
-    if (!buffer) {
-        return std::unexpected(buffer.error());
-    }
-    vertices_ = buffer->address;
-    indices_ = buffer->address + vertex_bytes;
-    auto* vertices = static_cast<std::byte*>(buffer->mapped);
-    auto* indices = reinterpret_cast<uint32_t*>(vertices + vertex_bytes);
+    layer_.vertices.resize(static_cast<size_t>(data.TotalVtxCount));
+    layer_.indices.reserve(static_cast<size_t>(data.TotalIdxCount));
     uint32_t first_vertex = 0;
-    uint32_t first_index = 0;
     for (const ImDrawList* list : data.CmdLists) {
+        if (list->VtxBuffer.Size == 0) {
+            continue;
+        }
         const auto vertex_count = static_cast<uint32_t>(list->VtxBuffer.Size);
-        std::memcpy(vertices + size_t{first_vertex} * sizeof(ImDrawVert), list->VtxBuffer.Data,
-                    size_t{vertex_count} * sizeof(ImDrawVert));
+        std::memcpy(layer_.vertices.data() + first_vertex, list->VtxBuffer.Data,
+                    size_t{vertex_count} * sizeof(UiVertex));
         for (const ImDrawCmd& command : list->CmdBuffer) {
             NR_ASSERT(command.UserCallback == nullptr, "ImGui draw callbacks are not supported");
-            // Indices count from the start of the whole buffer, so the shader needs no offset.
+            layer_.draws.push_back({.clip = {.left = static_cast<int32_t>(command.ClipRect.x),
+                                             .top = static_cast<int32_t>(command.ClipRect.y),
+                                             .right = static_cast<int32_t>(command.ClipRect.z),
+                                             .bottom = static_cast<int32_t>(command.ClipRect.w)},
+                                    .first_index = static_cast<uint32_t>(layer_.indices.size()),
+                                    .index_count = command.ElemCount,
+                                    .texture = {static_cast<uint32_t>(command.GetTexID())}});
             for (uint32_t i = 0; i < command.ElemCount; ++i) {
-                indices[first_index + i] =
-                    first_vertex + command.VtxOffset + list->IdxBuffer.Data[command.IdxOffset + i];
+                layer_.indices.push_back(first_vertex + command.VtxOffset +
+                                         list->IdxBuffer.Data[command.IdxOffset + i]);
             }
-            const auto edge = [](float value, uint32_t size) {
-                return static_cast<int32_t>(std::clamp(value, 0.f, static_cast<float>(size)));
-            };
-            const int32_t left = edge(command.ClipRect.x, extent.width);
-            const int32_t top = edge(command.ClipRect.y, extent.height);
-            const int32_t right = edge(command.ClipRect.z, extent.width);
-            const int32_t bottom = edge(command.ClipRect.w, extent.height);
-            if (right > left && bottom > top) {
-                draws_.push_back({.clip = {.offset = {.x = left, .y = top},
-                                           .extent = {.width = static_cast<uint32_t>(right - left),
-                                                      .height = static_cast<uint32_t>(bottom - top)}},
-                                  .first_index = first_index,
-                                  .index_count = command.ElemCount,
-                                  .texture = static_cast<uint32_t>(command.GetTexID())});
-            }
-            first_index += command.ElemCount;
         }
         first_vertex += vertex_count;
     }
-    return {};
-}
-
-void DebugUi::draw(VkCommandBuffer commands, VkExtent2D extent) const {
-    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
-    device_.bind_globals(commands);
-    rhi::set_view_rect(commands, {.extent = extent});
-    for (const Draw& draw : draws_) {
-        vkCmdSetScissor(commands, 0, 1, &draw.clip);
-        const Constants constants{
-            .vertices = vertices_,
-            .indices = indices_,
-            .to_clip = {2.f / static_cast<float>(extent.width), 2.f / static_cast<float>(extent.height)},
-            .texture = draw.texture};
-        vkCmdPushConstants(commands, device_.pipeline_layout(), VK_SHADER_STAGE_ALL, 0, sizeof(constants),
-                           &constants);
-        vkCmdDraw(commands, draw.index_count, 1, draw.first_index, 0);
-    }
+    return layer_;
 }
 
 } // namespace nr::render

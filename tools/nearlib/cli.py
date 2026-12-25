@@ -85,8 +85,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300, help="only with --frames")
     p.set_defaults(run=sim.run_game)
 
-    p = commands.add_parser("shot", parents=[common], help="write a picture of a scene, without a window")
-    p.add_argument("scene", help="path, or name under assets/scenes/")
+    p = commands.add_parser("shot", parents=[common], help="write a picture of a scene or of a document (.rml), without a window")
+    p.add_argument("scene", help="path, or name under assets/scenes/; ui/sample.rml for a document")
+    p.add_argument("--data", help="JSON with what the document shows (default: the .json next to it)")
     p.add_argument("-o", "--output", help="PNG to write (default .near/out/shot/<scene>.png)")
     p.add_argument("--tick", type=int, default=0, help="ticks to simulate first, 60 per second (default 0)")
     p.add_argument("--camera", help="entity with a viewpoint, or X,Y,Z:X,Y,Z for a position and what it looks at; "

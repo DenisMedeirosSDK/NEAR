@@ -15,6 +15,7 @@ near_module(render
         shadows.cpp
         sun.cpp
         tonemap.cpp
+        ui_pass.cpp
     PUBLIC
         near::assets
         near::core

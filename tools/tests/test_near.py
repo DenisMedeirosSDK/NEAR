@@ -293,6 +293,21 @@ class MoveTest(unittest.TestCase):
         self.assertFalse((self.root / "assets/models/things").exists())
         self.assertTrue((self.root / "assets/models").exists())
 
+    def test_corrects_the_links_of_documents(self):
+        self.write("assets/textures/a.png", "a")
+        self.write("assets/ui/fonts/b.ttf", "b")
+        self.write("assets/ui/base.rcss", "@font-face { src: ui/fonts/b.ttf; }")
+        self.write("assets/ui/menu.json", "{}")
+        self.write("assets/ui/menu.rml", '<link href="base.rcss"/><img src="../textures/a.png"/><img src="/textures/a.png"/>')
+        self.move("textures/a.png", "textures/stone/c.png")
+        self.move("ui/fonts/b.ttf", "ui/fonts/d.ttf")
+        self.assertEqual(self.read("assets/ui/base.rcss"), "@font-face { src: ui/fonts/d.ttf; }")
+        self.move("ui/menu.rml", "ui/screens/menu.rml")  # with its example
+        self.assertTrue((self.root / "assets/ui/screens/menu.json").exists())
+        self.assertEqual(self.read("assets/ui/screens/menu.rml"),
+                         '<link href="../base.rcss"/><img src="../../textures/stone/c.png"/>'
+                         '<img src="/textures/stone/c.png"/>')
+
     def test_refuses_what_would_break(self):
         for source, target, reason in (("models/none.glb", "models/b.glb", "there are: models/crate.glb"),
                                        ("models/crate.glb", "models/crown.glb", "already exists"),
